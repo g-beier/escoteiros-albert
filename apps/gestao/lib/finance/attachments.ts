@@ -4,9 +4,27 @@
  */
 
 export const ATTACHMENT_BUCKET = "comprovantes";
-export const ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
+export const ATTACHMENT_MAX_BYTES = 3 * 1024 * 1024;
 /** Validade das URLs assinadas para abrir/baixar (segundos). */
 export const ATTACHMENT_URL_TTL = 60;
+
+/**
+ * Tipo do anexo = campo do portal do contador em que ele entra no fechamento do mês. Os mesmos códigos estão em
+ * `entry_attachments_kind_check` (db/init/schema.sql).
+ */
+export const ATTACHMENT_KINDS = {
+  pagamentos: "Comprovante de pagamento",
+  salarios: "Salário ou adiantamento",
+  demais: "Outro documento (recibo, RPA…)",
+} as const;
+
+/** Nome do anexo sem rateio: comprova o lançamento todo. */
+export const COMMON_ATTACHMENT = "Comum a todos os rateios";
+
+export type AttachmentKind = keyof typeof ATTACHMENT_KINDS;
+
+/** Tipo sugerido: comprovante de pagamento nas saídas, demais documentos nas entradas (igual a `add_entry_attachment`). */
+export const defaultAttachmentKind = (totalCents: number): AttachmentKind => (totalCents < 0 ? "pagamentos" : "demais");
 
 /** Tipo MIME aceito → extensão usada no caminho do arquivo. */
 const TYPES = {
@@ -37,6 +55,9 @@ export type Attachment = {
   content_type: string;
   size_bytes: number;
   created_at: string;
+  kind: AttachmentKind;
+  /** Rateio que o arquivo comprova; nulo = comum a todos os rateios (o lançamento todo). */
+  split_id: string | null;
 };
 
 /**

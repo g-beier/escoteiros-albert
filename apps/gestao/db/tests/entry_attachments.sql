@@ -52,9 +52,9 @@ exception when raise_exception then if sqlerrm not like '%tipo_de_arquivo_nao_ac
 end $$;
 do $$ begin
   perform public.add_entry_attachment(current_setting('test.e1')::uuid,
-    current_setting('test.gid') || '/' || current_setting('test.e1') || '/' || gen_random_uuid() || '.pdf', 'grande.pdf', 'application/pdf', 10485761);
+    current_setting('test.gid') || '/' || current_setting('test.e1') || '/' || gen_random_uuid() || '.pdf', 'grande.pdf', 'application/pdf', 3145729);
   raise exception 'FALHOU: arquivo grande demais registrado';
-exception when raise_exception then if sqlerrm not like '%o_arquivo_deve_ter_ate_10_mb%' then raise; end if;
+exception when raise_exception then if sqlerrm not like '%o_arquivo_deve_ter_ate_3_mb%' then raise; end if;
 end $$;
 do $$ begin
   perform public.add_entry_attachment(current_setting('test.e1')::uuid,

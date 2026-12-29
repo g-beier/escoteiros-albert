@@ -167,13 +167,12 @@ test("anexar, abrir e excluir um anexo", async ({ page }) => {
   await search(page, name);
   await entryRow(page, name).getByRole("link", { name, exact: true }).click();
   const section = page.getByRole("region", { name: "Anexos" });
-  await expect(section).toContainText("Nenhum arquivo anexado.");
+  await expect(section.getByRole("link")).toHaveCount(0);
   await section.getByLabel("Anexar arquivo").setInputFiles({
     name: "nota-e2e.pdf",
     mimeType: "application/pdf",
     buffer: Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"),
   });
-  await expect(page.getByText("Arquivo anexado.")).toBeVisible();
   const link = section.getByRole("link", { name: "nota-e2e.pdf", exact: true });
   await expect(link).toBeVisible();
   // o download passa pela rota autenticada do app
@@ -182,6 +181,73 @@ test("anexar, abrir e excluir um anexo", async ({ page }) => {
   );
   expect(response.ok()).toBe(true);
   expect((await response.body()).subarray(0, 4).toString()).toBe("%PDF");
+  // passa do limite: recusado antes de enviar
+  await section.getByLabel("Anexar arquivo").setInputFiles({
+    name: "grande.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.alloc(3 * 1024 * 1024 + 1),
+  });
+  await expect(section.getByRole("alert")).toHaveText(/“grande\.pdf” tem .*; o limite é 3 MB\./);
+  await section.getByRole("button", { name: "Dispensar grande.pdf" }).click();
+  await expect(section.getByRole("alert")).toHaveCount(0);
+
+  await test.step("tipo e rateio do anexo; o rateio retirado devolve o anexo ao lançamento", async () => {
+    const tag = section.getByRole("button", { name: /^Tipo.* de nota-e2e\.pdf/ });
+    const line = (name: string) => section.getByRole("group", { name, exact: true });
+    await expect(tag).toHaveText("Comprovante de pagamento");
+    await tag.click();
+    await page.getByRole("menuitemradio", { name: "Salário ou adiantamento" }).click();
+    await expect(tag).toHaveText("Salário ou adiantamento");
+
+    await page.getByRole("button", { name: "Adicionar rubrica" }).click();
+    await page
+      .getByRole("group", { name: "Rubrica 1" })
+      .getByLabel(/^Valor/)
+      .fill("20,00");
+    const second = page.getByRole("group", { name: "Rubrica 2" });
+    await second.getByRole("combobox", { name: "Rubrica" }).fill("Telefone");
+    await page.getByRole("option", { name: "Telefone" }).first().click();
+    await second.getByLabel("Descrição").fill("canetas");
+    await second.getByLabel(/^Valor/).fill("13,00");
+    await page.getByRole("button", { name: "Salvar alterações" }).click();
+    await expect(page.getByText("Alterações salvas.").first()).toBeVisible();
+
+    const pick = (name: RegExp) => section.getByRole("list", { name: "Rateios" }).getByRole("button", { name });
+    // o anexo começa comum a todos; a etiqueta leva para o rateio, e a seleção e o foco vão junto
+    await expect(
+      line("Comum a todos os rateios").getByRole("link", { name: "nota-e2e.pdf", exact: true }),
+    ).toBeVisible();
+    await expect(pick(/^canetas/)).toContainText("coberto pelo anexo comum");
+    await tag.click();
+    await page.getByRole("menuitemradio", { name: /^canetas/ }).click();
+    await expect(line("canetas").getByRole("link", { name: "nota-e2e.pdf", exact: true })).toBeVisible();
+    await expect(tag).toBeFocused();
+    await expect(section.getByRole("status")).toContainText("agora comprova: canetas");
+    await expect(pick(/^canetas/)).toHaveAttribute("aria-pressed", "true");
+    // escolher um rateio e anexar nele
+    await pick(/^papelaria/).click();
+    await line("papelaria")
+      .getByLabel("Anexar em papelaria")
+      .setInputFiles({ name: "direto.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4") });
+    await expect(line("papelaria").getByRole("link", { name: "direto.pdf", exact: true })).toBeVisible();
+    await section.getByRole("button", { name: "Excluir direto.pdf" }).click();
+    await page.getByRole("dialog", { name: "Excluir anexo?" }).getByRole("button", { name: "Excluir" }).click();
+    await expect(pick(/^papelaria/)).toContainText("sem arquivo");
+    await page.reload();
+    await expect(line("canetas").getByRole("link", { name: "nota-e2e.pdf", exact: true })).toBeVisible();
+    await expect(tag).toHaveText("Salário ou adiantamento");
+    await expect(page.getByRole("region", { name: "Histórico de alterações" })).toContainText("Anexo alterado");
+
+    await second.getByRole("button", { name: /^Remover/ }).click();
+    await page
+      .getByRole("group", { name: "Rubrica 1" })
+      .getByLabel(/^Valor/)
+      .fill("33,00");
+    await page.getByRole("button", { name: "Salvar alterações" }).click();
+    await expect(line("canetas")).toHaveCount(0);
+    await expect(link).toBeVisible();
+  });
+
   // a lista mostra o clipe do anexo
   await page.goto("/financeiro/lancamentos/movimentacoes");
   await search(page, name);
@@ -190,7 +256,7 @@ test("anexar, abrir e excluir um anexo", async ({ page }) => {
   await section.getByRole("button", { name: "Excluir nota-e2e.pdf" }).click();
   await page.getByRole("dialog", { name: "Excluir anexo?" }).getByRole("button", { name: "Excluir" }).click();
   await expect(page.getByText("Anexo excluído.")).toBeVisible();
-  await expect(section).toContainText("Nenhum arquivo anexado.");
+  await expect(section.getByRole("link")).toHaveCount(0);
   await deleteFromDetail(page, name);
 });
 

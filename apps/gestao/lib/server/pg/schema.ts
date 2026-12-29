@@ -467,6 +467,8 @@ export type Tables = {
     size_bytes: number;
     uploaded_by: string | null;
     created_at: string;
+    split_id: string | null;
+    kind: string;
   };
   entry_sale_draws: {
     id: number;
@@ -1479,6 +1481,8 @@ export type Functions = {
       p_file_name: string;
       p_content_type: string;
       p_size_bytes: number;
+      p_kind?: string;
+      p_split_id?: string;
     };
     Returns: string;
   };
@@ -3084,6 +3088,10 @@ export type Functions = {
   };
   update_debt_line: {
     Args: { p_id: string; p_debt_date: string; p_amount_cents: number; p_category_id: string; p_description: string };
+    Returns: undefined;
+  };
+  update_entry_attachment: {
+    Args: { p_attachment_id: string; p_kind: string; p_split_id: string };
     Returns: undefined;
   };
   update_ledger_entry: {

@@ -360,7 +360,15 @@ export default async function EntryDetailPage({ params }: { params: Promise<{ id
             party={receiptParty(statementLines)}
           />
         )}
-        {ATTACHMENTS_ENABLED && <EntryAttachments entryId={id} attachments={attachments} canEdit={canEdit} />}
+        {ATTACHMENTS_ENABLED && (
+          <EntryAttachments
+            entryId={id}
+            totalCents={entry.totalCents}
+            splits={entry.splits.map(({ id, description, amountCents }) => ({ id, description, amountCents }))}
+            attachments={attachments}
+            canEdit={canEdit}
+          />
+        )}
         <History items={history} />
       </PageBody>
     </div>

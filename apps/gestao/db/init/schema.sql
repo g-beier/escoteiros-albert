@@ -431,10 +431,10 @@ $$;
 
 
 --
--- Name: add_entry_attachment(uuid, text, text, text, bigint); Type: FUNCTION; Schema: public; Owner: -
+-- Name: add_entry_attachment(uuid, text, text, text, bigint, text, uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
-CREATE FUNCTION public.add_entry_attachment(p_entry_id uuid, p_storage_path text, p_file_name text, p_content_type text, p_size_bytes bigint) RETURNS uuid
+CREATE FUNCTION public.add_entry_attachment(p_entry_id uuid, p_storage_path text, p_file_name text, p_content_type text, p_size_bytes bigint, p_kind text DEFAULT NULL::text, p_split_id uuid DEFAULT NULL::uuid) RETURNS uuid
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
     AS $$
@@ -444,9 +444,11 @@ declare
   object_type text := lower(btrim(coalesce(p_content_type, '')));
   object_size bigint := coalesce(p_size_bytes, 0);
   clean_name text := btrim(coalesce(p_file_name, ''));
+  entry_total bigint;
+  new_kind text;
   new_id uuid;
 begin
-  select group_id into entry_group from public.ledger_entries where id = p_entry_id for update;
+  select group_id, total_cents into entry_group, entry_total from public.ledger_entries where id = p_entry_id for update;
   if entry_group is null or not public.has_permission(entry_group, 'financeiro:lancar') then raise exception 'lancamento_nao_encontrado_ou_sem_permissao'; end if;
   select * into path_parts from public.attachment_path_entry(p_storage_path);
   if path_parts.group_id is distinct from entry_group or path_parts.entry_id is distinct from p_entry_id then
@@ -458,16 +460,23 @@ begin
   if object_type not in ('application/pdf', 'image/jpeg', 'image/png', 'image/heic', 'image/heif') then
     raise exception 'tipo_de_arquivo_nao_aceito_envie_pdf_jpg_png_ou_heic';
   end if;
-  if object_size < 1 or object_size > 10485760 then raise exception 'o_arquivo_deve_ter_ate_10_mb'; end if;
+  if object_size < 1 or object_size > 3145728 then raise exception 'o_arquivo_deve_ter_ate_3_mb'; end if;
+  -- Sem tipo informado: comprovante de pagamento nas saídas, demais documentos nas entradas.
+  new_kind := coalesce(p_kind, case when entry_total < 0 then 'pagamentos' else 'demais' end);
+  if new_kind not in ('salarios', 'pagamentos', 'demais') then raise exception 'tipo_de_anexo_invalido'; end if;
+  if p_split_id is not null and not exists (select 1 from public.entry_splits where id = p_split_id and entry_id = p_entry_id) then
+    raise exception 'o_lancamento_mudou_recarregue_a_pagina';
+  end if;
 
-  insert into public.entry_attachments(group_id, entry_id, storage_path, file_name, content_type, size_bytes, uploaded_by)
-  values (entry_group, p_entry_id, p_storage_path, clean_name, object_type, object_size, auth.uid())
+  insert into public.entry_attachments(group_id, entry_id, split_id, kind, storage_path, file_name, content_type, size_bytes, uploaded_by)
+  values (entry_group, p_entry_id, p_split_id, new_kind, p_storage_path, clean_name, object_type, object_size, auth.uid())
   returning id into new_id;
 
   insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
   values (entry_group, auth.uid(), 'ledger_entry.attachment_added', 'ledger_entry', p_entry_id::text,
     jsonb_build_object('attachment_id', new_id, 'file_name', clean_name, 'content_type', object_type,
-      'size_bytes', object_size, 'storage_path', p_storage_path));
+      'size_bytes', object_size, 'storage_path', p_storage_path, 'kind', new_kind,
+      'split', (select description from public.entry_splits where id = p_split_id)));
   return new_id;
 end;
 $$;
@@ -9166,13 +9175,15 @@ begin
   -- continua o registro do primeiro rateio marcado (ordem de `p_split_ids`)
   select s.entry_id into target_id from public.entry_splits s where s.id = any(ids) order by array_position(p_split_ids, s.id) limit 1;
   sources := array_remove(entry_ids, target_id);
-  if exists (select 1 from public.entry_attachments where entry_id = any(sources)) then
-    raise exception 'ha_comprovante_num_lancamento_que_seria_agrupado_marque';
-  end if;
 
   before := public.ledger_entry_snapshot(target_id);
   select bool_or(review_status = 'para_revisar') into any_to_review from public.ledger_entries where id = any(entry_ids);
+  -- O anexo de um lançamento de um rateio só passa a ser desse rateio; o de vários vale para o lançamento agrupado.
+  update public.entry_attachments a set split_id = (select s.id from public.entry_splits s where s.entry_id = a.entry_id)
+  where a.entry_id = any(entry_ids) and a.split_id is null
+    and (select count(*) from public.entry_splits s where s.entry_id = a.entry_id) = 1;
   update public.entry_splits set entry_id = target_id where entry_id = any(sources);
+  update public.entry_attachments set entry_id = target_id where entry_id = any(sources);
   foreach source in array sources loop
     insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
     values (p_group_id, auth.uid(), 'ledger_entry.merged', 'ledger_entry', source::text,
@@ -11676,6 +11687,7 @@ begin
         split.amount_cents, auth.uid(), entry.notes, entry.review_status, entry.reviewed_by, entry.reviewed_at)
       returning id into new_id;
       update public.entry_splits set entry_id = new_id where id = split.id;
+      update public.entry_attachments set entry_id = new_id where split_id = split.id;
       created := created + 1;
     end loop;
     update public.ledger_entries set total_cents = (select sum(amount_cents) from public.entry_splits where entry_id = entry.id), updated_at = now()
@@ -14021,6 +14033,33 @@ $$;
 
 
 --
+-- Name: update_entry_attachment(uuid, text, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.update_entry_attachment(p_attachment_id uuid, p_kind text, p_split_id uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare attachment public.entry_attachments;
+begin
+  select * into attachment from public.entry_attachments where id = p_attachment_id for update;
+  if attachment.id is null or not public.has_permission(attachment.group_id, 'financeiro:lancar') then raise exception 'anexo_nao_encontrado_ou_sem_permissao'; end if;
+  if p_kind is null or p_kind not in ('salarios', 'pagamentos', 'demais') then raise exception 'tipo_de_anexo_invalido'; end if;
+  if p_split_id is not null and not exists (select 1 from public.entry_splits where id = p_split_id and entry_id = attachment.entry_id) then
+    raise exception 'o_lancamento_mudou_recarregue_a_pagina';
+  end if;
+  if attachment.kind = p_kind and attachment.split_id is not distinct from p_split_id then return; end if;
+  update public.entry_attachments set kind = p_kind, split_id = p_split_id where id = attachment.id;
+  insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
+  values (attachment.group_id, auth.uid(), 'ledger_entry.attachment_updated', 'ledger_entry', attachment.entry_id::text,
+    jsonb_build_object('attachment_id', attachment.id, 'file_name', attachment.file_name,
+      'before', jsonb_build_object('kind', attachment.kind, 'split', (select description from public.entry_splits where id = attachment.split_id)),
+      'after', jsonb_build_object('kind', p_kind, 'split', (select description from public.entry_splits where id = p_split_id))));
+end;
+$$;
+
+
+--
 -- Name: update_ledger_entry(uuid, date, text, uuid, text, boolean, bigint, jsonb, uuid, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -15074,9 +15113,12 @@ CREATE TABLE public.entry_attachments (
     size_bytes bigint NOT NULL,
     uploaded_by uuid,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    split_id uuid,
+    kind text NOT NULL,
     CONSTRAINT entry_attachments_content_type_check CHECK ((content_type = ANY (ARRAY['application/pdf'::text, 'image/jpeg'::text, 'image/png'::text, 'image/heic'::text, 'image/heif'::text]))),
     CONSTRAINT entry_attachments_file_name_check CHECK (((length(btrim(file_name)) >= 1) AND (length(btrim(file_name)) <= 200))),
-    CONSTRAINT entry_attachments_size_bytes_check CHECK (((size_bytes >= 1) AND (size_bytes <= 10485760)))
+    CONSTRAINT entry_attachments_kind_check CHECK ((kind = ANY (ARRAY['salarios'::text, 'pagamentos'::text, 'demais'::text]))),
+    CONSTRAINT entry_attachments_size_bytes_check CHECK (((size_bytes >= 1) AND (size_bytes <= 3145728)))
 );
 
 
@@ -17792,6 +17834,13 @@ CREATE INDEX entry_attachments_group_idx ON public.entry_attachments USING btree
 
 
 --
+-- Name: entry_attachments_split_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX entry_attachments_split_idx ON public.entry_attachments USING btree (split_id) WHERE (split_id IS NOT NULL);
+
+
+--
 -- Name: entry_sale_draws_debt; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -19409,6 +19458,15 @@ ALTER TABLE ONLY public.entry_attachments
 
 ALTER TABLE ONLY public.entry_attachments
     ADD CONSTRAINT entry_attachments_group_id_fkey FOREIGN KEY (group_id) REFERENCES public.groups(id) ON DELETE CASCADE;
+
+
+--
+-- Name: entry_attachments entry_attachments_split_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+-- Rateio retirado: o anexo sobe para o lançamento, nunca some.
+ALTER TABLE ONLY public.entry_attachments
+    ADD CONSTRAINT entry_attachments_split_id_fkey FOREIGN KEY (split_id) REFERENCES public.entry_splits(id) ON DELETE SET NULL;
 
 
 --
@@ -21889,11 +21947,11 @@ GRANT ALL ON FUNCTION public.add_associate_movement(p_associate_id uuid, p_date 
 
 
 --
--- Name: FUNCTION add_entry_attachment(p_entry_id uuid, p_storage_path text, p_file_name text, p_content_type text, p_size_bytes bigint); Type: ACL; Schema: public; Owner: -
+-- Name: FUNCTION add_entry_attachment(p_entry_id uuid, p_storage_path text, p_file_name text, p_content_type text, p_size_bytes bigint, p_kind text, p_split_id uuid); Type: ACL; Schema: public; Owner: -
 --
 
-REVOKE ALL ON FUNCTION public.add_entry_attachment(p_entry_id uuid, p_storage_path text, p_file_name text, p_content_type text, p_size_bytes bigint) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.add_entry_attachment(p_entry_id uuid, p_storage_path text, p_file_name text, p_content_type text, p_size_bytes bigint) TO authenticated;
+REVOKE ALL ON FUNCTION public.add_entry_attachment(p_entry_id uuid, p_storage_path text, p_file_name text, p_content_type text, p_size_bytes bigint, p_kind text, p_split_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.add_entry_attachment(p_entry_id uuid, p_storage_path text, p_file_name text, p_content_type text, p_size_bytes bigint, p_kind text, p_split_id uuid) TO authenticated;
 
 
 --
@@ -24997,6 +25055,14 @@ GRANT ALL ON FUNCTION public.update_category(p_category_id uuid, p_parent_id uui
 
 REVOKE ALL ON FUNCTION public.update_debt_line(p_id uuid, p_debt_date date, p_amount_cents bigint, p_category_id uuid, p_description text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.update_debt_line(p_id uuid, p_debt_date date, p_amount_cents bigint, p_category_id uuid, p_description text) TO authenticated;
+
+
+--
+-- Name: FUNCTION update_entry_attachment(p_attachment_id uuid, p_kind text, p_split_id uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.update_entry_attachment(p_attachment_id uuid, p_kind text, p_split_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.update_entry_attachment(p_attachment_id uuid, p_kind text, p_split_id uuid) TO authenticated;
 
 
 --
