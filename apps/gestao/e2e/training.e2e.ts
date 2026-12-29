@@ -151,8 +151,11 @@ test("a rede de APFs mostra quem assessora quem, e no celular ocupa a tela", asy
   await page.getByRole("button", { name: "Fechar", exact: true }).click();
   const search = page.getByRole("searchbox", { name: "Buscar adulto", exact: true });
   await search.fill("ninguém com este nome");
-  await expect(page.getByText("Nenhum adulto encontrado")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Nenhum adulto encontrado" })).toBeVisible();
   await search.fill(NICKNAME);
+  await page.getByRole("button", { name: "1 encontrado", exact: true }).click();
+  await expect(page.getByRole("button", { name: NICKNAME, exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Fechar", exact: true }).click();
   await node(ADVISOR).click();
   await expect(page.getByRole("heading", { name: upper(ADVISOR) })).toBeVisible();
   // o "voltar" fecha a ficha antes do grafo
