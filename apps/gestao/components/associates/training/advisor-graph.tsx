@@ -17,6 +17,7 @@ import { cn } from "@geas/ui/lib/utils";
 import { matchesQuery } from "@/lib/associates/list";
 import {
   inPlan,
+  issueLabels,
   lacksAdvisor,
   levelTag,
   LINE_CHOICES,
@@ -302,7 +303,7 @@ export function AdvisorGraph({
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
-        <Button variant="secondary" className="size-11" aria-label="Fechar e voltar a Adultos" onClick={toList}>
+        <Button variant="secondary" className="size-11" aria-label="Voltar a Adultos" onClick={toList}>
           <IconX />
         </Button>
       </div>
@@ -326,14 +327,18 @@ export function AdvisorGraph({
           ))}
         </div>
         <div className="flex items-center gap-1 max-md:order-3 max-md:border-t max-md:px-3 max-md:pt-2 max-md:pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-          {(line || without.length + warned.length > 0) && (
+          {(searched || line || without.length + warned.length > 0) && (
             <Button
               variant="outline"
               className="mr-auto h-11 md:hidden"
               aria-expanded={summary}
               onClick={() => setSummary(true)}
             >
-              {line ? `${levelCount} em ${refTag(line)}` : `${without.length} sem APF, ${warned.length} com aviso`}
+              {searched && lit?.size === 0
+                ? "Nenhum adulto encontrado"
+                : line
+                  ? `${levelCount} em ${refTag(line)}`
+                  : `${without.length} sem APF, ${warned.length} com aviso`}
             </Button>
           )}
           <span className="flex gap-1 max-md:ml-auto">
@@ -354,7 +359,7 @@ export function AdvisorGraph({
         <svg
           ref={svgRef}
           role="group"
-          aria-label="Grafo dos APFs"
+          aria-label="Rede de APFs"
           className="block h-[60vh] max-h-160 min-h-108 w-full cursor-grab touch-none bg-muted/40 active:cursor-grabbing max-md:h-auto max-md:max-h-none max-md:min-h-0 lg:h-full lg:max-h-none"
           onClick={(event) => {
             if (!(event.target as Element).closest("[data-id]")) pick(null);
@@ -425,9 +430,11 @@ export function AdvisorGraph({
             <div className="grid gap-4 md:max-lg:grid-cols-2">
               <div className="flex items-start gap-2 md:max-lg:col-span-2">
                 <p className="m-0 flex-1 text-muted-foreground">
-                  {line
-                    ? `${levelCount} com formação em ${lineLabel(line)}.`
-                    : "Escolha uma pessoa para ver o plano dela. A seta vai do APF para o assessorando; bolinha maior, mais assessorandos."}
+                  {matches?.length === 0
+                    ? "Nenhum adulto com estes filtros. Mude ou limpe os filtros para ver os demais."
+                    : line
+                      ? `${lineLabel(line)}: ${levelCount === 1 ? "1 adulto" : `${levelCount} adultos`}`
+                      : "Escolha uma pessoa para ver o plano dela. As setas vão do APF para o assessorando. Quanto maior a bolinha, mais assessorandos."}
                 </p>
                 <CloseButton className="md:hidden" onClick={closeSheet} />
               </div>
@@ -458,7 +465,7 @@ export function AdvisorGraph({
                   </Block>
                   <Block title="Cores">
                     <ul className="m-0 grid list-none gap-1 p-0">
-                      <li>A do ramo ou da linha, como nos botões do grafo.</li>
+                      <li>Cada cor é um ramo ou uma linha, como nos botões acima do grafo.</li>
                       {LINE_COLOR_LEGEND.filter(({ color }) => !color || color === MIXED_COLOR).map((item) => (
                         <li key={item.label} className="flex items-center gap-2">
                           <Dot color={item.color} /> {item.label}
@@ -540,7 +547,7 @@ function Person({
         upperCaseName(person.adult.name),
         LINE_COLOR_LEGEND.find((item) => item.color === color)?.label,
         count === 1 ? "1 assessorando" : `${count} assessorandos`,
-        person.issues.length > 0 && "com aviso",
+        ...person.issues.map((issue) => issueLabels[issue]),
       ]
         .filter(Boolean)
         .join(", ")}
@@ -695,7 +702,9 @@ function PersonPlan({
             "Nenhuma"
           )}
         </Block>
-        <Block title="APF">{advisor ? <Chip person={advisor} onPick={onPick} /> : "Ninguém ainda"}</Block>
+        <Block title="Assessor Pessoal de Formação (APF)">
+          {advisor ? <Chip person={advisor} onPick={onPick} /> : "Nenhum"}
+        </Block>
         <Block title={advisees.length ? `Assessorandos (${advisees.length})` : "Assessorandos"}>
           {advisees.length ? <Chips people={advisees} onPick={onPick} /> : "Nenhum"}
         </Block>
