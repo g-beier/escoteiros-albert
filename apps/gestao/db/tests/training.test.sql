@@ -2,7 +2,7 @@
 -- de um órgão de cursos das Ações (a situação das pessoas sobrevive a regravar a ação), guarda de curso com realizado, leitura sem
 -- acesso às Ações e quarentena. Rode com `npm run test:db`.
 begin;
-select plan(62);
+select plan(65);
 \ir _fixture.psql
 
 insert into auth.users(id, email) values
@@ -46,6 +46,11 @@ select throws_like(format('select public.training_adult_save(%L, null, null, nul
 select throws_like(format($$select public.training_adult_save(%L, null, null, '[{"line": "dirigente"}, {"line": "dirigente"}]', null)$$, :'adulto'), 'linha_de_formacao_repetida', 'linha repetida');
 select throws_like(format($$select public.training_adult_save(%L, null, null, '[{"line": "formador", "completed": 4}]', null)$$, :'adulto'), 'situacao_formativa_invalida', 'formador vai até o nível 3 (ECF, CNGA-1, CNGA-2)');
 select throws_like(format($$select public.training_adult_save(%L, null, null, '[{"line": "programa", "completed": 3}]', null)$$, :'adulto'), 'situacao_formativa_invalida', 'programa vai até o nível 2');
+select throws_like(format($$select public.training_adult_save(%L, null, null, '[{"line": "institucional", "completed": 3}]', null)$$, :'adulto'), 'situacao_formativa_invalida', 'institucional também');
+savepoint gi;
+select lives_ok(format($$select public.training_adult_save(%L, null, null, '[{"line": "institucional", "completed": 1, "course": 2}]', '[{"line": "institucional", "level": 1}, {"line": "institucional", "level": 2}]')$$, :'adulto'), 'Gestor Institucional: CNGI-1 e CNGI-2');
+select is((select count(*)::int from public.training_needs where associate_id = :'adulto' and line = 'institucional'), 2, 'e as duas necessidades');
+rollback to gi;
 select throws_like(format($$select public.training_adult_save(%L, null, null, null, '[{"line": "dirigente", "level": 1}]')$$, :'adulto'), 'situacao_formativa_invalida', 'Preliminar não tem linha');
 select lives_ok(format($$select public.training_adult_save(%L, null, null, null, '[{"level": 1}]')$$, :'apf'), 'necessidade de Preliminar, sem linha');
 select throws_like(format($$select public.training_adult_save(%L, null, null, '[{"line": "escotista", "completed": 1}]', null)$$, :'adulto'), 'situacao_formativa_invalida', 'escotista precisa de ramo');

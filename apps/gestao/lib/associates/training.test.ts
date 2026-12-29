@@ -141,6 +141,11 @@ describe("situação e necessidades", () => {
     ]);
     expect(trackSteps(line("programa", null, 0)).map((s) => s.value)).toEqual(["0.0", "0.1", "1.0", "1.2", "2.0"]);
   });
+  it("Gestor Institucional: igual ao de Programa, sem ECF", () => {
+    expect(trackSteps(line("institucional", null, 0)).map((s) => s.value)).toEqual(["0.0", "0.1", "1.0", "1.2", "2.0"]);
+    expect(situationLabel(line("institucional", null, 1, 2))).toBe("nível CNGI-1 - curso CNGI-2");
+    expect(needLabel(need("n", { line: "institucional", level: 1 }))).toBe("CNGI-1");
+  });
   it("trilha: a parada atual e o que já foi cumprido", () => {
     const done = (l: TrainingLine) => trackSteps(l).flatMap((s) => (s.done ? [s.value] : []));
     const partial = line("dirigente", null, 1, 2);
@@ -151,17 +156,18 @@ describe("situação e necessidades", () => {
     expect(trackValue(skipped)).toBe("1.2");
     expect(done(skipped)).toEqual(["0.0", "0.1", "1.2"]);
     // toda parada é um valor possível da própria trilha
-    for (const kind of ["dirigente", "formador", "programa"] as const)
+    for (const kind of ["dirigente", "formador", "programa", "institucional"] as const)
       for (const { value } of trackSteps(line(kind, null, 0))) {
         const [completed = 0, course = 0] = value.split(".").map(Number);
         expect(trackValue(line(kind, null, completed, course))).toBe(value);
       }
   });
   it("siglas de todas as linhas", () => {
-    expect(LINE_CHOICES.map(refTag)).toEqual(["LOB", "ESC", "SÊN", "PIO", "DIR", "GA", "GP"]);
+    expect(LINE_CHOICES.map(refTag)).toEqual(["LOB", "ESC", "SÊN", "PIO", "DIR", "GA", "GP", "GI"]);
   });
-  it("ordena por ramo, dirigente, formador e programa", () => {
+  it("ordena por ramo, dirigente e as de gestor", () => {
     const lines = [
+      line("institucional", null, 1),
       line("programa", null, 1),
       line("dirigente", null, 1),
       line("escotista", "senior", 1),
@@ -174,6 +180,7 @@ describe("situação e necessidades", () => {
       "dirigente",
       "formador",
       "programa",
+      "institucional",
     ]);
   });
   it("recusa chaves inválidas", () => {
@@ -181,6 +188,7 @@ describe("situação e necessidades", () => {
     expect(parseLineKey("escotista:adulto")).toBeNull();
     expect(parseLevelNeed("n:formador:4")).toBeNull();
     expect(parseLevelNeed("n:programa:3")).toBeNull();
+    expect(parseLevelNeed("n:institucional:3")).toBeNull();
     expect(parseLevelNeed("n:escotista:lobinho:2")).toEqual({ line: "escotista", branch: "lobinho", level: 2 });
   });
 });
@@ -196,6 +204,8 @@ describe("escolha do nível em duas partes", () => {
       "CNGA-2",
       "CNGPE-1",
       "CNGPE-2",
+      "CNGI-1",
+      "CNGI-2",
     ]);
     expect(LEVEL_STEPS.filter((s) => s.needsLine).map((s) => s.label)).toEqual(["Intermediário", "Avançado"]);
     for (const step of LEVEL_STEPS) {

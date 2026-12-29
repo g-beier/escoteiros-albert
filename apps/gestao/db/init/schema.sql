@@ -26906,7 +26906,8 @@ GRANT ALL ON FUNCTION public.attendance_section_data(p_group_id uuid, p_year int
 -- Plano de formação de adultos (Doc 19): APF, situação formativa e necessidades de cada adulto (retrato atual), cursos
 -- (eventos de Ações de um órgão de cursos, task_organizers.courses), a participação de cada pessoa e as ações individuais do ano.
 -- Níveis (smallint): escotista e dirigente 1 = Preliminar, 2 = Intermediário, 3 = Avançado; formador 1 = ECF
--- (Encontro de Capacitação de Formadores), 2 e 3 = CNGA-1 e 2; programa 1 e 2 = CNGPE-1 e 2. 0 = nenhum.
+-- (Encontro de Capacitação de Formadores), 2 e 3 = CNGA-1 e 2; programa 1 e 2 = CNGPE-1 e 2; institucional 1 e 2 = CNGI-1 e 2.
+-- 0 = nenhum.
 -- O Preliminar a concluir (necessidade ou ação) é um só: sem linha nem ramo.
 --
 
@@ -26935,9 +26936,9 @@ CREATE TABLE public.training_lines (
     course smallint DEFAULT 0 NOT NULL,
     "position" smallint DEFAULT 0 NOT NULL,
     CONSTRAINT training_lines_key UNIQUE NULLS NOT DISTINCT (associate_id, line, branch),
-    CONSTRAINT training_lines_line CHECK ((line = ANY (ARRAY['escotista'::text, 'dirigente'::text, 'formador'::text, 'programa'::text]))),
+    CONSTRAINT training_lines_line CHECK ((line = ANY (ARRAY['escotista'::text, 'dirigente'::text, 'formador'::text, 'programa'::text, 'institucional'::text]))),
     CONSTRAINT training_lines_branch CHECK ((((line = 'escotista'::text) = (branch IS NOT NULL)) AND ((branch IS NULL) OR (branch::text <> 'adulto'::text)))),
-    CONSTRAINT training_lines_levels CHECK (((completed >= 0) AND (course >= 0) AND (GREATEST(completed, course) <= CASE WHEN (line = 'programa'::text) THEN 2 ELSE 3 END) AND ((course = 0) OR (course > completed)))),
+    CONSTRAINT training_lines_levels CHECK (((completed >= 0) AND (course >= 0) AND (GREATEST(completed, course) <= CASE WHEN (line = ANY (ARRAY['programa'::text, 'institucional'::text])) THEN 2 ELSE 3 END) AND ((course = 0) OR (course > completed)))),
     CONSTRAINT training_lines_associate_id_fkey FOREIGN KEY (associate_id) REFERENCES public.associates(id) ON DELETE CASCADE,
     CONSTRAINT training_lines_group_id_fkey FOREIGN KEY (group_id) REFERENCES public.groups(id) ON DELETE CASCADE
 );
@@ -26956,10 +26957,10 @@ CREATE TABLE public.training_needs (
     month date,
     CONSTRAINT training_needs_month CHECK ((month IS NULL) OR ((EXTRACT(day FROM month) = (1)::numeric) AND (month >= '2000-01-01'::date) AND (month <= '2100-12-01'::date))),
     CONSTRAINT training_needs_pkey PRIMARY KEY (id),
-    CONSTRAINT training_needs_what CHECK ((((title IS NOT NULL) AND (level IS NULL) AND (line IS NULL) AND (branch IS NULL)) OR ((title IS NULL) AND (level IS NOT NULL) AND (((line IS NULL) AND (branch IS NULL) AND (level = 1)) OR ((line IS NOT NULL) AND ((level > 1) OR (line = ANY (ARRAY['formador'::text, 'programa'::text])))))))),
-    CONSTRAINT training_needs_line CHECK ((line = ANY (ARRAY['escotista'::text, 'dirigente'::text, 'formador'::text, 'programa'::text]))),
+    CONSTRAINT training_needs_what CHECK ((((title IS NOT NULL) AND (level IS NULL) AND (line IS NULL) AND (branch IS NULL)) OR ((title IS NULL) AND (level IS NOT NULL) AND (((line IS NULL) AND (branch IS NULL) AND (level = 1)) OR ((line IS NOT NULL) AND ((level > 1) OR (line = ANY (ARRAY['formador'::text, 'programa'::text, 'institucional'::text])))))))),
+    CONSTRAINT training_needs_line CHECK ((line = ANY (ARRAY['escotista'::text, 'dirigente'::text, 'formador'::text, 'programa'::text, 'institucional'::text]))),
     CONSTRAINT training_needs_branch CHECK (((branch IS NULL) OR ((line = 'escotista'::text) AND (branch::text <> 'adulto'::text)))),
-    CONSTRAINT training_needs_level CHECK (((level >= 1) AND (level <= CASE WHEN (line = 'programa'::text) THEN 2 ELSE 3 END))),
+    CONSTRAINT training_needs_level CHECK (((level >= 1) AND (level <= CASE WHEN (line = ANY (ARRAY['programa'::text, 'institucional'::text])) THEN 2 ELSE 3 END))),
     CONSTRAINT training_needs_title CHECK (((char_length(title) >= 1) AND (char_length(title) <= 80))),
     CONSTRAINT training_needs_done CHECK ((done OR (done_on IS NULL))),
     CONSTRAINT training_needs_associate_id_fkey FOREIGN KEY (associate_id) REFERENCES public.associates(id) ON DELETE CASCADE,
