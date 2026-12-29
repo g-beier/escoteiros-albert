@@ -85,10 +85,12 @@ export function StagesEditor({ plan, initial }: { plan: TaskPlan; initial: TaskS
               )}
               {...drag.rowProps(stage.key)}
               data-drag-row=""
+              data-issue-row=""
             >
               <DragHandle id={`etapa-${stage.key}`} {...drag.handleProps(stage.key)} className="ml-0" />
               <Input
                 aria-label={`Nome da etapa ${index + 1}`}
+                data-issue-control=""
                 value={stage.label}
                 maxLength={40}
                 placeholder="Ex.: Escolha"

@@ -9,6 +9,7 @@ import { EventFields } from "@/components/tasks/event-dialog";
 import { KindChoice } from "@/components/tasks/kind-choice";
 import { TASK_ONLY_KINDS, TaskFields, type TaskFormContext } from "@/components/tasks/task-dialog";
 import { TASK_KINDS, TASK_KIND_LABELS, type TaskKind } from "@/lib/tasks/model";
+import { eventIssues, taskIssues } from "@/lib/tasks/validation";
 
 /**
  * "Novo": um cadastro só para eventos e ações. A primeira pergunta é o tipo de cadastro; os campos seguintes são só os
@@ -38,6 +39,8 @@ export function NewDialog({
       action={isEvent ? saveEvent : saveTask}
       submitLabel={isEvent ? "Cadastrar evento" : `Cadastrar ${TASK_KIND_LABELS[kind].toLowerCase()}`}
       hidden={{}}
+      validate={isEvent ? eventIssues : taskIssues}
+      marksRequired
     >
       <KindChoice
         value={kind}
