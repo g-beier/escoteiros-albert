@@ -60,6 +60,25 @@ Entregar antes da contagem de 2027. O Editor abre a conferência e os Colaborado
 de quantidade e condição, que viram ajustes. Manter o histórico anual, incluindo as contagens de 2024–2026.
 A folha de conferência em PDF já existe. [Backlog do Inventário](docs/inventario/BACKLOG.md#passo-4--conferência-anual-antes-da-contagem-de-2027).
 
+## Fechamento mensal para o contador (módulo Financeiro)
+
+Desenho decidido em 2026-12-28; nada implementado além dos anexos (tipo, rateio, 3 MB). Fica atrás de `ATTACHMENTS_ENABLED`.
+
+- **Tela**: os 8 campos do portal do contador, na ordem dele, por mês (data do lançamento). Cada campo fica Pendente,
+  Pronto ou Dispensado (motivo opcional).
+- **Dos anexos** (`entry_attachments.kind`): salários e adiantamentos; pagamentos; demais documentos, com os recibos
+  emitidos pelo app só para quem tem `recibos:ver` (sem ela, a tela avisa que faltam).
+- **Arquivos do mês** (tabela nova, sem lançamento): contratos; extrato bancário, um por conta; extrato de investimentos.
+- **Gerados pelo app**: fluxo de caixa (já existe em `/financeiro/exportar/fluxo`) e relatório de estoque (novo; guardar o
+  arquivo gerado, porque a posição muda depois).
+- **Pendência**: despesa sem anexo próprio nem comum. Receita, transferência entre contas e nota emitida pelo grupo não contam.
+- **Download**: um ZIP por campo e "Baixar tudo" (uma pasta por campo, com `indice.csv` e `sem-documento.csv`), gerado em
+  fluxo, sem guardar. Avisar quantos arquivos são novos desde o último download. Registrar no histórico.
+- **Permissão** (proposta): `financeiro:baixar-anexos`, que ninguém recebe sozinho; anexar e dispensar com
+  `financeiro:revisar-lancamentos`.
+
+Antes de ligar os anexos: refazer a seção de anexos sobre a lista do layout novo do rateio (há um `git stash` guardado).
+
 ## Outras pendências
 
 ### POPs com assistente
