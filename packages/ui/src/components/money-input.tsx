@@ -71,9 +71,18 @@ function MoneyInput({
     else commit(-current);
   }, [commit]);
 
-  React.useEffect(() => {
+  // antes do useEffect de propósito: entre a hidratação e ele, o que se digitasse passaria sem formatação
+  React.useLayoutEffect(() => {
     const input = inputRef.current;
     if (!input) return;
+    // digitado antes de a página hidratar: o campo já mostra outro valor, que o estado ainda não tem.
+    // O que dá para ler passa a valer; o que não dá volta ao valor do estado, para a tela não mostrar um e enviar outro.
+    const shown = formatInputCents(latest.current.cents);
+    if (input.value !== shown && !latest.current.pendingMinus) {
+      const typed = parseMoneyToCents(input.value, { allowNegative: latest.current.allowNegative });
+      if (typed !== null || input.value === "") commit(typed);
+      else input.value = shown;
+    }
     const onBeforeInput = (event: InputEvent) => {
       event.preventDefault();
       const { cents: current, pendingMinus: minus, allowNegative: negative } = latest.current;
