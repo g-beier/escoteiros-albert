@@ -225,11 +225,19 @@ test("efetivação: tornar definitivo tira o prazo do provisório", async ({ pag
     values (${literal(group)}, 5000, ${literal(income)})
     on conflict (group_id) do update set amount_cents = 5000, income_category_id = excluded.income_category_id;`);
   try {
-    await page.goto(`${page.url().split("?")[0]}?passo=pagamento`);
+    // digita antes de a página hidratar (conexão lenta): o valor não pode se perder nem ficar só na tela
+    const scripts = "**/_next/static/**/*.js*";
+    await page.route(scripts, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await route.continue();
+    });
+    await page.goto(`${page.url().split("?")[0]}?passo=pagamento`, { waitUntil: "commit" });
     const box = page.getByRole("region", { name: "Pagamento do registro" });
     await expect(box.getByLabel("Valor pago")).toHaveValue("50,00");
     await box.getByLabel("Valor pago").fill("30,00");
     await expect(box.getByLabel("Fica devendo")).toHaveValue("20,00");
+    await expect(box.getByLabel("Valor pago")).toHaveValue("30,00");
+    await page.unroute(scripts);
     await box.getByRole("combobox", { name: "Forma de pagamento" }).click();
     await page.getByRole("option", { name: method, exact: true }).click();
     await box.getByRole("button", { name: "Lançar para revisar" }).click();
