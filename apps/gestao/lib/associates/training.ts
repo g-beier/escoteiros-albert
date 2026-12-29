@@ -94,9 +94,12 @@ export const refShort = (ref: LineRef) =>
 /** Sigla de qualquer linha/ramo, sem o nível ao lado: "LOB", "DIR", "GA", "GP". */
 export const refTag = (ref: LineRef) =>
   ref.line === "formador" ? "GA" : ref.line === "programa" ? "GP" : refShort(ref);
-/** Só o ponto mais alto da situação: "AVA", "curso PRE" ou "-----". */
-export const levelTag = ({ line, completed, course }: TrainingLine) =>
-  completed > 0 ? levelShort(line, completed) : course > 0 ? `curso ${levelShort(line, course)}` : "-----";
+/** Só o ponto mais alto da situação: "AVA", "curso INT" (mesmo com o nível PRE concluído), "ECF" ou "-----". */
+export function levelTag({ line, completed, course }: Pick<TrainingLine, "line" | "completed" | "course">): string {
+  // o ECF é um encontro, sem curso e nível separados
+  if (course > completed && !(line === "formador" && course === 1)) return `curso ${levelShort(line, course)}`;
+  return levelShort(line, Math.max(completed, course)) || "-----";
+}
 /** No topo da linha, ou com qualquer nível de formador ou de programa: em negrito na lista, como na planilha. */
 export const isSenior = (line: TrainingLine) =>
   line.completed > 0 && (line.completed === 3 || line.line === "formador" || line.line === "programa");

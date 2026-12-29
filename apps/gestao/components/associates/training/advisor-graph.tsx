@@ -6,7 +6,7 @@ import { drag } from "d3-drag";
 import { select } from "d3-selection";
 import "d3-transition";
 import { zoom, zoomIdentity, zoomTransform } from "d3-zoom";
-import { IconFocusCentered, IconMinus, IconPencil, IconPlus, IconX } from "@tabler/icons-react";
+import { IconArrowRight, IconFocusCentered, IconMinus, IconPencil, IconPlus, IconX } from "@tabler/icons-react";
 import { Button } from "@geas/ui/components/button";
 import { Input } from "@geas/ui/components/input";
 import { Link } from "@geas/ui/components/link";
@@ -37,7 +37,6 @@ import {
   advisorNetwork,
   arrangeNetwork,
   graphRadius,
-  networkCores,
   peopleByLevel,
   type GraphNode,
   type GraphPerson,
@@ -270,7 +269,6 @@ export function AdvisorGraph({
   const levelCount = levels.reduce((sum, level) => sum + level.people.length, 0);
   const without = network.people.filter((p) => lacksAdvisor(p.issues));
   const warned = network.people.filter((p) => p.issues.some((issue) => issue !== "sem_apf"));
-  const circle = useMemo(() => networkCores(network).some((core) => core.length > 1), [network]);
   const status = searched
     ? lit?.size
       ? `${lit.size} ${lit.size === 1 ? "encontrado" : "encontrados"}`
@@ -476,10 +474,10 @@ export function AdvisorGraph({
                   </Block>
                   <Block title="Legenda">
                     <ul className="m-0 grid list-none gap-1 p-0">
-                      <li>Seta: vai do APF para o assessorando.</li>
-                      <li>Tamanho: quanto maior a bolinha, mais assessorandos.</li>
-                      {circle && <li>Centro: quem se assessora em círculo (triangulação).</li>}
-                      <li>Cor: a do ramo ou da linha, como nos botões acima do grafo.</li>
+                      <li className="flex items-center gap-2">
+                        <IconArrowRight aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+                        Do APF para o assessorando
+                      </li>
                       {LINE_COLOR_LEGEND.filter(({ color }) => !color || color === MIXED_COLOR).map((item) => (
                         <li key={item.label} className="flex items-center gap-2">
                           <Dot color={item.color} /> {item.label}
