@@ -88,6 +88,10 @@ export async function createEntry(page: Page, entry: NewEntry) {
   await expect(entriesTable(page)).toBeVisible();
 }
 
+/** Com dois rateios ou mais, abre à direita o rateio (ou a linha de dívida) da lista do formulário. */
+export const openSplit = (page: Page, name: RegExp) =>
+  page.getByRole("list", { name: "Rateios do lançamento" }).getByRole("button", { name }).first().click();
+
 /** Lista de lançamentos (desktop: tabela). */
 export const entriesTable = (page: Page) => page.getByRole("region", { name: "Movimentações" }).getByRole("table");
 export const entryRow = (page: Page, name: string) =>

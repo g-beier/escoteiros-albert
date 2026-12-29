@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { literal, psql } from "./support/db";
 import { E2E_ACCOUNTS, E2E_ADMIN_EMAIL } from "./support/env";
-import { chooseOption, entryRow, search, uniqueName } from "./support/entries";
+import { chooseOption, entryRow, search, uniqueName, openSplit } from "./support/entries";
 
 // Lojinha (019, 021): o lote fica à venda; lançamento numa rubrica marcada "venda de itens" lista os lotes vendidos,
 // salvar dá baixa no lote e excluir devolve. Divisão, materiais, lotes e rubrica criados direto no banco (nomes únicos)
@@ -168,9 +168,11 @@ test("venda paga em parte e venda toda fiada viram dívida da conta; Receber qui
     await page
       .getByRole("button", { name: new RegExp(`^Criar dívida com a diferença \\(R\\$\\s40,00\\) de ${displayedName}`) })
       .click();
+    await openSplit(page, /Dívida, fora do caixa/);
     await expect(page.getByRole("group", { name: "Dívida 1" }).getByLabel("Valor", { exact: true })).toHaveValue(
       "40,00",
     );
+    await openSplit(page, /^(?!.*Dívida)/);
     await expect(split.getByLabel(/^Valor/)).toHaveValue("10,00");
     await expect(page.getByText("✓ Valores conferem")).toBeVisible();
     await page.getByRole("button", { name: "Salvar lançamento" }).click();
@@ -241,6 +243,7 @@ test("venda com rateio sem associado: itens = recebido + dívida adicionada à m
   await line.getByRole("combobox", { name: "Associado" }).fill(buyer);
   await page.getByRole("option", { name: buyer }).click();
   await line.getByLabel("Valor", { exact: true }).fill("20,00");
+  await openSplit(page, /balcão(?!.*Dívida)/);
   // o rateio da Lojinha acompanha: itens R$ 25 − dívida R$ 20 = R$ 5 recebidos
   await expect(split.getByLabel(/^Valor/)).toHaveValue("5,00");
   await expect(split).toContainText("Itens da rubrica R$ 25,00 = recebido R$ 5,00 + a pagar R$ 20,00");

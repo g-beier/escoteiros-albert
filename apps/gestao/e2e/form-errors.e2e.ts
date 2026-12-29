@@ -1,3 +1,4 @@
+import { E2E_ACCOUNTS } from "./support/env";
 import { expect, test, type Locator } from "@playwright/test";
 import { chooseOption, uniqueName } from "./support/entries";
 
@@ -97,4 +98,26 @@ test("item de controle: sem público marca o grupo e mantém o nome", async ({ p
   await expectFieldError(form.getByRole("checkbox", { name: "Jovem" }), "Marque a quem o item se aplica.");
   await expect(form.getByLabel("Nome")).toHaveValue(item);
   await expect(page.getByText(`Item “${item}” criado.`)).toHaveCount(0);
+});
+
+test("lançamento: salvar abre o rateio fechado que falta preencher", async ({ page }) => {
+  await page.goto("/financeiro/lancamentos/novo");
+  await page.getByRole("radio", { name: "Saída (despesa)" }).click();
+  await page.getByLabel("Nome do lançamento").fill("Rateio incompleto");
+  await page.getByLabel(/^Valor total/).fill("1000");
+  await chooseOption(page, "Forma de pagamento", "PIX");
+  await chooseOption(page, "Conta", E2E_ACCOUNTS[0]);
+  await page.getByRole("button", { name: "Adicionar rubrica" }).click();
+  const list = page.getByRole("list", { name: "Rateios do lançamento" }).getByRole("button");
+  await list.first().click();
+  const first = page.getByRole("group", { name: "Rubrica 1" });
+  await first.getByRole("combobox", { name: "Rubrica" }).fill("Telefone");
+  await page.getByRole("option", { name: "Telefone" }).first().click();
+  await first.getByLabel("Descrição").fill("completo");
+  await first.getByLabel(/^Valor/).fill("1000");
+  await expect(list.nth(1)).toContainText("falta a rubrica");
+
+  await page.getByRole("button", { name: "Salvar lançamento" }).click();
+  await expect(page.getByRole("group", { name: "Rubrica 2" }).getByLabel("Descrição")).toBeFocused();
+  await expect(page).toHaveURL(/\/lancamentos\/novo/);
 });
