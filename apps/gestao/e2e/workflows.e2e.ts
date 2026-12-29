@@ -3,7 +3,16 @@ import { ATTACHMENTS_ENABLED } from "../lib/features";
 import { expect, test, type Page } from "@playwright/test";
 import { cleanupE2eGroup } from "./support/db";
 import { E2E_ACCOUNTS } from "./support/env";
-import { chooseOption, createEntry, entriesTable, entryRow, search, showColumn, uniqueName } from "./support/entries";
+import {
+  chooseOption,
+  createEntry,
+  entriesTable,
+  entryRow,
+  openSplit,
+  search,
+  showColumn,
+  uniqueName,
+} from "./support/entries";
 
 // Itens "No navegador" do BACKLOG (A verificar): mover em lote, anexos, importação OFX,
 // conciliação (formulário completo a partir da linha) e filtro Conciliado. Tudo no grupo E2E e desfeito no fim.
@@ -200,15 +209,17 @@ test("anexar, abrir e excluir um anexo", async ({ page }) => {
     await expect(tag).toHaveText("Salário ou adiantamento");
 
     await page.getByRole("button", { name: "Adicionar rubrica" }).click();
-    await page
-      .getByRole("group", { name: "Rubrica 1" })
-      .getByLabel(/^Valor/)
-      .fill("20,00");
     const second = page.getByRole("group", { name: "Rubrica 2" });
+    // a linha nova já abre à direita; só o rateio escolhido fica montado
     await second.getByRole("combobox", { name: "Rubrica" }).fill("Telefone");
     await page.getByRole("option", { name: "Telefone" }).first().click();
     await second.getByLabel("Descrição").fill("canetas");
     await second.getByLabel(/^Valor/).fill("13,00");
+    await openSplit(page, /papelaria/);
+    await page
+      .getByRole("group", { name: "Rubrica 1" })
+      .getByLabel(/^Valor/)
+      .fill("20,00");
     await page.getByRole("button", { name: "Salvar alterações" }).click();
     await expect(page.getByText("Alterações salvas.").first()).toBeVisible();
 
@@ -238,6 +249,7 @@ test("anexar, abrir e excluir um anexo", async ({ page }) => {
     await expect(tag).toHaveText("Salário ou adiantamento");
     await expect(page.getByRole("region", { name: "Histórico de alterações" })).toContainText("Anexo alterado");
 
+    await openSplit(page, /canetas/);
     await second.getByRole("button", { name: /^Remover/ }).click();
     await page
       .getByRole("group", { name: "Rubrica 1" })
