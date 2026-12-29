@@ -14,8 +14,8 @@ export type TrainingLineKind = (typeof TRAINING_LINES)[number];
 export const LINE_LABELS: Record<TrainingLineKind, string> = {
   escotista: "Escotista",
   dirigente: "Dirigente",
-  formador: "Formador de adultos",
-  programa: "Programa educativo",
+  formador: "Gestor de Adultos",
+  programa: "Gestor de Programa",
 };
 const BRANCH_SHORT: Record<ScoutBranch, string> = {
   filhote: "FIL",
@@ -91,8 +91,9 @@ export function situationLabel({
 /** Sigla do ramo ou da linha: "LOB", "DIR"; "" em formador e programa, em que o nível já a diz. */
 export const refShort = (ref: LineRef) =>
   ref.branch ? BRANCH_SHORT[ref.branch] : ref.line === "dirigente" ? "DIR" : "";
-/** `refShort`, com o nome da linha em formador e programa. */
-export const refTag = (ref: LineRef) => refShort(ref) || LINE_LABELS[ref.line].split(" ")[0]!;
+/** Sigla de qualquer linha/ramo, sem o nível ao lado: "LOB", "DIR", "GA", "GP". */
+export const refTag = (ref: LineRef) =>
+  ref.line === "formador" ? "GA" : ref.line === "programa" ? "GP" : refShort(ref);
 /** Só o ponto mais alto da situação: "AVA", "curso PRE" ou "-----". */
 export const levelTag = ({ line, completed, course }: TrainingLine) =>
   completed > 0 ? levelShort(line, completed) : course > 0 ? `curso ${levelShort(line, course)}` : "-----";
