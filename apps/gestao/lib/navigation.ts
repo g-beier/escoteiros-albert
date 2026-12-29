@@ -78,6 +78,7 @@ const ASSOCIATES_SUBS: Partial<Record<AssociatesSection, MenuLink[]>> = {
   ],
   formacao: [
     { href: "/associados/formacao/adultos", label: "Adultos" },
+    { href: "/associados/formacao/rede", label: "Rede de APFs" },
     { href: "/associados/formacao/previsao", label: "Previsão" },
     { href: "/associados/formacao/investimento", label: "Investimento" },
   ],
