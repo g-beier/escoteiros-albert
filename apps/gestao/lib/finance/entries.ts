@@ -16,6 +16,7 @@ export type EditableEntry = {
   /** Motivo de quem sinalizou para revisar (065); some quando é revisado. */
   reviewNote?: string | null;
   splits: {
+    id: string;
     categoryId: string;
     amountCents: number;
     description: string;

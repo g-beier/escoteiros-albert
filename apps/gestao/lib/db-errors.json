@@ -809,5 +809,6 @@
   "nome_ou_descricao_do_modelo_longos_demais": "O nome vai até 60 letras e a descrição, até 200",
   "escolha_ao_menos_uma_permissao": "Escolha ao menos uma permissão",
   "ja_existe_um_modelo_com_este_nome": "Já existe um modelo com este nome",
+  "o_lancamento_mudou_recarregue_a_pagina": "O lançamento mudou desde que você abriu a página. Recarregue e tente de novo",
   "modelo_de_permissoes_nao_encontrado": "Este modelo não existe mais. Recarregue a página"
 }

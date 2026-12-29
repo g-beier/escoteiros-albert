@@ -71,6 +71,8 @@ type Direction = "entrada" | "saida";
  */
 type SplitDraft = {
   key: number;
+  /** Id do rateio já gravado; vazio num rateio novo. */
+  id: string;
   categoryId: string;
   amount: string;
   description: string;
@@ -134,6 +136,7 @@ const FIELDS_BESIDE_LIST = `${FIELDS} sm:grid-cols-2 xl:grid-cols-3`;
 let splitKey = 0;
 const emptySplit = (): SplitDraft => ({
   key: ++splitKey,
+  id: "",
   categoryId: "",
   amount: "",
   description: "",
@@ -217,6 +220,7 @@ function toDraft(
     notes: entry.notes,
     splits: entry.splits.map((s) => ({
       key: ++splitKey,
+      id: s.id,
       categoryId: s.categoryId,
       amount: centsToInput(Math.abs(s.amountCents)),
       description: s.description,
@@ -639,6 +643,7 @@ export function EntryForm({
       notes: draft.notes,
       totalCents,
       splits: draft.splits.map((s) => ({
+        id: s.id || undefined,
         categoryId: s.categoryId,
         amountCents: signedSplit(s),
         description: s.description,
@@ -1521,6 +1526,7 @@ function stripKeys(draft: Draft) {
   return {
     ...draft,
     splits: draft.splits.map((split) => [
+      split.id,
       split.categoryId,
       split.amount,
       split.description,

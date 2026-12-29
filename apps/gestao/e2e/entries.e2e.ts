@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { cleanupE2eGroup } from "./support/db";
+import { cleanupE2eGroup, literal, psql } from "./support/db";
 import { E2E_ACCOUNTS } from "./support/env";
 import { chooseOption, createEntry, entriesTable, entryRow, filters, search, uniqueName } from "./support/entries";
 
@@ -81,6 +81,9 @@ test("criar, filtrar, editar e excluir lançamentos", async ({ page }) => {
     await search(page, tag);
     await entryRow(page, income).getByRole("link", { name: income }).click();
     await expect(page.getByRole("heading", { name: income })).toBeVisible();
+    const entryId = new URL(page.url()).pathname.split("/").at(-1)!;
+    const splitIds = () => psql(`select id from public.entry_splits where entry_id = ${literal(entryId)};`);
+    const before = splitIds();
     await page.getByLabel("Número do documento (opcional)").fill("Recibo 7");
     const save = page.getByRole("button", { name: "Salvar alterações" });
     await expect(save).toBeEnabled();
@@ -93,6 +96,9 @@ test("criar, filtrar, editar e excluir lançamentos", async ({ page }) => {
     await page.reload();
     await expect(page.getByLabel("Número do documento (opcional)")).toHaveValue("Recibo 7");
     await expect(page.getByRole("checkbox", { name: "Documento do rateio arquivado" })).toBeChecked();
+    // o rateio é o mesmo: o que está ligado a ele (mensalidade, nota) não se perde
+    expect(before).not.toBe("");
+    expect(splitIds()).toBe(before);
     // o histórico de alterações registra a edição
     await expect(page.getByRole("region", { name: "Histórico de alterações" })).toContainText(/edit|alter/i);
     await page.getByRole("navigation", { name: "Caminho" }).getByRole("link", { name: "Lançamentos" }).click();

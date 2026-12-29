@@ -10190,11 +10190,13 @@ CREATE FUNCTION public.restore_split_documents(p_entry_id uuid, p_previous jsonb
       partition by category_id, amount_cents, description, associate_id, debt_id order by created_at, id
     ) as ordinal
     from jsonb_populate_recordset(null::public.entry_splits, p_previous) d
+    where not exists (select 1 from public.entry_splits kept where kept.id = d.id)
   ), next_rows as (
     select s.*, row_number() over (
       partition by category_id, amount_cents, description, associate_id, debt_id order by created_at, id
     ) as ordinal
     from public.entry_splits s where s.entry_id = p_entry_id
+      and not exists (select 1 from jsonb_array_elements(p_previous) p where (p->>'id')::uuid = s.id)
   )
   update public.entry_splits s set
     document = coalesce(old.document, s.document),
@@ -14027,6 +14029,7 @@ CREATE FUNCTION public.update_ledger_entry(p_entry_id uuid, p_entry_date date, p
     SET search_path TO ''
     AS $$
 declare split_documents jsonb;
+  kept uuid[];
   entry_group uuid;
   old_payment_method uuid;
   old_account uuid;
@@ -14076,7 +14079,27 @@ begin
     select coalesce(jsonb_agg(value - 'document' - 'document_filed'), '[]'::jsonb)
     into split_documents from jsonb_array_elements(split_documents);
   end if;
-  delete from public.entry_splits where entry_id = p_entry_id;
+
+  -- O rateio que volta com `id` é atualizado, não recriado: o que aponta para ele (mensalidade, nota) continua valendo.
+  select coalesce(array_agg(nullif(value->>'id', '')::uuid) filter (where nullif(value->>'id', '') is not null), '{}') into kept
+  from jsonb_array_elements(p_splits) where coalesce(value->>'kind', 'rateio') <> 'divida';
+  if (select count(*) from public.entry_splits where entry_id = p_entry_id and id = any(kept)) <> cardinality(kept) then
+    raise exception 'o_lancamento_mudou_recarregue_a_pagina';
+  end if;
+  delete from public.entry_sale_items where entry_id = p_entry_id;
+  delete from public.entry_splits where entry_id = p_entry_id and not (id = any(kept));
+  -- A ligação com o mês da mensalidade cai só quando o rateio deixa de servir para ele (a regra de `set_fee_record`).
+  delete from public.fee_record_splits f using public.entry_splits s, jsonb_array_elements(p_splits) split
+  where f.split_id = s.id and s.entry_id = p_entry_id and s.id = nullif(split->>'id', '')::uuid
+    and (s.associate_id is distinct from nullif(split->>'associate_id', '')::uuid
+      or s.debt_id is distinct from nullif(split->>'debt_id', '')::uuid
+      or (s.category_id <> (split->>'category_id')::uuid
+        and not ((split->>'category_id')::uuid = any(public.fee_category_ids(entry_group)))));
+  -- Os pagamentos de dívida saem todos antes de voltar: trocar valores entre dois rateios não pode passar do que falta.
+  update public.entry_splits set debt_id = null where entry_id = p_entry_id and debt_id is not null;
+  if (before_state->>'entry_date')::date <> p_entry_date then
+    update public.entry_splits set revenue_invoice_id = null where entry_id = p_entry_id and revenue_invoice_id is not null;
+  end if;
   perform public.write_entry_splits(p_entry_id, entry_group, p_splits, before_state->'splits');
   perform public.restore_split_documents(p_entry_id, split_documents, (before_state->>'document_filed')::boolean = coalesce(p_document_filed, false), (before_state->>'entry_date')::date = p_entry_date);
   perform public.sync_entry_sales(p_entry_id);
@@ -14284,11 +14307,24 @@ begin
     if split_debt is not null and has_items then raise exception 'rateio_que_paga_divida_nao_tem_itens_vendidos_ja_sairam_na'; end if;
 
     if char_length(split->>'document') > 60 then raise exception 'documento_do_rateio_no_maximo_60_caracteres'; end if;
-    insert into public.entry_splits (entry_id, category_id, amount_cents, description, associate_id, debt_id, document, document_filed)
-    values (p_entry_id, split_category, split_amount, trim(split->>'description'), split_associate, split_debt,
-      case when split ? 'document' then nullif(btrim(split->>'document'), '') else entry_document end,
-      coalesce((split->>'document_filed')::boolean, entry_filed))
-    returning id into split_id;
+    split_id := nullif(split->>'id', '')::uuid;
+    if split_id is null then
+      insert into public.entry_splits (entry_id, category_id, amount_cents, description, associate_id, debt_id, document, document_filed)
+      values (p_entry_id, split_category, split_amount, trim(split->>'description'), split_associate, split_debt,
+        case when split ? 'document' then nullif(btrim(split->>'document'), '') else entry_document end,
+        coalesce((split->>'document_filed')::boolean, entry_filed))
+      returning id into split_id;
+    else
+      -- A nota fiscal da receita vale para a rubrica e o valor: mudou um deles, volta a ficar pendente.
+      update public.entry_splits s set
+        category_id = split_category, amount_cents = split_amount, description = trim(split->>'description'),
+        associate_id = split_associate, debt_id = split_debt,
+        document = case when split ? 'document' then nullif(btrim(split->>'document'), '') else s.document end,
+        document_filed = coalesce((split->>'document_filed')::boolean, s.document_filed),
+        revenue_invoice_id = case when s.category_id = split_category and s.amount_cents = split_amount then s.revenue_invoice_id end
+      where s.id = split_id and s.entry_id = p_entry_id;
+      if not found then raise exception 'o_lancamento_mudou_recarregue_a_pagina'; end if;
+    end if;
 
     if has_items then
       if not public.category_sells_items(split_category) then

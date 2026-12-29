@@ -261,6 +261,7 @@ export async function fetchEntry(db: Db, id: string): Promise<EditableEntry | nu
     toReview: data.review_status === "para_revisar",
     reviewNote: data.review_note,
     splits: splits.map((s) => ({
+      id: s.id,
       categoryId: s.category_id,
       amountCents: s.amount_cents,
       description: s.description,

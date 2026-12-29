@@ -27,6 +27,8 @@ export const entrySchema = z
     splits: z
       .array(
         z.object({
+          /** Rateio já gravado: é atualizado e mantém o que aponta para ele; sem id, é um rateio novo. */
+          id: z.uuid().optional(),
           categoryId: z.uuid({ message: "Escolha a rubrica." }),
           amountCents: nonZeroCents,
           description: z.string().trim().min(2, "Descreva cada rubrica.").max(200),
@@ -83,6 +85,7 @@ export type EntryInput = z.infer<typeof entrySchema>;
 export function toRpcSplits(splits: EntryInput["splits"], debtLines: EntryInput["debtLines"] = []) {
   return [
     ...splits.map((s) => ({
+      ...(s.id ? { id: s.id } : {}),
       category_id: s.categoryId,
       amount_cents: s.amountCents,
       description: s.description,
