@@ -113,7 +113,7 @@ test("a rede de APFs mostra quem assessora quem, e no celular ocupa a tela", asy
   await page.goto("/associados/formacao/adultos");
   await page.getByRole("navigation", { name: "Formação" }).getByRole("link", { name: "Rede de APFs" }).click();
   await expect(page).toHaveURL(/formacao\/rede/);
-  const graph = page.getByRole("group", { name: "Grafo dos APFs" });
+  const graph = page.getByRole("group", { name: "Rede de APFs" });
   const node = (name: string) => graph.getByRole("button", { name: new RegExp(`^${upper(name)},`) });
   await expect(node(ADVISOR)).toHaveAccessibleName(/1 assessorando/);
 
@@ -141,7 +141,7 @@ test("a rede de APFs mostra quem assessora quem, e no celular ocupa a tela", asy
   await expect(page).not.toHaveURL(/adulto=/);
 
   await page.setViewportSize({ width: 390, height: 780 });
-  await page.getByRole("button", { name: "Fechar e voltar a Adultos" }).click();
+  await page.getByRole("button", { name: "Voltar a Adultos" }).click();
   await expect(page.getByRole("table")).toBeVisible();
   // no celular as abas são um menu
   await page.getByRole("button", { name: "Formação: Adultos" }).click();
@@ -149,7 +149,10 @@ test("a rede de APFs mostra quem assessora quem, e no celular ocupa a tela", asy
   await page.getByRole("button", { name: /^\d+ sem APF, \d+ com aviso$/ }).click();
   await expect(page.getByText(/^Sem APF \(\d+\)$/)).toBeVisible();
   await page.getByRole("button", { name: "Fechar", exact: true }).click();
-  await page.getByRole("searchbox", { name: "Buscar adulto", exact: true }).fill(NICKNAME);
+  const search = page.getByRole("searchbox", { name: "Buscar adulto", exact: true });
+  await search.fill("ninguém com este nome");
+  await expect(page.getByText("Nenhum adulto encontrado")).toBeVisible();
+  await search.fill(NICKNAME);
   await node(ADVISOR).click();
   await expect(page.getByRole("heading", { name: upper(ADVISOR) })).toBeVisible();
   // o "voltar" fecha a ficha antes do grafo
