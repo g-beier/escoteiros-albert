@@ -6,7 +6,7 @@ import { E2E_ACCOUNTS } from "./support/env";
 import { chooseOption, createEntry, entriesTable, entryRow, search, showColumn, uniqueName } from "./support/entries";
 
 // Itens "No navegador" do BACKLOG (A verificar): mover em lote, anexos, importação OFX,
-// conciliação ("Criar lançamento" a partir da linha) e filtro Conciliado. Tudo no grupo E2E e desfeito no fim.
+// conciliação (formulário completo a partir da linha) e filtro Conciliado. Tudo no grupo E2E e desfeito no fim.
 test.afterAll(() => cleanupE2eGroup());
 
 const FIXTURES = resolve(__dirname, "../lib/finance/statement-import/__fixtures__");
@@ -205,13 +205,17 @@ test("importar OFX, criar lançamento pela conciliação, filtrar Conciliado e d
     const review = page.getByRole("region", { name: "2. Conferência" });
     await expect(review).toContainText(/\d+ novas/);
     await review.getByRole("button", { name: /^Importar \d+ linhas$/ }).click();
-    await expect(page).toHaveURL(/\/financeiro\/extrato\/conciliar\?/);
+    await expect(page).toHaveURL(/\/financeiro\/extrato\?/);
     await expect(page).toHaveURL(/de=2026-10-01/);
   });
 
   await test.step("criar o lançamento de uma linha do extrato", async () => {
-    const line = page.getByRole("region", { name: "Extrato" }).getByRole("listitem").filter({ hasText: "1.500,00" });
-    await line.getByRole("link", { name: "Criar lançamento" }).click();
+    await page
+      .getByRole("region", { name: "Extrato" })
+      .getByRole("button", { name: /1\.500,00/ })
+      .click();
+    // sem lançamento parecido, o painel já abre em "Criar lançamento"
+    await page.getByRole("link", { name: "Abrir formulário completo" }).click();
     await expect(page).toHaveURL(/\/financeiro\/lancamentos\/novo\?linha=/);
     await expect(page.getByLabel(/^Valor total/)).toHaveValue("1.500,00");
     await page.getByLabel("Nome do lançamento").fill(name);
@@ -227,8 +231,8 @@ test("importar OFX, criar lançamento pela conciliação, filtrar Conciliado e d
     await split.getByLabel(/^Valor/).fill("1500,00");
     await page.getByRole("button", { name: "Salvar lançamento" }).click();
     await expect(page.getByText("Lançamento criado e conciliado.")).toBeVisible();
-    await expect(page).toHaveURL(/\/financeiro\/extrato\/conciliar\?/);
-    await page.locator("summary", { hasText: "Vinculados" }).click();
+    await expect(page).toHaveURL(/\/financeiro\/extrato\?/);
+    await page.getByRole("button", { name: /^Resolvidas/ }).click();
     await expect(page.getByRole("link", { name, exact: true })).toBeVisible();
   });
 

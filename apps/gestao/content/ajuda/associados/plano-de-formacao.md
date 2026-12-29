@@ -12,6 +12,7 @@ O plano fica em [**Associados › Formação**](/associados/formacao/adultos). Q
 ## Como o plano se organiza
 
 - **Adultos** mostra o APF, a situação formativa e as necessidades de cada adulto, como estão hoje. Uma necessidade riscada já foi realizada.
+- **Rede de APFs** mostra, num desenho, quem assessora quem.
 - **Previsão** mostra o que fazer no ano, por mês, pessoa ou curso, com as caixas **Inscrito** e **Realizado**.
 - **Investimento** soma os cursos que o grupo vai custear no ano.
 
@@ -21,11 +22,21 @@ Para mudar a situação de um adulto, abra o lápis da linha: cada linha/ramo te
 
 ![Trilha de bolinhas da linha Escotista, ramo Escoteiro, marcada até o curso Avançado.](imagens/formacao-trilha.webp "Nível Intermediário concluído e curso Avançado feito: falta concluir o nível Avançado.")
 
-Na linha de formador de adultos, a sequência é Encontro de Capacitação de Formadores (ECF), CNGA-1 e CNGA-2. O ECF não tem nível a concluir depois: quem participou já o tem.
+Na linha Gestor de Adultos (GA), a sequência é Encontro de Capacitação de Formadores (ECF), CNGA-1 e CNGA-2. O ECF não tem nível a concluir depois: quem participou já o tem. Na linha Gestor de Programa (GP), a sequência é CNGPE-1 e CNGPE-2.
 
 Em **Adultos**, a cor é a do ramo; azul é dirigente e lilás é quem tem mais de uma linha ou ramo. O ECF sozinho não muda a cor. Nas necessidades, a coluna diz o nível e a sigla diz o ramo; a cor marca o que ainda está em aberto.
 
 Para incluir uma necessidade, escolha o nível ou escreva o nome de um curso. Em Intermediário e Avançado, escolha também a linha ou o ramo (o Preliminar é um só para todas); quando só uma linha da pessoa ainda não tem o nível, o app já a sugere. Com mais de uma necessidade, arraste pela alça à esquerda para mudar a ordem (ou use ↑ e ↓ com ela em foco); as listas e o PDF seguem essa ordem dentro de cada nível.
+
+## Ver quem assessora quem
+
+[**Rede de APFs**](/associados/formacao/rede) desenha os adultos ligados aos seus APFs. Cada bolinha é um adulto, na cor da linha ou do ramo, e a branca é de quem não tem registro. A seta vai do APF para o assessorando, e a bolinha é maior para quem assessora mais. Quem se assessora em círculo (a triangulação) fica no centro, e quem está sem APF aparece solto. O **!** marca quem está sem APF ou tem algum aviso.
+
+- Clique numa pessoa para ver ao lado a situação, as necessidades, o APF e os assessorandos. **Editar** abre a mesma janela do lápis de **Adultos**.
+- Clique numa linha ou ramo (LOB, ESC, DIR, GA, GP…) para destacar quem tem formação ali, mesmo quem tem outras. Sob o nome aparece o nível ou, se a pessoa já fez o curso seguinte, o curso (**curso INT**), e a lista ao lado vai do mais alto ao mais baixo. A busca e os filtros da tela também destacam, em vez de esconder.
+- Arraste uma bolinha ou o fundo para ver melhor. Isso não muda o APF de ninguém nem fica guardado. Para aproximar, use **+** e **−**, ou Ctrl (⌘ no Mac) com a rolagem.
+
+No celular, o grafo ocupa a tela inteira; o **X** volta a **Adultos**.
 
 ## Planejar cursos e níveis
 
@@ -81,7 +92,7 @@ Se não houver APF na mesma linha e ramo, ele pode atuar em outra seção ou ter
 
 1. Partir do adulto a quem o assessorando vai se reportar.
 2. Desconsiderar quem não concluiu o nível Preliminar.
-3. Verificar se o APF tem nível superior na mesma linha. O mesmo ramo é o ideal, mas não é exigido: quem tem o Avançado de escotista em um ramo pode assessorar escotistas de outro.
+3. Verificar se o APF tem nível acima do assessorando na mesma linha. O mesmo ramo é o ideal, mas não é exigido: quem tem o Avançado de escotista em um ramo pode assessorar escotistas de outro.
 4. Excluir quem não vai assumir a função ou não busca atualizar a própria formação.
 5. Avaliar cada caso, considerando restrições como a proximidade familiar.
 6. Distribuir os demais, com preferência à continuidade dos acompanhamentos existentes.

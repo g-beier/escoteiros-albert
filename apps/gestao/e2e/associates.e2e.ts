@@ -90,7 +90,7 @@ test("secretaria: cadastrar, passagem, desligar e reingressar", async ({ page })
   await page.getByRole("link", { name: "Editar" }).click();
   await chooseOption(page, "Ramo, seção e equipe", patrol);
   await page.getByRole("radio", { name: /Definitivo/ }).click();
-  await page.getByLabel("Apelido (opcional)").fill("Teste");
+  await page.getByLabel("Apelido").fill("Teste");
   await page.getByRole("button", { name: "Salvar" }).click();
   await expect(page).toHaveURL(detail);
   await expect(registro).toHaveText("Definitivo");

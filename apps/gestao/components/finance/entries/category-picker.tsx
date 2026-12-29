@@ -11,12 +11,11 @@ import {
 } from "@geas/ui/components/combobox";
 import { InputGroupAddon } from "@geas/ui/components/input-group";
 import { categoryLabel, depthOf, sortCategories, type CategoryItem, type CategoryKind } from "@/lib/finance/categories";
-import { Badge } from "@geas/ui/components/badge";
 import { cn } from "@geas/ui/lib/utils";
 
 type PickerItem = {
   value: string;
-  /** Texto pesquisável e exibido no campo: código + caminho. */
+  /** Texto pesquisável e exibido no campo: o nome primeiro (é o que não pode ser cortado), depois grupos e código. */
   label: string;
   code: string | null;
   name: string;
@@ -64,8 +63,9 @@ export function CategoryPicker({
         .sort((a, b) => rank(a) - rank(b))
         .filter((c) => (c.active && c.kind !== null) || usedIds.includes(c.id))
         .map((c) => {
-          const label = categoryLabel(c, byId);
-          const path = label.replace(/^[\d.]+\s/, "");
+          const path = categoryLabel(c, byId).replace(/^[\d.]+\s/, "");
+          const groups = path.split(" › ").slice(0, -1).join(" › ");
+          const label = [c.name, groups, c.code].filter(Boolean).join(" · ");
           return {
             value: c.id,
             label,
@@ -99,24 +99,17 @@ export function CategoryPicker({
         placeholder={placeholder}
         disabled={disabled}
         showClear={!disabled && Boolean(selected)}
-        className={cn(
-          "w-full",
-          selected &&
-            (selected.kind === "receita"
-              ? "border-l-4 border-l-success"
-              : selected.kind === "despesa"
-                ? "border-l-4 border-l-destructive"
-                : ""),
-        )}
+        className="w-full"
+        title={selected?.label}
       >
         {selected && (
           <InputGroupAddon align="inline-start" className="pr-0">
-            <Badge
-              variant={selected.kind === "receita" ? "success" : "destructive"}
-              className="h-auto rounded px-1 py-0 font-semibold uppercase"
-            >
-              {selected.kind === "receita" ? "Receita" : selected.kind === "despesa" ? "Despesa" : "Antiga"}
-            </Badge>
+            <span className={cn("num text-sm font-semibold", toneClass(selected.kind))}>
+              <span aria-hidden>{selected.kind === "receita" ? "+" : selected.kind === "despesa" ? "−" : "•"}</span>
+              <span className="sr-only">
+                {selected.kind === "receita" ? "Receita" : selected.kind === "despesa" ? "Despesa" : "Rubrica antiga"}
+              </span>
+            </span>
           </InputGroupAddon>
         )}
       </ComboboxInput>

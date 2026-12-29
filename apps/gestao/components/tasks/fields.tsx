@@ -40,6 +40,7 @@ export function Field({
   hint,
   inline,
   aside,
+  required,
   className,
   children,
 }: {
@@ -49,6 +50,8 @@ export function Field({
   hint?: ReactNode;
   inline?: boolean;
   aside?: ReactNode;
+  /** Asterisco no rótulo (o controle leva `required` quando é um campo do navegador). */
+  required?: boolean;
   className?: string;
   children: ReactNode;
 }) {
@@ -57,8 +60,9 @@ export function Field({
   return (
     <div
       className={cn(
-        "grid gap-1.5",
-        inline && "sm:grid-cols-[11rem_minmax(0,1fr)] sm:items-start sm:gap-x-4 sm:gap-y-1",
+        "group/field grid gap-1.5",
+        inline &&
+          "sm:grid-cols-[11rem_minmax(0,1fr)] sm:items-start sm:gap-x-4 sm:gap-y-1 sm:[&>[data-issue]]:col-start-2",
         className,
       )}
       data-field={name}
@@ -67,18 +71,22 @@ export function Field({
       {/* linha do rótulo com altura fixa (a do "a definir"): campos lado a lado ficam alinhados com ou sem `aside` */}
       {aside ? (
         <div className={cn("flex min-h-5 items-center justify-between gap-2", inline && "sm:min-h-7")}>
-          <Label htmlFor={id} className="min-w-0">
+          <Label htmlFor={id} required={required} className="min-w-0 flex-1">
             {label}
           </Label>
-          <span className="shrink-0">{aside}</span>
+          <span className="shrink-0" data-field-aside="">
+            {aside}
+          </span>
         </div>
       ) : (
-        <Label htmlFor={id} className={cn("min-h-5", inline && "sm:min-h-7")}>
+        <Label htmlFor={id} required={required} className={cn("min-h-5", inline && "sm:min-h-7")}>
           {label}
         </Label>
       )}
       {children}
-      {hint && !error && <p className={cn("m-0 text-xs text-muted-foreground", below)}>{hint}</p>}
+      {hint && !error && (
+        <p className={cn("m-0 text-xs text-muted-foreground group-data-has-issue/field:hidden", below)}>{hint}</p>
+      )}
       {error && (
         <p id={`${id}-error`} className={cn("m-0 text-xs font-medium text-destructive", below)}>
           {error}
@@ -257,6 +265,7 @@ export function MultiPicker({
   defaultValue = [],
   placeholder = "Buscar…",
   stacked = false,
+  required = false,
   onChange,
 }: {
   id: string;
@@ -265,6 +274,7 @@ export function MultiPicker({
   defaultValue?: string[];
   placeholder?: string;
   stacked?: boolean;
+  required?: boolean;
   onChange?: (values: string[]) => void;
 }) {
   const anchor = useComboboxAnchor();
@@ -290,6 +300,7 @@ export function MultiPicker({
     <ComboboxChipsInput
       ref={input}
       id={id}
+      aria-required={required || undefined}
       placeholder={selected.length && !stacked ? "" : placeholder}
       className={cn(stacked && "min-h-5.5 basis-full", stacked && selected.length > 0 && "px-1")}
     />

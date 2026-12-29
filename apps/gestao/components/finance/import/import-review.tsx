@@ -108,8 +108,8 @@ export function ImportReview({
                 const skipped = preview?.status === "importada" || (suspect && !includedSuspects?.has(index));
                 return (
                   <TableRow
-                    key={line.sourceRow}
-                    id={`linha-${line.sourceRow}`}
+                    // não a linha do arquivo: num OFX sem quebras de linha, todas as transações estão na mesma
+                    key={index}
                     className={cn(skipped && "text-muted-foreground")}
                   >
                     {technical && (

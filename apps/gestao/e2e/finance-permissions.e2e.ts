@@ -66,7 +66,7 @@ test("só o resumo: totais sem pessoas nem lançamentos", async ({ browser }) =>
   await expect(page.getByRole("heading", { name: "Realizado" }).first()).toBeVisible();
   for (const path of [
     "/financeiro/lancamentos/movimentacoes",
-    "/financeiro/extrato/conciliar",
+    "/financeiro/extrato",
     "/financeiro/mensalidades/controle",
     "/financeiro/mensalidades/devedores",
     "/financeiro/comprovantes",

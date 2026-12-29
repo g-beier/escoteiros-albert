@@ -720,7 +720,7 @@ test("excluir evento permite desvincular uma ação e excluir outra", async ({ p
   await menu.click();
   await page.getByRole("menuitem", { name: "Criar ação vinculada…" }).click();
   const create = page.getByRole("dialog", { name: "Criar ação vinculada" });
-  await expect(create.getByRole("combobox", { name: "Evento ligado (opcional)" })).toContainText("E2E Acamp");
+  await expect(create.getByRole("combobox", { name: "Evento ligado" })).toContainText("E2E Acamp");
   await create.getByLabel("Descrição da ação").fill("E2E Síntese do acampamento");
   await create.getByRole("combobox", { name: "Responsáveis" }).fill("DME");
   await page.getByRole("option", { name: /^DME/ }).click();

@@ -919,7 +919,7 @@ function RemoveDebt({ debt, onDone }: { debt: Debt; onDone: () => void }) {
           Cancelar
         </Button>
         <Button
-          variant="destructive"
+          variant="destructive-solid"
           disabled={pending}
           onClick={() =>
             start(async () => {

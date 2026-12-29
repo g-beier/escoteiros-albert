@@ -1,11 +1,20 @@
 import { describe, expect, it } from "vitest";
 import {
   closingCheck,
+  entryCandidates,
   defaultPeriod,
   guessPaymentMethod,
   isWholeMonth,
+  lineSuggestion,
+  matchText,
   monthLabel,
   monthOf,
+  monthStrip,
+  monthWindow,
+  nextOpenLine,
+  parseLineView,
+  reconciliationHref,
+  searchEntries,
   shiftMonth,
   ignoreReasonText,
   parsePeriod,
@@ -154,10 +163,10 @@ describe("safeReconciliationHref", () => {
   it("keeps only known, valid params", () => {
     const id = "123e4567-e89b-12d3-a456-426614174000";
     expect(safeReconciliationHref(`?conta=${id}&de=2026-05-01&ate=2026-05-31&x=1`)).toBe(
-      `/financeiro/extrato/conciliar?conta=${id}&de=2026-05-01&ate=2026-05-31`,
+      `/financeiro/extrato?conta=${id}&de=2026-05-01&ate=2026-05-31`,
     );
-    expect(safeReconciliationHref("conta=https://mal.com")).toBe("/financeiro/extrato/conciliar");
-    expect(safeReconciliationHref(undefined)).toBe("/financeiro/extrato/conciliar");
+    expect(safeReconciliationHref("conta=https://mal.com")).toBe("/financeiro/extrato");
+    expect(safeReconciliationHref(undefined)).toBe("/financeiro/extrato");
   });
 });
 
@@ -285,5 +294,81 @@ describe("closingCheck", () => {
       lines,
     );
     expect(noClosing.ok).toBe(false);
+  });
+});
+
+describe("painel da linha", () => {
+  const lines = [line("l1", "2026-11-05", 8000, "Marina"), line("l2", "2026-11-06", 16000, "Carla")];
+  const entries = [
+    entry("mesmo", "2026-11-05", 8000, "Mensalidade de Marina"),
+    entry("bia", "2026-11-06", 8001, "Mensalidade de Bia"),
+    entry("longe", "2026-11-25", 7999, "Outra mensalidade"),
+    entry("valor", "2026-11-25", 16000, "Doação da Carla"),
+    entry("saida", "2026-11-06", -8000, "Papelaria"),
+  ];
+  const suggestions = suggestMatches(lines, entries);
+  const ids = (list: OpenEntry[]) => list.map((e) => e.id);
+
+  it("o par único vem marcado; candidatos empatados, não", () => {
+    expect(lineSuggestion("l1", suggestions)).toEqual({ entryIds: ["mesmo"], pair: true });
+    const tied = suggestMatches([lines[0]], [entries[0], entry("b", "2026-11-05", 8000, "Outro")]);
+    expect(lineSuggestion("l1", tied)).toEqual({ entryIds: ["mesmo", "b"], pair: false });
+    expect(lineSuggestion("l2", suggestions)).toEqual({ entryIds: [], pair: false });
+  });
+  it("oferece sugeridos, mesmo valor e mesmo sinal por perto, sem o par de outra linha", () => {
+    expect(ids(entryCandidates([lines[0]], entries, suggestions))).toEqual(["mesmo", "bia"]);
+    expect(ids(entryCandidates([lines[1]], entries, suggestions))).toEqual(["valor", "bia"]);
+    expect(entryCandidates([], entries, suggestions)).toEqual([]);
+  });
+  it("com várias linhas, procura o valor da soma", () => {
+    const parts = [line("p1", "2026-11-20", 10000), line("p2", "2026-11-21", 6000)];
+    expect(ids(entryCandidates(parts, entries, suggestions))[0]).toBe("valor");
+  });
+  it("busca por nome sem acento e por valor", () => {
+    expect(ids(searchEntries(entries, "doacao carla"))).toEqual(["valor"]);
+    expect(ids(searchEntries(entries, "160,00"))).toEqual(["valor"]);
+    expect(ids(searchEntries([entry("mil", "2026-11-01", 123456)], "1.234,56"))).toEqual(["mil"]);
+    expect(searchEntries(entries, "inexistente")).toEqual([]);
+  });
+  it("diz o quanto o lançamento combina", () => {
+    expect(matchText(lines[0], entries[0])).toBe("mesmo valor, mesmo dia");
+    expect(matchText(lines[0], entry("x", "2026-11-04", 8000))).toBe("mesmo valor, 1 dia antes");
+    expect(matchText(lines[0], entry("x", "2026-11-07", 8000))).toBe("mesmo valor, 2 dias depois");
+    expect(matchText(lines[0], entries[1])).toBe("");
+  });
+  it("passa para a próxima linha aberta e, no fim, volta à primeira que sobrou", () => {
+    expect(nextOpenLine(["a", "b", "c"], ["b"])).toBe("c");
+    expect(nextOpenLine(["a", "b", "c"], ["c"])).toBe("a");
+    expect(nextOpenLine(["a", "b", "c"], ["a", "b"])).toBe("c");
+    expect(nextOpenLine(["a"], ["a"])).toBeNull();
+  });
+});
+
+describe("faixa de meses e filtro", () => {
+  it("mostra seis meses, atravessando o ano, com o que falta em cada um", () => {
+    const strip = monthStrip(
+      { from: "2027-01-01", to: "2027-01-31" },
+      [{ month: "2026-12", lines: 9, open: 2 }],
+      "2027-02-01",
+    );
+    expect(strip.map((m) => m.month)).toEqual(["2026-09", "2026-10", "2026-11", "2026-12", "2027-01", "2027-02"]);
+    expect(strip[3]).toMatchObject({ from: "2026-12-01", to: "2026-12-31", lines: 9, open: 2, current: false });
+    expect(strip[4]).toMatchObject({ lines: 0, open: 0, current: true });
+  });
+  it("não oferece mês que ainda não chegou: a faixa termina no mês atual", () => {
+    const january = { from: "2027-01-01", to: "2027-01-31" };
+    const strip = monthStrip(january, [], "2027-01-31");
+    expect(strip.map((m) => m.month)).toEqual(["2026-08", "2026-09", "2026-10", "2026-11", "2026-12", "2027-01"]);
+    expect(monthWindow(january, "2027-01-31")).toEqual({ from: "2026-08-01", to: "2027-01-31" });
+    expect(monthWindow(january, "2027-02-01")).toEqual({ from: "2026-09-01", to: "2027-02-28" });
+  });
+  it("um período livre não marca mês nenhum", () => {
+    expect(monthStrip({ from: "2027-01-05", to: "2027-02-10" }, [], "2027-03-01").some((m) => m.current)).toBe(false);
+  });
+  it("só leva para a URL o filtro diferente do padrão", () => {
+    expect(parseLineView("outra")).toBe("pendentes");
+    expect(parseLineView("todas")).toBe("todas");
+    expect(reconciliationHref({ de: "2027-01-01", mostrar: "pendentes" })).not.toContain("mostrar");
+    expect(reconciliationHref({ de: "2027-01-01", mostrar: "resolvidas" })).toContain("mostrar=resolvidas");
   });
 });

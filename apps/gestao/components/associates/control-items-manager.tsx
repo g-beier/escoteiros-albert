@@ -14,7 +14,7 @@ import {
   DialogTitle,
 } from "@geas/ui/components/dialog";
 import { Input } from "@geas/ui/components/input";
-import { Label } from "@geas/ui/components/label";
+import { Label, RequiredNote } from "@geas/ui/components/label";
 import { OptionSelect } from "@geas/ui/components/option-controls";
 import { SectionCard, SectionCount, SectionHeader } from "@geas/ui/components/section-card";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
@@ -405,6 +405,7 @@ function ItemForm({
         </DialogDescription>
       </DialogHeader>
       <ActionForm action={action} result={state} className="grid gap-3">
+        <RequiredNote />
         {item && (
           <>
             <input type="hidden" name="id" value={item.id} />
@@ -422,7 +423,7 @@ function ItemForm({
         ))}
         {removeOnLeave && <input type="hidden" name="removeOnLeave" value="on" />}
         <div className="grid items-start gap-3 sm:grid-cols-2">
-          <Field id="item-name" label="Nome" className="sm:col-span-2">
+          <Field id="item-name" label="Nome" required className="sm:col-span-2">
             <Input
               id="item-name"
               name="name"
@@ -526,7 +527,7 @@ function ItemForm({
             <>
               <Field
                 id="item-removal-hint"
-                label="Como remover (opcional)"
+                label="Como remover"
                 hint="Aparece no assistente de desligamento, ao lado do item."
               >
                 <Input
@@ -537,7 +538,7 @@ function ItemForm({
                   placeholder="Ex.: tirar do grupo pelo celular da secretaria"
                 />
               </Field>
-              <Field id="item-removal-url" label="Link (opcional)" hint="O grupo, o painel do sistema…">
+              <Field id="item-removal-url" label="Link" hint="O grupo, o painel do sistema…">
                 <Input
                   id="item-removal-url"
                   name="removalUrl"

@@ -324,7 +324,7 @@ export default async function Home({
         tone: "todo",
         count: openLines,
         label: plural(openLines, "linha do extrato a conciliar", "linhas do extrato a conciliar"),
-        href: "/financeiro/extrato/conciliar",
+        href: "/financeiro/extrato",
       },
       {
         group: "Inventário",

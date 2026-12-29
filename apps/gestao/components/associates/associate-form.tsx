@@ -11,7 +11,7 @@ import {
   FieldLabel,
   FieldTitle,
 } from "@geas/ui/components/field";
-import { Label } from "@geas/ui/components/label";
+import { Label, RequiredNote } from "@geas/ui/components/label";
 import { RadioGroup, RadioGroupItem } from "@geas/ui/components/radio-group";
 import { Textarea } from "@geas/ui/components/textarea";
 import { CreatableCombobox } from "@geas/ui/components/option-controls";
@@ -39,18 +39,23 @@ export function Field({
   id,
   label,
   hint,
+  required,
   className,
   children,
 }: {
   id: string;
   label: string;
   hint?: string;
+  /** Asterisco no rótulo. */
+  required?: boolean;
   className?: string;
   children: React.ReactNode;
 }) {
   return (
     <div className={cn("grid content-start gap-1.5", className)}>
-      <Label htmlFor={id}>{label}</Label>
+      <Label htmlFor={id} required={required}>
+        {label}
+      </Label>
       {children}
       {hint && <p className="m-0 text-[11px] text-muted-foreground">{hint}</p>}
     </div>
@@ -125,9 +130,10 @@ export function AssociateForm({
 
   return (
     <ActionForm action={action} result={state} className="grid gap-4">
+      <RequiredNote />
       {associate && <input type="hidden" name="id" value={associate.id} />}
       <div className="grid items-start gap-4 sm:grid-cols-2">
-        <Field id="associate-name" label="Nome">
+        <Field id="associate-name" label="Nome" required>
           <Input
             id="associate-name"
             name="name"
@@ -224,7 +230,7 @@ export function AssociateForm({
           </fieldset>
           <Field
             id="associate-nickname"
-            label="Apelido (opcional)"
+            label="Apelido"
             hint={`Até ${NICKNAME_MAX} letras; usado em referências curtas nos relatórios, ex.: “Ver Manu”.`}
           >
             <Input

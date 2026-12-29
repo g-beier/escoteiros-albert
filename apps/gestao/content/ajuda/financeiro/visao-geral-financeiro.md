@@ -27,7 +27,7 @@ As vendas da Lojinha com itens vinculam o registro financeiro à baixa no estoqu
 
 - [**Resumo**](/financeiro) responde a três perguntas: como foi o ano, onde está o dinheiro e o que falta resolver. Mostra receitas, despesas e resultado, o saldo de cada conta, as mensalidades atrasadas, os valores em aberto e os documentos e notas pendentes. **Valores mês a mês** abre a tabela com o saldo e o acumulado.
 - [**Lançamentos**](/financeiro/lancamentos/movimentacoes) reúne três visões. **Movimentações** mostra um lançamento por linha, **Detalhamento** mostra os rateios e **Realizado** consolida os valores por rubrica e mês.
-- [**Extrato**](/financeiro/extrato/conciliar) reúne a importação do extrato bancário e a conferência das movimentações com os lançamentos.
+- [**Extrato**](/financeiro/extrato) reúne a importação do extrato bancário e a conferência das movimentações com os lançamentos.
 - [**Mensalidades**](/financeiro/mensalidades/controle) mostra a situação de cada associado ao longo do ano. Em [**Devedores**](/financeiro/mensalidades/devedores) ficam as dívidas e os recebimentos vinculados a elas.
 - [**Comprovantes**](/financeiro/comprovantes) reúne as notas fiscais das receitas e os recibos de doação e de pagamento emitidos pelo grupo.
 

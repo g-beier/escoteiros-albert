@@ -285,12 +285,14 @@ test("Comprovantes e Resumo reconhecem a nota em lote nos rateios selecionados",
     await expect(detailTable.getByText(invoiceNumber, { exact: true })).toHaveCount(0);
     await expect(splitB.getByRole("button", { name: /^Pendente/ })).toBeVisible();
     await page.goto(`/financeiro/lancamentos/${revenueEntryIds[0]}`);
-    const docInputs = page.getByLabel("Número do documento (opcional)");
-    await expect(docInputs).toHaveCount(2);
-    await expect(page.getByRole("group", { name: "Rubrica 1", exact: true })).toBeVisible();
-    expect(
-      (await docInputs.evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value))).sort(),
-    ).toEqual(["", invoiceNumber]);
+    // um rateio aberto por vez: o número está só no que foi selecionado
+    const documents: string[] = [];
+    for (const rateio of await page.getByRole("list", { name: "Rateios do lançamento" }).getByRole("button").all()) {
+      await rateio.click();
+      await expect(rateio).toHaveAttribute("aria-pressed", "true");
+      documents.push(await page.getByLabel("Número do documento (opcional)").inputValue());
+    }
+    expect(documents.sort()).toEqual(["", invoiceNumber]);
     await page.goto(`/financeiro/comprovantes?ano=${referenceYear}`);
 
     await expect(row.getByRole("cell").nth(3)).toHaveText(/85,00/);

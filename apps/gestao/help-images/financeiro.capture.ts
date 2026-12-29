@@ -50,7 +50,8 @@ test("registrar-um-lancamento: rateio e dívida", async ({ signIn }) => {
   await page.getByRole("button", { name: "Adicionar dívida" }).click();
   await fillLine(page, "Dívida 1", "Acampamento de Grupo", "Restante da inscrição", "50,00", "Alice Moreira");
   await shoot(page, "financeiro/lancamento-divida", {
-    around: [page.getByRole("group", { name: "Dívida 1", exact: true })],
+    around: [page.getByText("Rateio por rubricas"), page.getByText("✓ Valores conferem")],
+    padding: 20,
     sources: ENTRY,
   });
 });
@@ -86,18 +87,20 @@ test("conciliar-o-mes: conferência, sugestões e vínculo", async ({ signIn }) 
     sources: RECONCILE,
   });
   await page.setViewportSize({ width: 1200, height: 1200 });
-  await page.goto("/financeiro/extrato/conciliar");
+  await page.goto("/financeiro/extrato");
   await page.getByRole("checkbox", { name: "Selecionar linha do extrato TARIFA MENSAL" }).waitFor();
   await shoot(page, "financeiro/extrato-conciliar", {
     around: [
       page.getByRole("region", { name: "Situação do período" }),
-      page.getByRole("region", { name: "Lançamentos" }),
-      page.getByRole("region", { name: "Extrato" }),
+      page.getByRole("region", { name: "Extrato", exact: true }),
     ],
     marks: [
-      { at: page.getByText(/^Faltam/), side: "right" },
+      { at: page.getByText(/linhas? para resolver/), side: "right" },
       { at: page.getByRole("button", { name: /Aceitar as do mesmo dia/ }), side: "left" },
-      { at: page.getByRole("checkbox", { name: "Selecionar linha do extrato TARIFA MENSAL" }), side: "left" },
+      {
+        at: page.getByRole("region", { name: "Resolver" }).getByRole("group", { name: "Como resolver" }),
+        side: "right",
+      },
     ],
     padding: 20,
     sources: RECONCILE,

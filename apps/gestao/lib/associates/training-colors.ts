@@ -2,7 +2,8 @@
 // tem mais de uma linha/ramo.
 import { FILL_COLOR_HEX } from "@geas/ui/lib/fill-colors";
 import { BRANCH_COLORS, ROLE_COLORS } from "./reports";
-import type { LineRef, TrainingLine, TrainingNeed } from "./training";
+import { branchLabels, SCOUT_BRANCHES } from "./model";
+import { LINE_LABELS, type LineRef, type TrainingLine, type TrainingNeed } from "./training";
 
 /** Cor de uma linha/ramo: ramo do escotista, azul para dirigente, a de "outros adultos" para formador e programa. */
 export function refColor({ line, branch }: LineRef): string {
@@ -25,3 +26,17 @@ export function linesColor(lines: TrainingLine[]): string | null {
 /** Cor de uma coluna de necessidades, pelo que ainda está em aberto. */
 export const needsColor = (needs: TrainingNeed[]): string | null =>
   commonColor(needs.flatMap((n) => (n.line && !n.done ? [{ line: n.line, branch: n.branch }] : [])));
+
+/** Quem tem mais de uma linha ou ramo. */
+export const MIXED_COLOR: string = FILL_COLOR_HEX.lilas;
+/** Legenda das cores de pessoa (`linesColor`), na ordem dos ramos; `null` = sem registro no plano. */
+export const LINE_COLOR_LEGEND: { color: string | null; label: string }[] = [
+  ...SCOUT_BRANCHES.filter((b) => b !== "adulto").map((branch) => ({
+    color: refColor({ line: "escotista", branch }),
+    label: branchLabels[branch],
+  })),
+  { color: refColor({ line: "dirigente", branch: null }), label: LINE_LABELS.dirigente },
+  { color: MIXED_COLOR, label: "Mais de uma linha ou ramo" },
+  { color: refColor({ line: "formador", branch: null }), label: "Gestor de Adultos ou de Programa" },
+  { color: null, label: "Sem registro" },
+];

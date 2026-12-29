@@ -14,8 +14,8 @@ export type TrainingLineKind = (typeof TRAINING_LINES)[number];
 export const LINE_LABELS: Record<TrainingLineKind, string> = {
   escotista: "Escotista",
   dirigente: "Dirigente",
-  formador: "Formador de adultos",
-  programa: "Programa educativo",
+  formador: "Gestor de Adultos",
+  programa: "Gestor de Programa",
 };
 const BRANCH_SHORT: Record<ScoutBranch, string> = {
   filhote: "FIL",
@@ -91,6 +91,15 @@ export function situationLabel({
 /** Sigla do ramo ou da linha: "LOB", "DIR"; "" em formador e programa, em que o nível já a diz. */
 export const refShort = (ref: LineRef) =>
   ref.branch ? BRANCH_SHORT[ref.branch] : ref.line === "dirigente" ? "DIR" : "";
+/** Sigla de qualquer linha/ramo, sem o nível ao lado: "LOB", "DIR", "GA", "GP". */
+export const refTag = (ref: LineRef) =>
+  ref.line === "formador" ? "GA" : ref.line === "programa" ? "GP" : refShort(ref);
+/** Só o ponto mais alto da situação: "AVA", "curso INT" (mesmo com o nível PRE concluído), "ECF" ou "-----". */
+export function levelTag({ line, completed, course }: Pick<TrainingLine, "line" | "completed" | "course">): string {
+  // o ECF é um encontro, sem curso e nível separados
+  if (course > completed && !(line === "formador" && course === 1)) return `curso ${levelShort(line, course)}`;
+  return levelShort(line, Math.max(completed, course)) || "-----";
+}
 /** No topo da linha, ou com qualquer nível de formador ou de programa: em negrito na lista, como na planilha. */
 export const isSenior = (line: TrainingLine) =>
   line.completed > 0 && (line.completed === 3 || line.line === "formador" || line.line === "programa");
@@ -289,7 +298,7 @@ export const issueLabels: Record<AdvisorIssue, string> = {
   sem_apf: "Sem APF",
   apf_desligado: "APF desligado",
   apf_sem_preliminar: "APF sem o Preliminar",
-  apf_nivel: "APF sem nível superior na linha",
+  apf_nivel: "APF sem nível acima do assessorando",
   apf_sobrecarga: `Mais de ${ADVISEES_REFERENCE} assessorandos`,
 };
 

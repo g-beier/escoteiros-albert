@@ -148,7 +148,11 @@ function BulkDialog({
             <Button type="button" variant="outline" onClick={onClose} disabled={pending}>
               Cancelar
             </Button>
-            <Button type="submit" variant={destructive ? "destructive" : "default"} disabled={disabled || pending}>
+            <Button
+              type="submit"
+              variant={destructive ? "destructive-solid" : "default"}
+              disabled={disabled || pending}
+            >
               {pending ? pendingLabel : confirm}
             </Button>
           </DialogFooter>

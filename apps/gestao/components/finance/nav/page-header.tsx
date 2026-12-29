@@ -1,8 +1,9 @@
 import type { ComponentProps } from "react";
-import { IconHelpCircle } from "@tabler/icons-react";
+import { IconHelpCircle, IconUpload } from "@tabler/icons-react";
 import { PageHeader as SharedPageHeader, SectionTabs, type Crumb, type Tab } from "@geas/ui";
 import { buttonVariants } from "@geas/ui/components/button";
 import { Link } from "@geas/ui/components/link";
+import { reconciliationHref } from "@/lib/finance/reconciliation";
 import { SETTINGS_LABELS, permittedSettings, type FinanceViewer, type SettingsTab } from "@/lib/finance/access";
 
 export { PageBody, SectionTabs } from "@geas/ui";
@@ -35,23 +36,22 @@ export function EntryViewTabs({ current, hrefs }: { current: EntryView; hrefs?: 
 /** "Como funciona?" do Extrato: o guia de importar e conciliar o mês (`content/ajuda/financeiro/conciliar-o-mes.md`). */
 export function HowItWorks() {
   return (
-    <Link href="/ajuda/financeiro/conciliar-o-mes" className={buttonVariants({ variant: "outline", size: "sm" })}>
+    <Link href="/ajuda/financeiro/conciliar-o-mes" className={buttonVariants({ variant: "outline" })}>
       <IconHelpCircle data-icon="inline-start" aria-hidden /> Como funciona?
     </Link>
   );
 }
 
-/** Área do Extrato: a mesma conta segue de uma aba para a outra. */
-export function ExtratoTabs({ current, accountId }: { current: "conciliar" | "importar"; accountId?: string }) {
-  const query = accountId ? `?conta=${encodeURIComponent(accountId)}` : "";
+/** Importação do extrato, já na conta que está na tela. */
+export const importHref = (accountId?: string) =>
+  `/financeiro/extrato/importar${accountId ? `?conta=${encodeURIComponent(accountId)}` : ""}`;
+
+/** Importar é um passo da conciliação, não uma visão ao lado dela: botão no cabeçalho, sem aba. */
+export function ImportButton({ accountId }: { accountId: string }) {
   return (
-    <SectionTabs
-      label="Extrato"
-      tabs={[
-        { href: `/financeiro/extrato/conciliar${query}`, label: "Conciliar", active: current === "conciliar" },
-        { href: `/financeiro/extrato/importar${query}`, label: "Importar", active: current === "importar" },
-      ]}
-    />
+    <Link href={importHref(accountId)} className={buttonVariants()}>
+      <IconUpload data-icon="inline-start" aria-hidden /> Importar extrato
+    </Link>
   );
 }
 
@@ -86,13 +86,11 @@ export function settingsCrumbs(current: SettingsTab): Crumb[] {
   return [{ label: "Configurações", href: "/financeiro/configuracoes" }, { label: SETTINGS_LABELS[current] }];
 }
 
-/** Caminho das telas do Extrato: Início › Extrato › Conciliar/Importar. */
-export function extratoCrumbs(current: "conciliar" | "importar"): Crumb[] {
-  return [
-    { label: "Extrato", href: "/financeiro/extrato/conciliar" },
-    { label: current === "conciliar" ? "Conciliar" : "Importar" },
-  ];
-}
+/** Caminho da importação: Início › Extrato › Importar (volta para a mesma conta). */
+export const importCrumbs = (accountId?: string): Crumb[] => [
+  { label: "Extrato", href: reconciliationHref({ conta: accountId }) },
+  { label: "Importar" },
+];
 
 /** Configurações: só as abas que a pessoa pode mudar. Associados e seções são do módulo Associados. */
 export function SettingsTabs({ current, member }: { current: SettingsTab; member: FinanceViewer }) {
@@ -114,7 +112,7 @@ export const PAGE_BODY = "geas-page geas-page--full";
  * Larguras do corpo: `full` (padrão, fluida) para listas largas como Lançamentos e Extrato;
  * `narrow` (centralizada, até 72rem + margens) para cadastros e telas que não ganham com mais largura.
  * O cabeçalho acompanha o corpo, então todas as abas de uma área usam a mesma largura (sem saltos).
- * Numa área larga com uma aba estreita (Extrato › Importar), o cabeçalho fica largo e só o conteúdo
+ * Numa área larga com uma tela estreita (Extrato › Importar), o cabeçalho fica largo e só o conteúdo
  * estreita, com `NARROW_CONTENT`, alinhado à esquerda com o título (não centralizado).
  */
 export const NARROW_CONTENT = "w-full max-w-6xl";

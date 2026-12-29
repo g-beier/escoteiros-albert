@@ -10,6 +10,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@geas/ui/components/dialog";
+import { RequiredNote } from "@geas/ui/components/label";
+import type { Validate } from "@geas/ui/lib/live-validation";
 import { toast } from "sonner";
 import type { ActionResult } from "@geas/ui/lib/use-action-toast";
 import { ActionForm } from "@geas/ui/components/action-form";
@@ -40,6 +42,8 @@ export function ActionDialog({
   destructive,
   footerStart,
   submitDisabled,
+  validate,
+  marksRequired,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -53,6 +57,10 @@ export function ActionDialog({
   footerStart?: ReactNode;
   /** Desabilita o envio (ex.: falta escolher algo obrigatório que não é campo do formulário). */
   submitDisabled?: boolean;
+  /** Regras entre campos, conferidas ao digitar (ActionForm). */
+  validate?: Validate;
+  /** Os obrigatórios levam asterisco (formulário com muitos opcionais): mostra a legenda. */
+  marksRequired?: boolean;
 }) {
   const succeeded = useContext(ActionSuccessContext);
   const [state, formAction, pending] = useActionState(async (previous: ActionResult, formData: FormData) => {
@@ -73,7 +81,8 @@ export function ActionDialog({
           <DialogTitle>{title}</DialogTitle>
           {description && <DialogDescription>{description}</DialogDescription>}
         </DialogHeader>
-        <ActionForm action={formAction} result={state} className="grid gap-3">
+        <ActionForm action={formAction} result={state} validate={validate} className="grid gap-3">
+          {marksRequired && <RequiredNote />}
           {Object.entries(hidden).map(([name, value]) => (
             <input key={name} type="hidden" name={name} value={value} />
           ))}
@@ -86,7 +95,7 @@ export function ActionDialog({
               </Button>
               <Button
                 type="submit"
-                variant={destructive ? "destructive" : "default"}
+                variant={destructive ? "destructive-solid" : "default"}
                 disabled={pending || submitDisabled}
               >
                 {pending ? "Salvando…" : submitLabel}

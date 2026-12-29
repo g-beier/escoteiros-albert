@@ -388,7 +388,8 @@
   .shell {
     min-height: 100vh;
     position: relative;
-    overflow: hidden;
+    /* clip, não hidden: hidden vira área de rolagem e nada dentro dela gruda (`sticky`) na janela */
+    overflow: clip;
   }
   .shell::before,
   .shell::after {

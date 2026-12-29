@@ -13,7 +13,7 @@ Este guia mostra como cadastrar uma pessoa pelo botão **Novo associado**. Ele p
 4. Informe **Nascimento** e, se já houver, **Promessa**. Sem a data de promessa, a Vida escoteira guarda os períodos, mas não conta tempo de atividade nem estrelas.
 5. Em **Entrada no grupo**, informe a data em que a pessoa entrou. Se deixar em branco, o histórico registra a entrada com a data de hoje.
 6. Em **Registro**, escolha **Provisório** enquanto o registro anual na UEB não estiver efetivado, ou **Definitivo** quando já estiver.
-7. Se quiser, preencha **Apelido (opcional)**, com até 8 letras. Ele aparece em referências curtas dos relatórios, como “Ver Manu”.
+7. Se quiser, preencha **Apelido**, com até 8 letras. Ele aparece em referências curtas dos relatórios, como “Ver Manu”.
 8. No cadastro de um jovem, preencha **Familiares**. Em cada familiar, busque o nome em **Nome** ou digite o nome completo e escolha **Cadastrar novo familiar**. Escolha o **Parentesco**, marque **Responsável legal** quando for o caso e indique um único **Responsável financeiro**.
 9. Use **Observações** para o que não cabe nos outros campos e selecione **Cadastrar associado**.
 

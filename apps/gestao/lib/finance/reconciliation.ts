@@ -224,6 +224,72 @@ function alignEntries(lineIds: string[], entryIds: string[], candidates: Record<
   return [...aligned, ...entryIds.filter((id) => !used.has(id))];
 }
 
+/** Quantos dias em volta da linha o painel procura lançamentos de valor diferente (para somar vários). */
+export const NEARBY_DAYS = 7;
+
+/** "mesmo valor, 2 dias antes": o quanto o lançamento combina com a linha; vazio quando o valor é outro. */
+export function matchText(line: Pick<OpenLine, "date" | "amountCents">, entry: OpenEntry) {
+  if (line.amountCents !== entry.totalCents) return "";
+  const days = dayNumber(entry.date) - dayNumber(line.date);
+  if (!days) return "mesmo valor, mesmo dia";
+  return `mesmo valor, ${Math.abs(days)} ${Math.abs(days) === 1 ? "dia" : "dias"} ${days < 0 ? "antes" : "depois"}`;
+}
+
+/** Lançamentos sugeridos para uma linha, do mais ao menos provável; `pair` = há um só e já pode vir marcado. */
+export function lineSuggestion(lineId: string, suggestions: Suggestions): { entryIds: string[]; pair: boolean } {
+  const pair = suggestions.exact.find((s) => s.lineId === lineId) ?? suggestions.near.find((s) => s.lineId === lineId);
+  if (pair) return { entryIds: [pair.entryId], pair: true };
+  const group = suggestions.ambiguous.find((g) => g.candidates[lineId]);
+  return { entryIds: group?.candidates[lineId] ?? [], pair: false };
+}
+
+/**
+ * Lançamentos que o painel oferece para as linhas escolhidas, sem busca: os sugeridos, depois os do mesmo valor da
+ * soma e por fim os do mesmo sinal a até NEARBY_DAYS dias. O par de outra linha fica de fora (a busca ainda o acha).
+ */
+export function entryCandidates(lines: OpenLine[], entries: OpenEntry[], suggestions: Suggestions): OpenEntry[] {
+  if (!lines.length) return [];
+  const chosen = new Set(lines.map((l) => l.id));
+  const total = lines.reduce((sum, l) => sum + l.amountCents, 0);
+  const suggested = lines.length === 1 ? lineSuggestion(lines[0].id, suggestions).entryIds : [];
+  const taken = new Set(
+    [...suggestions.exact, ...suggestions.near].filter((s) => !chosen.has(s.lineId)).map((s) => s.entryId),
+  );
+  const distance = (entry: OpenEntry) =>
+    Math.min(...lines.map((l) => Math.abs(dayNumber(l.date) - dayNumber(entry.date))));
+  const rank = (entry: OpenEntry) => {
+    const position = suggested.indexOf(entry.id);
+    return position >= 0 ? position - suggested.length : entry.totalCents === total ? 0 : 1;
+  };
+  return entries
+    .filter(
+      (e) =>
+        suggested.includes(e.id) ||
+        (!taken.has(e.id) &&
+          (e.totalCents === total || (e.totalCents > 0 === total > 0 && distance(e) <= NEARBY_DAYS))),
+    )
+    .map((entry) => ({ entry, rank: rank(entry), distance: distance(entry) }))
+    .sort((a, b) => a.rank - b.rank || a.distance - b.distance)
+    .map(({ entry }) => entry);
+}
+
+/** Busca do painel: todas as palavras no nome, sem acentos, ou o valor ("80,00"). */
+export function searchEntries(entries: OpenEntry[], query: string) {
+  const words = normalize(query).split(/\s+/).filter(Boolean);
+  return entries.filter((entry) => {
+    const cents = String(Math.abs(entry.totalCents)).padStart(3, "0");
+    const text = `${normalize(entry.name)} ${cents.slice(0, -2)},${cents.slice(-2)}`;
+    return words.every((word) => text.includes(word.replace(/\.(?=\d{3})/g, "")));
+  });
+}
+
+/** Depois de resolver `resolved`, a próxima linha aberta na ordem do extrato; no fim, volta à primeira que sobrou. */
+export function nextOpenLine(openIds: string[], resolved: string[]): string | null {
+  const gone = new Set(resolved);
+  const last = Math.max(...resolved.map((id) => openIds.indexOf(id)));
+  return openIds.slice(last + 1).find((id) => !gone.has(id)) ?? openIds.find((id) => !gone.has(id)) ?? null;
+}
+
 /** Data e depois valor, para que pares prováveis fiquem na mesma altura nas duas colunas. */
 export function byDateThenAmount<T>(date: (item: T) => string, amount: (item: T) => number) {
   return (a: T, b: T) => date(a).localeCompare(date(b)) || amount(a) - amount(b);
@@ -287,6 +353,43 @@ export function shiftMonth(period: { from: string }, delta: number) {
   return monthOf(date.toISOString().slice(0, 10));
 }
 
+export type MonthCount = { month: string; lines: number; open: number };
+export type MonthStatus = MonthCount & { label: string; from: string; to: string; current: boolean };
+
+/**
+ * Faixa de seis meses da conciliação, em distância do período: vai até o mês seguinte a ele, mas nunca oferece um mês
+ * que ainda não chegou (não há extrato do futuro).
+ */
+function stripDeltas(period: { from: string }, today: string) {
+  const last = shiftMonth(period, 1).from <= today ? 1 : 0;
+  return [-5, -4, -3, -2, -1, 0].map((delta) => delta + last);
+}
+export function monthWindow(period: { from: string }, today: string) {
+  const deltas = stripDeltas(period, today);
+  return { from: shiftMonth(period, deltas[0]).from, to: shiftMonth(period, deltas.at(-1)!).to };
+}
+export function monthStrip(period: { from: string; to: string }, counts: MonthCount[], today: string): MonthStatus[] {
+  const byMonth = new Map(counts.map((c) => [c.month, c]));
+  return stripDeltas(period, today).map((delta) => {
+    const month = shiftMonth(period, delta);
+    const key = month.from.slice(0, 7);
+    return {
+      ...month,
+      month: key,
+      label: monthLabel(month),
+      lines: byMonth.get(key)?.lines ?? 0,
+      open: byMonth.get(key)?.open ?? 0,
+      current: delta === 0 && isWholeMonth(period),
+    };
+  });
+}
+
+/** Quais linhas do extrato a lista mostra (`mostrar` na URL; pendentes é o padrão e fica fora dela). */
+export const LINE_VIEWS = ["pendentes", "resolvidas", "todas"] as const;
+export type LineView = (typeof LINE_VIEWS)[number];
+export const parseLineView = (value: string | null | undefined): LineView =>
+  LINE_VIEWS.find((view) => view === value) ?? "pendentes";
+
 const MONTH_LABEL = new Intl.DateTimeFormat("pt-BR", { month: "short", year: "numeric", timeZone: "UTC" });
 
 /** "out. de 2026" → "out. 2026": rótulo do seletor de mês. */
@@ -304,11 +407,11 @@ export function defaultPeriod(state: { firstOpenLine: string | null; lastImportT
   return currentMonth(now);
 }
 
-export function reconciliationHref(params: { conta?: string; de?: string; ate?: string }) {
+export function reconciliationHref(params: { conta?: string; de?: string; ate?: string; mostrar?: LineView }) {
   const query = new URLSearchParams();
-  for (const [key, value] of Object.entries(params)) if (value) query.set(key, value);
+  for (const [key, value] of Object.entries(params)) if (value && value !== "pendentes") query.set(key, value);
   const text = query.toString();
-  return text ? `/financeiro/extrato/conciliar?${text}` : "/financeiro/extrato/conciliar";
+  return text ? `/financeiro/extrato?${text}` : "/financeiro/extrato";
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

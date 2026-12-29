@@ -24,7 +24,7 @@ test("contas: cadastrar, editar, inativar e excluir", async ({ page }) => {
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Nome").fill(account);
   await chooseOption(page, "Tipo", "Poupança", dialog);
-  await dialog.getByLabel("Banco (opcional)").fill("Banco E2E");
+  await dialog.getByLabel("Banco").fill("Banco E2E");
   await dialog.getByLabel("Saldo inicial", { exact: true }).fill("1.234,56");
   await dialog.getByLabel("Data de início").fill("2026-01-01");
   await dialog.getByRole("button", { name: "Cadastrar conta" }).click();

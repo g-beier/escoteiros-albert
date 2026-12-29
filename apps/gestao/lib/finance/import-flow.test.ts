@@ -95,9 +95,9 @@ describe("envio", () => {
 
   it("monta o link da conciliação", () => {
     expect(reconciliationHref("abc", "2026-10-01", "2026-10-31")).toBe(
-      "/financeiro/extrato/conciliar?conta=abc&de=2026-10-01&ate=2026-10-31",
+      "/financeiro/extrato?conta=abc&de=2026-10-01&ate=2026-10-31",
     );
-    expect(reconciliationHref("abc")).toBe("/financeiro/extrato/conciliar?conta=abc");
+    expect(reconciliationHref("abc")).toBe("/financeiro/extrato?conta=abc");
   });
 });
 

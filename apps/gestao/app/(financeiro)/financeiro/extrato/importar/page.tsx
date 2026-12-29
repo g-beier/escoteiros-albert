@@ -4,14 +4,7 @@ import { AppHeader } from "@/components/finance/app-header";
 import { RecentImports } from "@/components/finance/import/recent-imports";
 import { StatementImporter, type ImportAccount } from "@/components/finance/import/statement-importer";
 import { SetupNeeded } from "@/components/shell/setup-needed";
-import {
-  extratoCrumbs,
-  ExtratoTabs,
-  HowItWorks,
-  NARROW_CONTENT,
-  PageBody,
-  PageHeader,
-} from "@/components/finance/nav/page-header";
+import { HowItWorks, importCrumbs, NARROW_CONTENT, PageBody, PageHeader } from "@/components/finance/nav/page-header";
 import { SectionCard } from "@geas/ui/components/section-card";
 import { PLACEHOLDER_ACCOUNT_NAME } from "@/lib/finance/accounts";
 import {
@@ -22,6 +15,8 @@ import {
 } from "@/lib/server/finance/statements";
 import { pageSession } from "@/lib/server/session";
 import { cn } from "@geas/ui/lib/utils";
+
+export const metadata = { title: "Importar extrato · GEAS Financeiro" };
 
 export default async function ImportPage({
   searchParams,
@@ -53,9 +48,8 @@ export default async function ImportPage({
       <AppHeader member={membership} current="/financeiro/extrato/importar" />
       <PageBody>
         <PageHeader
-          title="Extrato"
-          crumbs={extratoCrumbs("importar")}
-          tabs={<ExtratoTabs current="importar" accountId={accountId || undefined} />}
+          title="Importar extrato"
+          crumbs={importCrumbs(accountId || undefined)}
           actions={<HowItWorks />}
           description="Traga o extrato OFX do banco para o Gestão. Você confere as linhas antes de gravar; depois, concilia com os lançamentos."
         />

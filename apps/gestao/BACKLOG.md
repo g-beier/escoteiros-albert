@@ -155,8 +155,8 @@ Com o contador:
 
 No navegador (desktop e celular):
 
-- `/financeiro/extrato/importar` com `nubank.ofx`, `itau.ofx` e um OFX convertido: escolha da conta, perfil lembrado na segunda importação, suspeitas/órfãs na conferência, desfazer e retorno para `/financeiro/extrato/conciliar`.
-- `/financeiro/extrato/conciliar`: sugestões aproximadas, "Criar lançamento", criação e ignorar em massa.
+- `/financeiro/extrato/importar` com `nubank.ofx`, `itau.ofx` e um OFX convertido: escolha da conta, perfil lembrado na segunda importação, suspeitas/órfãs na conferência, desfazer e retorno para `/financeiro/extrato`.
+- `/financeiro/extrato`: sugestões aproximadas, "Criar lançamento", criação e ignorar em massa.
 - `/financeiro/configuracoes/contas` e `/financeiro/configuracoes/rubricas` (conta contábil), formulário com rateio misto (receita + despesa), seletor de rubrica e painel de filtros.
 - Início e rolagem da tabela de lançamentos.
 - `/financeiro/mensalidades/controle`: valores individuais, não pago, entradas/saídas/retornos.

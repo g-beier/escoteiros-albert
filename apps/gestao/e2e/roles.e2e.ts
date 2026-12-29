@@ -228,6 +228,6 @@ test("editor do Financeiro: sem ações em lote nem importação de lançamentos
   expect(response?.status()).toBe(404);
   await page.goto("/financeiro/extrato/importar");
   await expect(page).toHaveURL(/\/financeiro\/extrato\/importar/);
-  await expect(page.getByRole("heading", { name: "Extrato" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Importar extrato" })).toBeVisible();
   await page.context().close();
 });

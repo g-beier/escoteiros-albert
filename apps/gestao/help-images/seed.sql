@@ -1,5 +1,8 @@
 -- Dados das imagens da Ajuda: tudo inventado (nunca nomes das planilhas do grupo). Banco descartável `geas_ajuda`, criado
 -- e apagado por run.mjs; "hoje" é 14 de abril de 2027 (TODAY em run.mjs).
+-- numa transação só, now() empata e a ordem das ações mudaria a cada geração
+alter table public.tasks alter column created_at set default clock_timestamp();
+
 do $$
 declare
   g uuid; plan uuid; lobos uuid; tropa uuid; senior uuid;

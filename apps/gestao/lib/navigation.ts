@@ -78,6 +78,7 @@ const ASSOCIATES_SUBS: Partial<Record<AssociatesSection, MenuLink[]>> = {
   ],
   formacao: [
     { href: "/associados/formacao/adultos", label: "Adultos" },
+    { href: "/associados/formacao/rede", label: "Rede de APFs" },
     { href: "/associados/formacao/previsao", label: "Previsão" },
     { href: "/associados/formacao/investimento", label: "Investimento" },
   ],
@@ -119,11 +120,6 @@ function financeSubs({ can }: MenuViewer, section: FinanceSection): MenuLink[] {
       ["movimentacoes", "Movimentações"],
       ["detalhamento", "Detalhamento"],
       ["realizado", "Realizado"],
-    ]);
-  if (section === "extrato")
-    return list("extrato", [
-      ["conciliar", "Conciliar"],
-      ["importar", "Importar"],
     ]);
   if (section === "mensalidades" && can("mensalidades:ver") && can("dividas:ver"))
     return list("mensalidades", [

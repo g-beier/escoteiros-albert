@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { cleanupE2eGroup, psql } from "./support/db";
 import { E2E_ACCOUNTS, E2E_ADMIN_EMAIL } from "./support/env";
-import { chooseOption, chooseSearchOption, uniqueName } from "./support/entries";
+import { chooseOption, chooseSearchOption, uniqueName, openSplit } from "./support/entries";
 
 // Mensalidades › Devedores (023, 024): conta a receber por associado — linhas numa rubrica cada, pagas só por rateios
 // ligados a elas, com pagamento parcial livre ("Receber…", "Receber da conta…"); a diferença de um lançamento vira linha
@@ -133,9 +133,11 @@ test("lançamento: a diferença vira linha de dívida; depois, Receber da conta 
     await page
       .getByRole("button", { name: new RegExp(`^Criar dívida com a diferença \\(R\\$\\s40,00\\) de ${displayedName}`) })
       .click();
+    await openSplit(page, /Dívida, fora do caixa/);
     await expect(page.getByRole("group", { name: "Dívida 1" }).getByLabel("Valor", { exact: true })).toHaveValue(
       "40,00",
     );
+    await openSplit(page, /^(?!.*Dívida)/);
     await expect(split.getByLabel(/^Valor/)).toHaveValue("60,00");
     await expect(page.getByText("✓ Valores conferem")).toBeVisible();
     await page.getByRole("button", { name: "Salvar lançamento" }).click();
@@ -156,10 +158,10 @@ test("lançamento: a diferença vira linha de dívida; depois, Receber da conta 
     const who = dialog.getByRole("combobox", { name: "Associado" });
     if ((await who.inputValue()) !== displayedName) {
       await who.fill(associate);
-      await page.getByRole("option", { name: displayedName, exact: true }).click();
+      await page.getByRole("option", { name: new RegExp(`^${displayedName}`) }).click();
     }
     await dialog.getByLabel("Valor recebido", { exact: true }).fill("30,00");
-    await expect(dialog).toContainText("Repartido: R$ 30,00");
+    await expect(dialog).toContainText("Vai para as dívidas: R$ 30,00");
     await dialog.getByRole("button", { name: "Adicionar ao lançamento" }).click();
     await page.getByLabel("Nome do lançamento").fill(receipt);
     await chooseOption(page, "Forma de pagamento", "PIX");

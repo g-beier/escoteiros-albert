@@ -356,6 +356,27 @@ describe("sugestão do cadastro", () => {
       { branch: "adulto", started_on: "2019-04-01", ended_on: null },
     ]);
   });
+  it("funções do adulto ao mesmo tempo viram um período só", () => {
+    const suggest = (functions: Parameters<typeof suggestPeriods>[0]["functions"]) =>
+      suggestPeriods({ branch: "adulto", today, movements: [movement("entrada", "2010-03-01")], moves: [], functions });
+    expect(
+      suggest([
+        { kind: "escotista", started_on: "2019-04-01", ended_on: null },
+        { kind: "dirigente", started_on: "2019-04-01", ended_on: null },
+      ]),
+    ).toEqual([{ branch: "adulto", started_on: "2019-04-01", ended_on: null }]);
+    expect(
+      suggest([
+        { kind: "escotista", started_on: "2012-01-01", ended_on: "2016-01-01" },
+        { kind: "dirigente", started_on: "2013-01-01", ended_on: "2014-01-01" },
+        { kind: "dirigente", started_on: "2015-01-01", ended_on: "2018-01-01" },
+        { kind: "escotista", started_on: "2020-01-01", ended_on: null },
+      ]),
+    ).toEqual([
+      { branch: "adulto", started_on: "2012-01-01", ended_on: "2018-01-01" },
+      { branch: "adulto", started_on: "2020-01-01", ended_on: null },
+    ]);
+  });
   it("só completa o que vem antes do primeiro período registrado", () => {
     const suggested = [
       { branch: "lobinho" as const, started_on: "2010-03-01", ended_on: "2013-03-01" },

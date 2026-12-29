@@ -93,7 +93,8 @@ function AdultsPart({ doc }: { doc: TrainingReport }) {
         <>
           <Head columns={ADULT_COLUMNS} />
           {doc.advisors.flatMap((group) => [
-            <BandRow key={group.key} title={group.title} info={group.note} />,
+            // faixa e adultos são irmãos, e o APF costuma ser também um dos adultos: sem o prefixo, o id se repete
+            <BandRow key={`apf:${group.key}`} title={group.title} info={group.note} />,
             ...group.adults.map((adult) => (
               <View key={adult.id} style={styles.row} wrap={false}>
                 <PdfCell column={ADULT_COLUMNS[0]}>
@@ -161,7 +162,7 @@ function ForecastPart({ doc }: { doc: TrainingReport }) {
         <>
           <Head columns={FORECAST_COLUMNS} />
           {doc.forecast.flatMap((group) => [
-            <BandRow key={group.key} title={group.title.toLocaleUpperCase("pt-BR")} />,
+            <BandRow key={`grupo:${group.key}`} title={group.title.toLocaleUpperCase("pt-BR")} />,
             ...group.rows.map((row) => (
               <View key={row.key} style={styles.row} wrap={false}>
                 <PdfCell column={FORECAST_COLUMNS[0]}>

@@ -190,8 +190,8 @@ function SystemFit({ accountId, date, statement }: { accountId: string; date: st
       ; no sistema a conta tem <span className="num">{brl(system.balanceCents)}</span> (saldo inicial{" "}
       <span className="num">{brl(system.openingBalanceCents)}</span> +{" "}
       <span className="num">{system.entryCount ?? 0}</span> {system.entryCount === 1 ? "lançamento" : "lançamentos"}{" "}
-      antes). Diferença de <strong className="num">{brl(difference)}</strong>: pode faltar importar o extrato anterior,
-      conciliar ou lançar algo antes desta data. A importação continua possível.
+      antes). Diferença de <strong className="num whitespace-nowrap">{brl(difference)}</strong>: pode faltar importar o
+      extrato anterior, conciliar ou lançar algo antes desta data. A importação continua possível.
     </Check>
   );
 }

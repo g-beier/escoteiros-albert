@@ -3,7 +3,6 @@
 import * as React from "react";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { Button } from "@geas/ui/components/button";
-import { cn } from "@geas/ui/lib/utils";
 
 export type ConfirmOptions = {
   title: string;
@@ -63,12 +62,7 @@ export function ConfirmDialog({
                 <Button
                   ref={confirmRef}
                   type="button"
-                  variant={options.destructive ? "destructive" : "default"}
-                  // a última palavra antes de perder algo: vermelho cheio, não o tom suave das ações de linha
-                  className={cn(
-                    options.destructive &&
-                      "bg-destructive font-semibold text-destructive-foreground hover:bg-destructive/90",
-                  )}
+                  variant={options.destructive ? "destructive-solid" : "default"}
                   onClick={() => onAnswer(true)}
                 >
                   {options.confirmLabel}

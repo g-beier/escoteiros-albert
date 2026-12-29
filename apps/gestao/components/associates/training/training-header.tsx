@@ -9,7 +9,7 @@ import { ReportsDialog } from "@/components/associates/reports-dialog";
 import { YearSelect } from "@/components/shell/year-select";
 import { trainingYears } from "@/lib/associates/training";
 
-const TABS = { adultos: "Adultos", previsao: "Previsão", investimento: "Investimento" } as const;
+const TABS = { adultos: "Adultos", rede: "Rede de APFs", previsao: "Previsão", investimento: "Investimento" } as const;
 type Tab = keyof typeof TABS;
 
 /** Cabeçalho da Formação: abas (o ano passa entre as duas que o têm), ano, critérios (Ajuda) e relatórios. */
@@ -47,7 +47,7 @@ export function TrainingHeader({
         <SectionTabs
           label="Formação"
           tabs={(Object.keys(TABS) as Tab[]).map((tab) => ({
-            href: `/associados/formacao/${tab}${year && tab !== "adultos" ? `?ano=${year}` : ""}`,
+            href: `/associados/formacao/${tab}${year && (tab === "previsao" || tab === "investimento") ? `?ano=${year}` : ""}`,
             label: TABS[tab],
             active: tab === current,
           }))}

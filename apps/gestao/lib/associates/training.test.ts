@@ -7,6 +7,7 @@ import {
   needColumn,
   lineKey,
   levelShort,
+  levelTag,
   needLabel,
   parseLevelNeed,
   parseLineKey,
@@ -32,6 +33,8 @@ import {
   type TrainingCourse,
   type TrainingLine,
   type TrainingNeed,
+  LINE_CHOICES,
+  refTag,
 } from "./training";
 
 const line = (
@@ -109,6 +112,14 @@ describe("situação e necessidades", () => {
     expect(needLabel(need("n", { line: "escotista", branch: "senior", level: 2 }))).toBe("INT SÊN");
     expect(needLabel(need("n", { title: "EAD APF" }))).toBe("EAD APF");
   });
+  it("ponto mais alto da situação: o curso feito acima do nível concluído vem antes dele", () => {
+    expect(levelTag(line("escotista", "pioneiro", 1, 2))).toBe("curso INT");
+    expect(levelTag(line("escotista", "pioneiro", 2))).toBe("INT");
+    expect(levelTag(line("dirigente", null, 0, 1))).toBe("curso PRE");
+    expect(levelTag(line("formador", null, 0, 1))).toBe("ECF");
+    expect(levelTag(line("formador", null, 1, 2))).toBe("curso CNGA-1");
+    expect(levelTag(line("dirigente", null, 0))).toBe("-----");
+  });
   it("trilha: início, curso e nível de cada etapa; o ECF é uma parada só", () => {
     const stops = (l: TrainingLine) => trackSteps(l).map((s) => [s.label, s.detail].filter(Boolean).join(" "));
     expect(stops(line("escotista", "lobinho", 0))).toEqual([
@@ -145,6 +156,9 @@ describe("situação e necessidades", () => {
         const [completed = 0, course = 0] = value.split(".").map(Number);
         expect(trackValue(line(kind, null, completed, course))).toBe(value);
       }
+  });
+  it("siglas de todas as linhas", () => {
+    expect(LINE_CHOICES.map(refTag)).toEqual(["LOB", "ESC", "SÊN", "PIO", "DIR", "GA", "GP"]);
   });
   it("ordena por ramo, dirigente, formador e programa", () => {
     const lines = [
