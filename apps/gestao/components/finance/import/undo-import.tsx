@@ -55,7 +55,7 @@ export function UndoImport({
             <Button variant="outline" onClick={() => setOpen(false)}>
               Cancelar
             </Button>
-            <Button variant="destructive" disabled={pending} onClick={confirm}>
+            <Button variant="destructive-solid" disabled={pending} onClick={confirm}>
               {pending ? "Desfazendo…" : "Desfazer importação"}
             </Button>
           </DialogFooter>

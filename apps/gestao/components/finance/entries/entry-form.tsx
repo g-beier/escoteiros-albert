@@ -40,7 +40,14 @@ import type { CategoryItem } from "@/lib/finance/categories";
 import { categorySellsItems, saleBalance, type SaleLot } from "@/lib/finance/sales";
 import { CategoryPicker } from "./category-picker";
 import { EntryNameLabel } from "./entry-name-label";
-import { LIST_AND_DETAIL, LIST_COLUMN, SplitListButton } from "./split-list";
+import {
+  DETAIL_COLUMN,
+  LIST_ACTIONS,
+  LIST_AND_DETAIL,
+  LIST_COLUMN,
+  SplitListAction,
+  SplitListButton,
+} from "./split-list";
 import { SaleItemsEditor, itemDraftsTotal, toItemDrafts, type SaleItemDraft } from "./sale-items";
 
 export type CatalogItem = { id: string; name: string; active: boolean };
@@ -709,6 +716,7 @@ export function EntryForm({
       debtId: debt.id,
     }));
     const sum = rows.reduce((total, row) => total + row.amountCents, 0);
+    if (added[0]) setSelected(added[0].key);
     update({
       splits: [...kept, ...added],
       total: draft.total ? draft.total : centsToInput(sum),
@@ -717,8 +725,49 @@ export function EntryForm({
     setReceiving(false);
   }
 
+  function addSplit() {
+    const split = emptySplit();
+    setSelected(split.key);
+    update({ splits: [...draft.splits, split] });
+  }
+  const actions = readOnly
+    ? []
+    : [
+        <SplitListAction
+          key="rubrica"
+          icon={<IconPlus aria-hidden />}
+          title="Adicionar rubrica"
+          hint="Divide o valor com outra finalidade"
+          onClick={addSplit}
+        />,
+        draft.direction === "entrada" && catalogs.openDebts.length > 0 && (
+          <SplitListAction
+            key="receber"
+            icon={<IconCash aria-hidden />}
+            title="Receber da conta…"
+            hint="Abate o que um associado já devia"
+            onClick={() => setReceiving(true)}
+          />
+        ),
+        canOwe && draft.direction === "entrada" && (
+          <SplitListAction
+            key="divida"
+            icon={<IconReceipt2 aria-hidden />}
+            title="Adicionar dívida"
+            hint="Anota o que fica a pagar, fora do caixa"
+            onClick={addDebtLine}
+          />
+        ),
+      ].filter((action) => action !== false);
+
   return (
-    <form ref={formRef} onSubmit={submit} onKeyDown={enterMovesOn} className="grid gap-5">
+    // flex, não grid: num grid a barra de salvar (sticky) fica presa à própria linha e não gruda no pé da tela
+    <form
+      ref={formRef}
+      onSubmit={submit}
+      onKeyDown={enterMovesOn}
+      className="flex flex-col gap-5 [&_:is(input,textarea,button)]:scroll-mb-20"
+    >
       <fieldset disabled={readOnly} className="grid gap-3">
         <legend className="mb-2 text-sm font-semibold">Linha do extrato</legend>
         <div role="radiogroup" aria-label="Tipo do lançamento" className="flex flex-wrap items-center gap-2">
@@ -820,35 +869,7 @@ export function EntryForm({
       </fieldset>
 
       <fieldset disabled={readOnly} className="grid gap-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <legend className="text-sm font-semibold">Rateio por rubricas</legend>
-          {!readOnly && (
-            <div className="flex flex-wrap gap-1">
-              {draft.direction === "entrada" && catalogs.openDebts.length > 0 && (
-                <Button type="button" variant="ghost" size="sm" onClick={() => setReceiving(true)}>
-                  <IconCash data-icon="inline-start" /> Receber da conta…
-                </Button>
-              )}
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  const split = emptySplit();
-                  setSelected(split.key);
-                  update({ splits: [...draft.splits, split] });
-                }}
-              >
-                <IconPlus data-icon="inline-start" /> Adicionar rubrica
-              </Button>
-              {canOwe && draft.direction === "entrada" && (
-                <Button type="button" variant="ghost" size="sm" onClick={addDebtLine}>
-                  <IconReceipt2 data-icon="inline-start" /> Adicionar dívida
-                </Button>
-              )}
-            </div>
-          )}
-        </div>
+        <legend className="mb-2 text-sm font-semibold">Rateio por rubricas</legend>
         <div className="overflow-clip rounded-lg border">
           <div className={cn(showList && LIST_AND_DETAIL)}>
             {showList && (
@@ -885,7 +906,7 @@ export function EntryForm({
                 })}
               </ul>
             )}
-            <div className="min-w-0">
+            <div className={showList ? DETAIL_COLUMN : "min-w-0"}>
               {draft.splits.map((split, index) =>
                 split.key !== openKey ? null : (
                   <div
@@ -1136,6 +1157,21 @@ export function EntryForm({
                 ),
               )}
             </div>
+            {actions.length > 0 && (
+              <div
+                className={
+                  showList
+                    ? LIST_ACTIONS
+                    : cn(
+                        "grid divide-y border-t sm:divide-x sm:divide-y-0",
+                        actions.length === 3 && "sm:grid-cols-3",
+                        actions.length === 2 && "sm:grid-cols-2",
+                      )
+                }
+              >
+                {actions}
+              </div>
+            )}
           </div>
         </div>
 
@@ -1269,7 +1305,7 @@ export function EntryForm({
               <Button variant="outline" onClick={() => setConfirmDelete(false)}>
                 Cancelar
               </Button>
-              <Button variant="destructive" onClick={remove} disabled={pending}>
+              <Button variant="destructive-solid" onClick={remove} disabled={pending}>
                 {pending ? "Excluindo…" : "Excluir"}
               </Button>
             </DialogFooter>
@@ -1299,7 +1335,10 @@ function ReceiveDialog({
 }) {
   const available = openDebts.filter((debt) => !used.includes(debt.id));
   const associateOptions = [...new Set(available.map((debt) => debt.associate_id))]
-    .map((id) => ({ value: id, label: upperCaseName(associateName(id)) }))
+    .map((id) => {
+      const open = available.filter((debt) => debt.associate_id === id).reduce((sum, debt) => sum + debt.open_cents, 0);
+      return { value: id, label: upperCaseName(associateName(id)), detail: `${money(open / 100)} em aberto` };
+    })
     .sort((a, b) => a.label.localeCompare(b.label, "pt-BR"));
   const [associateId, setAssociateId] = useState(associateOptions.length === 1 ? associateOptions[0].value : "");
   const lines = available.filter((debt) => debt.associate_id === associateId);
@@ -1327,6 +1366,8 @@ function ReceiveDialog({
     .filter((row) => row.amountCents > 0);
   const sum = rows.reduce((total, row) => total + row.amountCents, 0);
   const over = rows.some((row) => row.amountCents > row.debt.open_cents);
+  /** Recebido − repartido: sobra (pagou mais do que deve) ou falta (as linhas somam mais do que entrou). */
+  const leftover = Math.abs(parseMoneyToCents(received) ?? 0) - sum;
 
   return (
     <Dialog
@@ -1369,50 +1410,59 @@ function ReceiveDialog({
           </div>
         </div>
         {associateId && (
-          <div className="overflow-x-auto rounded-md border">
-            <table className="w-full text-xs">
-              <thead className="bg-muted text-muted-foreground">
-                <tr>
-                  <th scope="col" className="px-2 py-1 text-left font-medium">
-                    Dívida
-                  </th>
-                  <th scope="col" className="px-2 py-1 text-right font-medium">
-                    Falta
-                  </th>
-                  <th scope="col" className="w-32 px-2 py-1 text-right font-medium">
-                    Recebe
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {lines.map((debt) => (
-                  <tr key={debt.id} className="border-t">
-                    <td className="px-2 py-1">
-                      <span className="num">{dateBR(debt.debt_date)}</span> {debt.description}
-                    </td>
-                    <td className="px-2 py-1 text-right num">{money(debt.open_cents / 100)}</td>
-                    <td className="px-2 py-1">
-                      <Label htmlFor={`receive-${debt.id}`} className="sr-only">
-                        Quanto vai para {debt.description}
-                      </Label>
-                      <MoneyInput
-                        id={`receive-${debt.id}`}
-                        value={amounts[debt.id] ?? ""}
-                        onValueChange={(text) => setAmounts((current) => ({ ...current, [debt.id]: text }))}
-                      />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="grid gap-2">
+            <ul
+              aria-label="Dívidas em aberto"
+              className="m-0 max-h-72 list-none divide-y overflow-y-auto rounded-lg border p-0"
+            >
+              {lines.map((debt) => {
+                const tooMuch = Math.abs(parseMoneyToCents(amounts[debt.id] ?? "") ?? 0) > debt.open_cents;
+                return (
+                  <li key={debt.id} className="grid grid-cols-[minmax(0,1fr)_8rem] items-center gap-3 px-3 py-2">
+                    <Label htmlFor={`receive-${debt.id}`} className="grid gap-0.5">
+                      <span className="sr-only">Quanto vai para </span>
+                      <span className="text-sm font-semibold">{debt.description}</span>
+                      <span
+                        className={cn("text-xs font-normal", tooMuch ? "text-destructive" : "text-muted-foreground")}
+                      >
+                        <span className="num">{dateBR(debt.debt_date)}</span> ·{" "}
+                        {tooMuch ? "passa do que falta: " : "falta "}
+                        <span className="num">{money(debt.open_cents / 100)}</span>
+                      </span>
+                    </Label>
+                    <MoneyInput
+                      id={`receive-${debt.id}`}
+                      value={amounts[debt.id] ?? ""}
+                      aria-invalid={tooMuch || undefined}
+                      onValueChange={(text) => setAmounts((current) => ({ ...current, [debt.id]: text }))}
+                    />
+                  </li>
+                );
+              })}
+            </ul>
+            <p role="status" className="m-0 flex flex-wrap justify-between gap-x-4 text-sm">
+              <span>
+                Vai para as dívidas: <strong className="num">{money(sum / 100)}</strong>
+              </span>
+              {leftover === 0 ? (
+                <span className="text-muted-foreground">
+                  {openTotal > sum ? (
+                    <>
+                      continua devendo <span className="num">{money((openTotal - sum) / 100)}</span>
+                    </>
+                  ) : (
+                    "quita tudo"
+                  )}
+                </span>
+              ) : (
+                <span className="font-semibold text-destructive">
+                  {leftover > 0 ? "sobram " : "passam "}
+                  <span className="num">{money(Math.abs(leftover) / 100)}</span>
+                  {leftover > 0 ? " sem dívida para abater" : " do valor recebido"}
+                </span>
+              )}
+            </p>
           </div>
-        )}
-        {associateId && (
-          <p className={cn("m-0 text-xs", over && "text-destructive")}>
-            Repartido: <strong className="num">{money(sum / 100)}</strong> de{" "}
-            <span className="num">{money(openTotal / 100)}</span> em aberto
-            {over && " — uma linha recebe mais do que falta"}
-          </p>
         )}
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose}>
