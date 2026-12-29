@@ -92,7 +92,7 @@ Se não houver APF na mesma linha e ramo, ele pode atuar em outra seção ou ter
 
 1. Partir do adulto a quem o assessorando vai se reportar.
 2. Desconsiderar quem não concluiu o nível Preliminar.
-3. Verificar se o APF tem nível superior na mesma linha. O mesmo ramo é o ideal, mas não é exigido: quem tem o Avançado de escotista em um ramo pode assessorar escotistas de outro.
+3. Verificar se o APF tem nível acima do assessorando na mesma linha. O mesmo ramo é o ideal, mas não é exigido: quem tem o Avançado de escotista em um ramo pode assessorar escotistas de outro.
 4. Excluir quem não vai assumir a função ou não busca atualizar a própria formação.
 5. Avaliar cada caso, considerando restrições como a proximidade familiar.
 6. Distribuir os demais, com preferência à continuidade dos acompanhamentos existentes.

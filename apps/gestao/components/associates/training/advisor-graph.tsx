@@ -449,7 +449,7 @@ export function AdvisorGraph({
                   <Block title={`Sem APF (${without.length})`}>
                     {without.length ? <Chips people={without} onPick={pick} /> : "Ninguém"}
                   </Block>
-                  <Block title={`Com aviso (${warned.length})`}>
+                  <Block title={`Avisos por pessoa (${warned.length})`}>
                     {warned.length ? (
                       <ul className="m-0 grid list-none gap-1.5 p-0">
                         {warned.map((person) => (
