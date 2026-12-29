@@ -32,6 +32,8 @@ import {
   type TrainingCourse,
   type TrainingLine,
   type TrainingNeed,
+  LINE_CHOICES,
+  refTag,
 } from "./training";
 
 const line = (
@@ -145,6 +147,9 @@ describe("situação e necessidades", () => {
         const [completed = 0, course = 0] = value.split(".").map(Number);
         expect(trackValue(line(kind, null, completed, course))).toBe(value);
       }
+  });
+  it("siglas de todas as linhas", () => {
+    expect(LINE_CHOICES.map(refTag)).toEqual(["LOB", "ESC", "SÊN", "PIO", "DIR", "GA", "GP"]);
   });
   it("ordena por ramo, dirigente, formador e programa", () => {
     const lines = [

@@ -37,6 +37,6 @@ export const LINE_COLOR_LEGEND: { color: string | null; label: string }[] = [
   })),
   { color: refColor({ line: "dirigente", branch: null }), label: LINE_LABELS.dirigente },
   { color: MIXED_COLOR, label: "Mais de uma linha ou ramo" },
-  { color: refColor({ line: "formador", branch: null }), label: "Formador ou programa" },
+  { color: refColor({ line: "formador", branch: null }), label: "Gestor de Adultos ou de Programa" },
   { color: null, label: "Sem registro" },
 ];
