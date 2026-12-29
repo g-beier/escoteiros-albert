@@ -18,6 +18,7 @@ export function Field({
   label,
   name,
   error,
+  required,
   className,
   children,
 }: {
@@ -26,12 +27,16 @@ export function Field({
   /** Nome no formulário: liga o campo ao erro da ação (ActionForm, `data-field`). */
   name?: string;
   error?: string;
+  /** Asterisco no rótulo. */
+  required?: boolean;
   className?: string;
   children: ReactNode;
 }) {
   return (
     <div className={cn("grid gap-1.5", className)} data-field={name} data-field-managed={name ? "" : undefined}>
-      <Label htmlFor={id}>{label}</Label>
+      <Label htmlFor={id} required={required}>
+        {label}
+      </Label>
       {children}
       {error && (
         <p id={`${id}-error`} className="m-0 text-xs font-medium text-destructive">

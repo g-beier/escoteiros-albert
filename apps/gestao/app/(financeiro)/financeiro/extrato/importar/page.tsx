@@ -4,14 +4,7 @@ import { AppHeader } from "@/components/finance/app-header";
 import { RecentImports } from "@/components/finance/import/recent-imports";
 import { StatementImporter, type ImportAccount } from "@/components/finance/import/statement-importer";
 import { SetupNeeded } from "@/components/shell/setup-needed";
-import {
-  extratoCrumbs,
-  ExtratoTabs,
-  HowItWorks,
-  NARROW_CONTENT,
-  PageBody,
-  PageHeader,
-} from "@/components/finance/nav/page-header";
+import { extratoCrumbs, HowItWorks, NARROW_CONTENT, PageBody, PageHeader } from "@/components/finance/nav/page-header";
 import { SectionCard } from "@geas/ui/components/section-card";
 import { PLACEHOLDER_ACCOUNT_NAME } from "@/lib/finance/accounts";
 import {
@@ -53,9 +46,8 @@ export default async function ImportPage({
       <AppHeader member={membership} current="/financeiro/extrato/importar" />
       <PageBody>
         <PageHeader
-          title="Extrato"
-          crumbs={extratoCrumbs("importar")}
-          tabs={<ExtratoTabs current="importar" accountId={accountId || undefined} />}
+          title="Importar extrato"
+          crumbs={extratoCrumbs("importar", accountId || undefined)}
           actions={<HowItWorks />}
           description="Traga o extrato OFX do banco para o Gestão. Você confere as linhas antes de gravar; depois, concilia com os lançamentos."
         />

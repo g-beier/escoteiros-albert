@@ -14,7 +14,7 @@ import {
 } from "@geas/ui/components/field";
 import { Input } from "@geas/ui/components/input";
 import { MoneyInput } from "@geas/ui/components/money-input";
-import { Label } from "@geas/ui/components/label";
+import { Label, RequiredNote } from "@geas/ui/components/label";
 import { OptionSelect, type Option } from "@geas/ui/components/option-controls";
 import { RadioGroup, RadioGroupItem } from "@geas/ui/components/radio-group";
 import { Textarea } from "@geas/ui/components/textarea";
@@ -95,8 +95,9 @@ export function MaterialForm({
 
   return (
     <ActionForm action={action} result={state} className="grid gap-4">
+      <RequiredNote />
       {material && <input type="hidden" name="id" value={material.id} />}
-      <Field id="material-name" label="Nome">
+      <Field id="material-name" label="Nome" required>
         <Input
           id="material-name"
           name="name"
@@ -244,7 +245,7 @@ export function MaterialForm({
           {withStock && tracking && (
             <div className="grid items-start gap-3 sm:grid-cols-2">
               <LocationField id="entry-location" locations={locations} />
-              <Field id="entry-quantity" label={isLot ? "Quantidade" : "Quantidade de peças"}>
+              <Field id="entry-quantity" label={isLot ? "Quantidade" : "Quantidade de peças"} required>
                 <Input
                   id="entry-quantity"
                   name="quantity"

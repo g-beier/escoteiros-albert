@@ -25,6 +25,7 @@ paths:
   - "apps/gestao/e2e/categories.e2e.ts"
   - "apps/gestao/e2e/lojinha.e2e.ts"
   - "apps/gestao/e2e/receipts.e2e.ts"
+  - "apps/gestao/e2e/reconciliation.e2e.ts"
   - "apps/gestao/e2e/realizado.e2e.ts"
   - "apps/gestao/e2e/exports.e2e.ts"
 ---
@@ -49,6 +50,8 @@ Glossary and model: `apps/gestao/docs/modelo.md`; fees: `docs/mensalidades.md`; 
   - A fee marked "Não pago" creates its line; once paid by linked splits the month becomes Pago, and goes back if the payment goes. Fee lines are not deleted or re-valued in Devedores.
   - `delete_debt` refuses lines with payments and returns sold items.
 - **Lojinha (sale)**: a split in a rubrica that sells carries items, each a **lot** (`finance_sale_lots`). Items balance **per rubrica**, with no associate matching: items = cash splits + debt lines of that rubrica (`saleBalance`, `sales.ts`). `sync_sales` writes off exactly that lot (reason `venda`) or returns the difference; deleting an entry with draws only through `delete_ledger_entry`. Sold on credit: stock is written off at once.
+- **Entry form, splits**: with two or more rows (splits + debt lines) only the selected one is mounted on the right; the browser cannot validate the others, so the list says what is missing in each and `submit`/`showError` open the row with the problem. Anything that adds a row must select it when it still needs filling in. The actions that add rows (`SplitListAction`) sit at the foot of the list, each with a line saying when to use it, never as loose buttons in the header. The rubrica field shows the name first (never the path first: it cut the name). No `@container` inside this form: within a `<fieldset>` Chromium drops the layout of the content when a value changes on its own.
+- **Conciliar** (`components/finance/reconciliation/`): statement lines on the left, one place to resolve the chosen line (or all checked ones) on the right; after each action the next open line opens and takes the focus (`nextOpenLine`). A unique suggestion comes pre-checked but is never linked without a click. The panel opens on "Criar" only when no open entry has the same amount. Importing is a header button, not a tab. The list filter is `?mostrar=`, changed without going to the server.
 - **Statement import** is OFX only. The generic CSV reader (`lib/csv-reader.ts`) serves only `/importar`; do not bring back CSV statements. Export columns: `export/columns.ts`.
 - **Receipts** (`donation_receipts`, `kind` doacao | pagamento; `receipts.ts`):
   - Numbered per group, kind and year (`003/2027`), never reused; wrong ones are canceled with a reason. An entry with a valid receipt cannot be deleted or merged.

@@ -1,5 +1,7 @@
+import type { CategoryItem } from "@/lib/finance/categories";
 import type { EntryInput } from "@/lib/finance/entry-schema";
 import { toRpcSplits } from "@/lib/finance/entry-schema";
+import type { MonthCount } from "@/lib/finance/reconciliation";
 import type { Db } from "@/lib/server/db";
 import { rows, rpc, run } from "@/lib/server/pg/db";
 
@@ -136,6 +138,23 @@ export async function accountState(
   };
 }
 
+/** Linhas e linhas abertas da conta por mês (`aaaa-mm`), só dos meses que têm alguma. */
+export async function monthCounts(
+  db: Db,
+  accountId: string,
+  window: { from: string; to: string },
+): Promise<MonthCount[]> {
+  return rows<MonthCount>(
+    db,
+    (sql) => sql`
+    select to_char(line_date, 'YYYY-MM') as month, count(*)::int as lines,
+      (count(*) filter (where status = 'aberta'))::int as open
+    from public.statement_lines
+    where account_id = ${accountId} and line_date between ${window.from} and ${window.to}
+    group by 1 order by 1`,
+  );
+}
+
 /**
  * Tudo o que a tela de conciliação mostra de uma conta no período: linhas do extrato, lançamentos não
  * conciliados (da conta e de `entryAccountIds`, como "A definir"), vínculos, recusas, importações e formas.
@@ -154,10 +173,11 @@ export async function board(
     rejections: [] as { statement_line_id: string; ledger_entry_id: string }[],
     imports: [] as ImportRow[],
     methods: [] as { id: string; name: string; active: boolean }[],
+    categories: [] as CategoryItem[],
   };
   try {
     return await run(db, async (sql) => {
-      const [lines, entries, links, rejections, imports, methods] = await Promise.all([
+      const [lines, entries, links, rejections, imports, methods, categories] = await Promise.all([
         // na ordem do extrato: data, hora do banco, ordem no arquivo (`seq`)
         sql`select id, line_date, line_time, description, kind, counterparty, amount_cents, status, ignored_reason, external_id, trn_type
             from public.statement_lines where account_id = ${accountId} and line_date between ${period.from} and ${period.to}
@@ -176,6 +196,7 @@ export async function board(
         sql`select period_from, period_to, opening_balance_cents, closing_balance_cents from public.statement_imports
             where account_id = ${accountId} and period_from <= ${period.to} and period_to >= ${period.from}`,
         sql`select id, name, active from public.payment_methods where group_id = ${groupId} order by name`,
+        sql`select id, name, active, code, kind, parent_id, sells_items from public.categories where group_id = ${groupId}`,
       ]);
       return {
         lines: [...lines] as unknown as LineRow[],
@@ -184,6 +205,7 @@ export async function board(
         rejections: [...rejections] as unknown as { statement_line_id: string; ledger_entry_id: string }[],
         imports: [...imports] as unknown as ImportRow[],
         methods: [...methods] as unknown as { id: string; name: string; active: boolean }[],
+        categories: [...categories] as unknown as CategoryItem[],
         error: undefined as string | undefined,
       };
     });

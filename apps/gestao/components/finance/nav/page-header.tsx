@@ -1,5 +1,5 @@
 import type { ComponentProps } from "react";
-import { IconHelpCircle } from "@tabler/icons-react";
+import { IconHelpCircle, IconUpload } from "@tabler/icons-react";
 import { PageHeader as SharedPageHeader, SectionTabs, type Crumb, type Tab } from "@geas/ui";
 import { buttonVariants } from "@geas/ui/components/button";
 import { Link } from "@geas/ui/components/link";
@@ -41,17 +41,16 @@ export function HowItWorks() {
   );
 }
 
-/** Área do Extrato: a mesma conta segue de uma aba para a outra. */
-export function ExtratoTabs({ current, accountId }: { current: "conciliar" | "importar"; accountId?: string }) {
-  const query = accountId ? `?conta=${encodeURIComponent(accountId)}` : "";
+/** Importação do extrato, já na conta que está na tela. */
+export const importHref = (accountId?: string) =>
+  `/financeiro/extrato/importar${accountId ? `?conta=${encodeURIComponent(accountId)}` : ""}`;
+
+/** Importar é um passo da conciliação, não uma visão ao lado dela: botão no cabeçalho, sem aba. */
+export function ImportButton({ accountId }: { accountId: string }) {
   return (
-    <SectionTabs
-      label="Extrato"
-      tabs={[
-        { href: `/financeiro/extrato/conciliar${query}`, label: "Conciliar", active: current === "conciliar" },
-        { href: `/financeiro/extrato/importar${query}`, label: "Importar", active: current === "importar" },
-      ]}
-    />
+    <Link href={importHref(accountId)} className={buttonVariants({ size: "sm" })}>
+      <IconUpload data-icon="inline-start" aria-hidden /> Importar extrato
+    </Link>
   );
 }
 
@@ -86,12 +85,11 @@ export function settingsCrumbs(current: SettingsTab): Crumb[] {
   return [{ label: "Configurações", href: "/financeiro/configuracoes" }, { label: SETTINGS_LABELS[current] }];
 }
 
-/** Caminho das telas do Extrato: Início › Extrato › Conciliar/Importar. */
-export function extratoCrumbs(current: "conciliar" | "importar"): Crumb[] {
-  return [
-    { label: "Extrato", href: "/financeiro/extrato/conciliar" },
-    { label: current === "conciliar" ? "Conciliar" : "Importar" },
-  ];
+/** Caminho das telas do Extrato: Início › Extrato, e Importar dentro dele (volta para a mesma conta). */
+export function extratoCrumbs(current: "conciliar" | "importar", accountId?: string): Crumb[] {
+  if (current === "conciliar") return [{ label: "Extrato" }];
+  const query = accountId ? `?conta=${encodeURIComponent(accountId)}` : "";
+  return [{ label: "Extrato", href: `/financeiro/extrato/conciliar${query}` }, { label: "Importar" }];
 }
 
 /** Configurações: só as abas que a pessoa pode mudar. Associados e seções são do módulo Associados. */
@@ -114,7 +112,7 @@ export const PAGE_BODY = "geas-page geas-page--full";
  * Larguras do corpo: `full` (padrão, fluida) para listas largas como Lançamentos e Extrato;
  * `narrow` (centralizada, até 72rem + margens) para cadastros e telas que não ganham com mais largura.
  * O cabeçalho acompanha o corpo, então todas as abas de uma área usam a mesma largura (sem saltos).
- * Numa área larga com uma aba estreita (Extrato › Importar), o cabeçalho fica largo e só o conteúdo
+ * Numa área larga com uma tela estreita (Extrato › Importar), o cabeçalho fica largo e só o conteúdo
  * estreita, com `NARROW_CONTENT`, alinhado à esquerda com o título (não centralizado).
  */
 export const NARROW_CONTENT = "w-full max-w-6xl";

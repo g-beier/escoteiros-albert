@@ -38,11 +38,13 @@ Build screens from `@geas/ui`: no hand-rolled CSS classes, no app-local copies o
 - **Drag to order**: `useTreeDrag` + `DragHandle` (keyboard included); no visible up/down arrows.
 - **Names** (`@geas/ui/lib/text`): stored as typed, cased only on display. Full name = `upperCaseName` everywhere, never the CSS `uppercase`; short name = `shortPersonName`; breadcrumb = `titleCasePt`.
 - **Copiable text**: the app is `user-select: none`; mark with `data-copy` (on a link also `draggable={false}`), never on grids with drag selection.
-- **Confirmations**: `confirmAction`/`confirmSubmit`, never `window.confirm`; irreversible final step = `destructive-solid`.
+- **Confirmations**: `confirmAction`/`confirmSubmit`, never `window.confirm`; two reds with one meaning each: `destructive` (soft) only opens a deletion that still asks; `destructive-solid` is the click that deletes (confirmation dialogs, last step of a wizard). No deletion without a confirmation; removing a row of an unsaved draft is neutral (`ghost`).
 
 ## Forms and keyboard
 
 - Typed fields use `ActionForm`, never `<form action>`: React 19 resets uncontrolled fields even on error. Plain `<form action>` only for hidden-field forms.
+- **Required vs optional**: a form marks only the minority, never both. Few required fields among many optional ones: `required` on those labels (purple asterisk, never red) plus one `RequiredNote`. Mostly required: end the optional labels with " (opcional)" (`Label` softens it).
+- **Validation while typing** (`ActionForm`, `packages/ui/src/lib/live-validation.ts`): no native bubbles; `maxLength` becomes a soft limit (nothing is cut; counter only near the limit). Contradictions and excess show after a typing pause; missing or malformed values after leaving a field the person changed, or on submit, all at once. Rules between fields go in `validate` as a pure function that the Server Action also runs (`lib/tasks/validation.ts`); a server `InputError` about a field always names it. Repeated rows take `data-issue-row`.
 - Every field has a visible `<Label htmlFor>`; placeholders only show examples. Exceptions: search with the magnifier (`aria-label`), and editable table rows (column header + `sr-only` label per row). In two-column grids use `items-start`.
 - The primary submit is the **first** `type="submit"` in the DOM, because Enter triggers it; reorder visually with `flex-row-reverse`. Dialogs with fields are forms, never an `onClick` primary. Ctrl/⌘+Enter submits from anywhere (`data-ctrl-enter` outside a form).
 - `Dialog` asks before dropping typed input; turn `confirmDiscard` off only for autosaving or filter dialogs.

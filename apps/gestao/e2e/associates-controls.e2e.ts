@@ -77,7 +77,7 @@ test("item de controle, situação na matriz e desligamento com a remover", asyn
   await form.getByRole("checkbox", { name: "Adulto" }).click();
   await chooseOption(page, "Valor inicial: Adulto", "Sem registro", form);
   await form.getByRole("checkbox", { name: /^Remover no desligamento/ }).click();
-  await form.getByLabel("Como remover (opcional)").fill("Sair pelo app do canal");
+  await form.getByLabel("Como remover").fill("Sair pelo app do canal");
   await form.getByRole("button", { name: "Criar item" }).click();
   await expect(page.getByText(`Item “${item}” criado.`)).toBeVisible();
   await expect(page.getByRole("row").filter({ hasText: item })).toContainText("Jovem: Pend. · Adulto: —");

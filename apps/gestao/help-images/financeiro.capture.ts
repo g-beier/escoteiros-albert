@@ -91,13 +91,15 @@ test("conciliar-o-mes: conferência, sugestões e vínculo", async ({ signIn }) 
   await shoot(page, "financeiro/extrato-conciliar", {
     around: [
       page.getByRole("region", { name: "Situação do período" }),
-      page.getByRole("region", { name: "Lançamentos" }),
-      page.getByRole("region", { name: "Extrato" }),
+      page.getByRole("region", { name: "Extrato", exact: true }),
     ],
     marks: [
-      { at: page.getByText(/^Faltam/), side: "right" },
+      { at: page.getByText(/linhas? para resolver/), side: "right" },
       { at: page.getByRole("button", { name: /Aceitar as do mesmo dia/ }), side: "left" },
-      { at: page.getByRole("checkbox", { name: "Selecionar linha do extrato TARIFA MENSAL" }), side: "left" },
+      {
+        at: page.getByRole("region", { name: "Resolver" }).getByRole("group", { name: "Como resolver" }),
+        side: "right",
+      },
     ],
     padding: 20,
     sources: RECONCILE,

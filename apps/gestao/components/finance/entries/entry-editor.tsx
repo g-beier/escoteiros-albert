@@ -198,7 +198,7 @@ export function EntryListProvider({
               <Button variant="outline" onClick={() => setDeleteId(null)}>
                 Cancelar
               </Button>
-              <Button variant="destructive" onClick={confirmDelete} disabled={pending}>
+              <Button variant="destructive-solid" onClick={confirmDelete} disabled={pending}>
                 {pending ? "Excluindo…" : "Excluir"}
               </Button>
             </DialogFooter>

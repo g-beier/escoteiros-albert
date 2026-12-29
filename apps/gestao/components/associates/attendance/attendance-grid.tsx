@@ -2192,7 +2192,7 @@ function SessionTools({
         </Button>
       )}
       {children}
-      <Button variant="ghost" className="text-destructive" onClick={() => void confirmDeleteSession(track, column)}>
+      <Button variant="destructive" onClick={() => void confirmDeleteSession(track, column)}>
         {removeSessionLabel(column.linked)}…
       </Button>
     </>

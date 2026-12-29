@@ -4,6 +4,7 @@ import { SetupNeeded } from "@/components/shell/setup-needed";
 import {
   ReconciliationBoard,
   type BoardData,
+  type BoardLine,
   type LinkSet,
 } from "@/components/finance/reconciliation/reconciliation-board";
 import {
@@ -16,19 +17,20 @@ import {
   defaultPeriod,
   monthLabel,
   monthOf,
+  monthStrip,
+  monthWindow,
   parsePeriod,
   reconciliationHref,
   suggestMatches,
   type OpenEntry,
-  type OpenLine,
 } from "@/lib/finance/reconciliation";
 import { Alert, AlertDescription } from "@geas/ui/components/alert";
 import { pageSession } from "@/lib/server/session";
-import { extratoCrumbs, ExtratoTabs, HowItWorks, PAGE_BODY, PageHeader } from "@/components/finance/nav/page-header";
+import { extratoCrumbs, HowItWorks, ImportButton, PAGE_BODY, PageHeader } from "@/components/finance/nav/page-header";
 import { Link } from "@geas/ui/components/link";
-import { cn } from "@geas/ui/lib/utils";
 import * as reconciliation from "@/lib/server/finance/reconciliation";
 import type { LinkRow } from "@/lib/server/finance/reconciliation";
+import type { CategoryItem } from "@/lib/finance/categories";
 import { PLACEHOLDER_ACCOUNT_NAME } from "@/lib/finance/accounts";
 
 export const metadata = { title: "Conciliação · GEAS Financeiro" };
@@ -67,7 +69,6 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
           <PageHeader
             title="Extrato"
             crumbs={extratoCrumbs("conciliar")}
-            tabs={<ExtratoTabs current="conciliar" />}
             description={
               accountError ? (
                 `Não foi possível carregar as contas: ${accountError}`
@@ -92,7 +93,10 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
   const period = explicitPeriod
     ? parsePeriod(first(params.de), first(params.ate))
     : defaultPeriod(await reconciliation.accountState(db, account.id, null));
-  const state = await reconciliation.accountState(db, account.id, period);
+  const [state, months] = await Promise.all([
+    reconciliation.accountState(db, account.id, period),
+    reconciliation.monthCounts(db, account.id, monthWindow(period)),
+  ]);
   const elsewhere =
     state.openOutside > 0 && state.firstOpenOutside
       ? {
@@ -112,9 +116,10 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
     rejections,
     imports,
     methods,
+    categories,
     error: loadError,
   } = await reconciliation.board(db, groupId, account.id, entryAccounts, period);
-  const toLine = (l: LineRow): OpenLine => ({
+  const toLine = (l: LineRow): BoardLine => ({
     id: l.id,
     date: l.line_date,
     time: l.line_time,
@@ -124,6 +129,8 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
     counterparty: l.counterparty,
     externalId: l.external_id,
     trnType: l.trn_type,
+    status: l.status,
+    reason: l.ignored_reason,
   });
   const toEntry = (e: EntryRow): OpenEntry => ({
     id: e.entry_id,
@@ -134,7 +141,8 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
     unassigned: e.account_id !== account.id,
   });
   // linhas na ordem do extrato, como vieram da consulta (data, hora do banco, ordem no arquivo)
-  const openLines = lineRows.filter((l) => l.status === "aberta").map(toLine);
+  const lines = lineRows.map(toLine);
+  const openLines = lines.filter((l) => l.status === "aberta");
   const openEntries = entryRows
     .filter((e) => !e.outside_statement)
     .map(toEntry)
@@ -177,13 +185,12 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
     elsewhere,
     hasImports: state.hasImports,
     returnQuery: new URLSearchParams({ conta: account.id, de: period.from, ate: period.to }).toString(),
-    lines: openLines,
+    months: monthStrip(period, months),
+    lines,
     entries: openEntries,
     suggestions: suggestMatches(openLines, openEntries, rejectionPairs),
-    ignored: lineRows
-      .filter((l) => l.status === "ignorada")
-      .map((l) => ({ ...toLine(l), reason: l.ignored_reason ?? "" })),
     outside: entryRows.filter((e) => e.outside_statement && e.account_id === account.id).map(toEntry),
+    categories: categories as CategoryItem[],
     paymentMethods: methods as BoardData["paymentMethods"],
     linked: [...linkSets.values()],
     otherAccounts: accounts
@@ -211,18 +218,18 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
   return (
     <div className="shell">
       {header}
-      <main id="conteudo" tabIndex={-1} className={cn(PAGE_BODY, "pb-28")}>
+      <main id="conteudo" tabIndex={-1} className={PAGE_BODY}>
         <PageHeader
           title="Extrato"
           crumbs={extratoCrumbs("conciliar")}
-          tabs={<ExtratoTabs current="conciliar" accountId={account.id} />}
           actions={
             <>
               <ReconciliationPeriod accountId={account.id} from={period.from} to={period.to} />
               <HowItWorks />
+              <ImportButton accountId={account.id} />
             </>
           }
-          description="Ligue cada linha do extrato do banco ao lançamento correspondente, até o período fechar."
+          description="Resolva cada linha do extrato do banco: vincule a um lançamento, crie o que falta ou ignore, até o período fechar."
         >
           <ReconciliationFilters
             key={`${account.id}|${period.from}|${period.to}`}
@@ -237,7 +244,7 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
             <AlertDescription>Não foi possível carregar a conciliação: {loadError}</AlertDescription>
           </Alert>
         )}
-        <ReconciliationBoard data={data} canEdit />
+        <ReconciliationBoard key={`${account.id}|${period.from}|${period.to}`} data={data} />
       </main>
     </div>
   );

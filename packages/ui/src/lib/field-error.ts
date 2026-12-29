@@ -20,7 +20,7 @@ export type FieldIds = (field: string) => string | undefined;
  * Controle visível do campo `field`: pelo `id` (FieldIds), dentro do contêiner `data-field`, pelo `name` ou ao lado
  * do campo oculto.
  */
-function findControl(
+export function findControl(
   form: HTMLElement,
   field: string,
   ids?: FieldIds,
@@ -30,7 +30,8 @@ function findControl(
   if (byId) return { control: byId, box: null };
   const box = form.querySelector<HTMLElement>(`[data-field="${escape(field)}"]`);
   if (box) {
-    const control = box.querySelector<HTMLElement>(CONTROLS);
+    // a marca ao lado do rótulo ("a definir") não é o campo
+    const control = [...box.querySelectorAll<HTMLElement>(CONTROLS)].find((c) => !c.closest("[data-field-aside]"));
     return control ? { control, box } : null;
   }
   const named = form.querySelector<HTMLElement>(`[name="${escape(field)}"]`);

@@ -188,7 +188,7 @@ export function EntryAttachments({
             <Button variant="outline" onClick={() => setToRemove(null)}>
               Cancelar
             </Button>
-            <Button variant="destructive" onClick={remove} disabled={removing}>
+            <Button variant="destructive-solid" onClick={remove} disabled={removing}>
               {removing ? "Excluindo…" : "Excluir"}
             </Button>
           </DialogFooter>

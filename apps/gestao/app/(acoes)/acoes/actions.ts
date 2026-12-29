@@ -40,6 +40,8 @@ import {
   type TaskStage,
   parseResponsibleRef,
 } from "@/lib/tasks/model";
+import type { Issue } from "@geas/ui/lib/live-validation";
+import { eventIssues, taskIssues } from "@/lib/tasks/validation";
 import { date, id, notes, optionalId, text } from "./form-data";
 
 /** Marca o acompanhamento; o banco confere se a ação é da pessoa. */
@@ -77,6 +79,11 @@ const ids = (data: FormData, key: string) =>
 const flag = (data: FormData, key: string) => ["on", "true", "1"].includes(text(data, key));
 
 type ResponsibleRef = tasks.TaskInput["responsibles"][number];
+/** O primeiro erro das regras do formulário (as mesmas que a tela confere ao digitar), no campo dele. */
+function check(issues: Issue[]) {
+  const [issue] = issues;
+  if (issue) throw new InputError(issue.message, issue.field);
+}
 /** Responsáveis do campo múltiplo: `a:<associado>`, `r:<área>` ou `s:servico` (seção de serviço do mês). */
 function responsibles(data: FormData): ResponsibleRef[] {
   return data
@@ -92,6 +99,7 @@ const pendingOf = <T extends string>(data: FormData, name: string, valid: (v: st
 // Ações ---------------------------------------------------------------------------------------------------------------
 
 function readTask(data: FormData): tasks.TaskInput {
+  check(taskIssues(data));
   const kind = text(data, "kind");
   if (!isTaskKind(kind)) throw new InputError("Escolha o tipo da ação.", "kind");
   const cadenceText = text(data, "cadence");
@@ -99,8 +107,6 @@ function readTask(data: FormData): tasks.TaskInput {
   if (!isTaskCadence(cadence)) throw new InputError("Escolha a frequência do acompanhamento.", "cadence");
   const owners = responsibles(data);
   const pendingFields = pendingOf(data, "pending", isTaskPendingField);
-  if (owners.length === 0 && !pendingFields.includes("responsavel"))
-    throw new InputError("Escolha pelo menos um responsável ou marque “a definir”.", "responsible");
   const months = data
     .getAll("month")
     .map(Number)
@@ -120,8 +126,6 @@ function readTask(data: FormData): tasks.TaskInput {
   if (!isDueKind(dueKind)) throw new InputError("Prazo inválido.", "dueKind");
   const stages = cadence === "etapas" ? readStages(text(data, "stages")) : [];
   const people = ids(data, "person");
-  if (unitText === "pessoa" && people.length === 0)
-    throw new InputError("Selecione pelo menos uma pessoa para acompanhar.", "person");
   // "no mês": o campo é AAAA-MM; o banco guarda o último dia
   const dueMonth = text(data, "dueMonth");
   const dueOn =
@@ -275,9 +279,8 @@ function readEventParts(data: FormData): EventPart[] {
     const mode = modes[index] ?? "";
     if (!start && !end) return [];
     if (!isPartMode(mode)) throw new InputError("Escolha a modalidade de cada parte (EAD ou Presencial).");
-    if (!ISO_DATE.test(start)) throw new InputError("Informe o início de cada parte.");
-    if (end && !ISO_DATE.test(end)) throw new InputError("Fim de parte inválido.");
-    if (end && end < start) throw new InputError("O fim de uma parte deve ser igual ou posterior ao início.");
+    if (!ISO_DATE.test(start)) throw new InputError("Informe o início de cada parte.", "partStartsOn");
+    if (end && !ISO_DATE.test(end)) throw new InputError("Fim de parte inválido.", "partEndsOn");
     const location = (locations[index] ?? "").trim().slice(0, 120);
     return [{ mode, startsOn: start, endsOn: end && end !== start ? end : null, location }];
   });
@@ -301,17 +304,13 @@ function readEventDates(data: FormData): { main: DateOption; alternatives: DateO
   }
   const startsOn = date(data, "startsOn", "a data do evento", true);
   const endsOn = date(data, "endsOn", "o fim do evento");
-  if (endsOn && endsOn < startsOn)
-    throw new InputError("Escolha uma data de término igual ou posterior à data de início.", "endsOn");
   const ends = data.getAll("altEndsOn").map(String);
   const alternatives = data.getAll("altStartsOn").flatMap((value, index): DateOption[] => {
     const start = String(value).trim();
     const end = (ends[index] ?? "").trim();
     if (!start && !end) return [];
-    if (!ISO_DATE.test(start)) throw new InputError("Informe o início de cada data alternativa.");
-    if (end && !ISO_DATE.test(end)) throw new InputError("Fim de data alternativa inválido.");
-    if (end && end < start)
-      throw new InputError("O fim de uma data alternativa deve ser igual ou posterior ao início.");
+    if (!ISO_DATE.test(start)) throw new InputError("Informe o início de cada data alternativa.", "altStartsOn");
+    if (end && !ISO_DATE.test(end)) throw new InputError("Fim de data alternativa inválido.", "altEndsOn");
     return [{ startsOn: start, endsOn: end && end !== start ? end : null }];
   });
   if (alternatives.length > 5) throw new InputError("No máximo 5 datas alternativas.");
@@ -325,7 +324,6 @@ function readEvent(data: FormData): events.EventInput {
   const { main } = readEventDates(data);
   const { startsOn, endsOn } = main;
   const link = text(data, "link");
-  if (link && !/^https?:\/\//i.test(link)) throw new InputError("O link deve começar com http:// ou https://.", "link");
   return {
     id: optionalId(data, "eventId"),
     planId: id(data, "planId"),
@@ -357,6 +355,7 @@ export async function saveEvent(_previous: ActionResult, formData: FormData): Pr
   return runAction(
     () => permissionOrError("acoes:criar"),
     async ({ db, groupId, can }) => {
+      check(eventIssues(formData));
       const event = readEvent(formData);
       const { alternatives, parts } = readEventDates(formData);
       // supersábado: é do mês do plano; o campo só vem quando a data é um sábado e quem salva planeja o ano
@@ -380,8 +379,6 @@ export async function saveEvent(_previous: ActionResult, formData: FormData): Pr
       const origins = follow ? parseOrigins(text(formData, "origins")) : [];
       const taskId = optionalId(formData, "taskId");
       if (follow) {
-        if (people.length === 0 && !taskToDefine.includes("responsavel"))
-          throw new InputError("Escolha quem responde pela ação do evento ou marque “a definir”.", "responsible");
         if (!startsOn) throw new InputError("Informe o início do acompanhamento.", "followStartsOn");
       }
       const current = taskId ? await tasks.get(db, groupId, taskId) : null;

@@ -4,6 +4,7 @@ import { upperCaseName } from "@geas/ui/lib/text";
 import { useActionState, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@geas/ui/components/button";
+import { confirmAction } from "@geas/ui/components/confirm-dialog";
 import {
   Dialog,
   DialogContent,
@@ -308,7 +309,25 @@ function StatusForm({
             </Button>
           </div>
           {row ? (
-            <Button type="submit" name="acao" value="apagar" variant="destructive" disabled={clearing || saving}>
+            <Button
+              type="submit"
+              name="acao"
+              value="apagar"
+              formNoValidate
+              variant="destructive"
+              disabled={clearing || saving}
+              onClick={async (event) => {
+                event.preventDefault();
+                const button = event.currentTarget;
+                const confirmed = await confirmAction({
+                  title: "Apagar esta situação?",
+                  description: "A célula volta a ficar sem registro.",
+                  confirmLabel: "Apagar situação",
+                  destructive: true,
+                });
+                if (confirmed && button.isConnected) button.form?.requestSubmit(button);
+              }}
+            >
               Apagar situação
             </Button>
           ) : (

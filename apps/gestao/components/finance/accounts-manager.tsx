@@ -23,7 +23,7 @@ import {
 } from "@geas/ui/components/dialog";
 import { Input } from "@geas/ui/components/input";
 import { MoneyInput } from "@geas/ui/components/money-input";
-import { Label } from "@geas/ui/components/label";
+import { Label, RequiredNote } from "@geas/ui/components/label";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
 import { ACCOUNT_KINDS, accountDetails, type Account, type AccountKind } from "@/lib/finance/accounts";
 import { centsToInput, dateBR, money } from "@/lib/format";
@@ -176,11 +176,14 @@ function AccountForm({ account, onDone }: { account: AccountItem | null; onDone:
           Banco, agência e número ajudam a reconhecer o extrato. O saldo inicial é o saldo da conta na data de início.
         </DialogDescription>
       </DialogHeader>
+      <RequiredNote />
       {account && <input type="hidden" name="id" value={account.id} />}
       <input type="hidden" name="kind" value={kind} />
       <div className="grid items-start gap-3 sm:grid-cols-[minmax(0,1fr)_11rem]">
         <div className="grid gap-1.5">
-          <Label htmlFor={field("name")}>Nome</Label>
+          <Label htmlFor={field("name")} required>
+            Nome
+          </Label>
           <Input
             id={field("name")}
             name="name"
@@ -202,7 +205,7 @@ function AccountForm({ account, onDone }: { account: AccountItem | null; onDone:
       </div>
       <div className="grid items-start gap-3 sm:grid-cols-[minmax(0,1fr)_7rem_9rem]">
         <div className="grid gap-1.5">
-          <Label htmlFor={field("bank")}>Banco (opcional)</Label>
+          <Label htmlFor={field("bank")}>Banco</Label>
           <Input id={field("bank")} name="bank" defaultValue={account?.bank ?? ""} maxLength={60} />
         </div>
         <div className="grid gap-1.5">
@@ -242,7 +245,7 @@ function AccountForm({ account, onDone }: { account: AccountItem | null; onDone:
         </div>
       </div>
       <div className="grid gap-1.5">
-        <Label htmlFor={field("ledger-code")}>Conta contábil (opcional)</Label>
+        <Label htmlFor={field("ledger-code")}>Conta contábil</Label>
         <LedgerCodeInput id={field("ledger-code")} defaultValue={account?.ledger_code} className="w-44" />
         <p className="m-0 text-xs text-muted-foreground">
           Contrapartida na exportação para a contabilidade (ex.: a conta “Bancos” do plano de contas).

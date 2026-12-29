@@ -303,8 +303,8 @@ test("Vencimentos de registro usa as configurações do Financeiro e abre os con
     };
 
     for (const [label, direction, category] of [
-      ["Registrar renovação", "Saída (despesa)", /^2[.]1[.]5.*Registros$/],
-      ["Receber pagamento", "Entrada (receita)", /^1[.]2.*Registros$/],
+      ["Registrar renovação", "Saída (despesa)", /^Registros · .*2[.]1[.]5$/],
+      ["Receber pagamento", "Entrada (receita)", /^Registros · 1[.]2$/],
     ] as const) {
       await openFromHome(label);
       await expect(page.getByRole("heading", { name: label })).toBeVisible();

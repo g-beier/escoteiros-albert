@@ -51,6 +51,7 @@ import {
   type TaskUnit,
   responsibleRef,
 } from "@/lib/tasks/model";
+import { SHORT_MAX, taskIssues } from "@/lib/tasks/validation";
 
 export type TaskFormContext = {
   plan: TaskPlan;
@@ -148,7 +149,7 @@ export function TaskFields({
       <input type="hidden" name="unit" value={effectiveUnit} />
       {kind === "mes" && <input type="hidden" name="color" value={color} />}
 
-      <Field id={id("title")} name="title" label="Descrição da ação" className="sm:col-span-2">
+      <Field id={id("title")} name="title" label="Descrição da ação" required className="sm:col-span-2">
         <Input
           id={id("title")}
           name="title"
@@ -165,6 +166,7 @@ export function TaskFields({
         id={id("responsible")}
         name="responsible"
         label="Responsáveis"
+        required
         hint="Você pode combinar áreas e pessoas. Sem responsável ainda? Marque “a definir”."
         className="sm:col-span-2"
         aside={
@@ -179,6 +181,7 @@ export function TaskFields({
         <MultiPicker
           id={id("responsible")}
           name="responsible"
+          required
           options={responsibleOptions(areas, adults)}
           defaultValue={owners}
           onChange={setOwners}
@@ -192,6 +195,7 @@ export function TaskFields({
           id={id("dueMonth")}
           name="dueMonth"
           label="Mês"
+          required
           hint="A ação aparece neste mês no Acompanhamento e no Calendário."
           aside={
             <PendingToggle
@@ -257,11 +261,11 @@ export function TaskFields({
       {isEvent && (
         <>
           {detached ? (
-            <Field id={id("detached-due")} name="dueOn" label="Fim do acompanhamento">
+            <Field id={id("detached-due")} name="dueOn" label="Fim do acompanhamento" required>
               <Input id={id("detached-due")} name="dueOn" type="date" defaultValue={task.dueOn ?? ""} required />
             </Field>
           ) : (
-            <Field id={id("event")} name="eventId" label="Evento" className="sm:col-span-2">
+            <Field id={id("event")} name="eventId" label="Evento" required className="sm:col-span-2">
               <input type="hidden" name="eventId" value={eventId} />
               <OptionSelect
                 id={id("event")}
@@ -321,6 +325,7 @@ export function TaskFields({
           id={id("person")}
           name="person"
           label="Pessoas acompanhadas"
+          required
           hint="Uma linha por pessoa na grade (ex.: quem vai se inscrever num curso)."
           className="sm:col-span-2"
         >
@@ -359,7 +364,7 @@ export function TaskFields({
         <Field
           id={id("eventLink")}
           name="eventId"
-          label="Evento ligado (opcional)"
+          label="Evento ligado"
           hint="Com um indicador na origem, a ação aparece no PDF do Calendário com os dias do evento."
           className="sm:col-span-2"
         >
@@ -397,7 +402,7 @@ export function TaskFields({
             />
           </Field>
           <Field id={id("short")} name="short" label="Nome curto" hint="No Calendário e nos PDFs. Ex.: CDE, AGG.">
-            <Input id={id("short")} name="short" defaultValue={task?.short ?? ""} maxLength={24} />
+            <Input id={id("short")} name="short" defaultValue={task?.short ?? ""} maxLength={SHORT_MAX} />
           </Field>
           <Field
             id={id("dateText")}
@@ -450,6 +455,8 @@ export function TaskDialog({
       action={saveTask}
       submitLabel="Salvar alterações"
       hidden={{}}
+      validate={taskIssues}
+      marksRequired
     >
       {kinds.length > 1 && (
         <KindChoice value={kind} onValueChange={setKind} kinds={kinds} idPrefix={`task-${task.id}`} />

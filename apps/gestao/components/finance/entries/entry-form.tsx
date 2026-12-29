@@ -2,6 +2,7 @@
 
 import { upperCaseName } from "@geas/ui/lib/text";
 import { useMemo, useRef, useState, useTransition, type KeyboardEvent } from "react";
+import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import type { FieldIds } from "@geas/ui/lib/field-error";
@@ -39,6 +40,14 @@ import type { CategoryItem } from "@/lib/finance/categories";
 import { categorySellsItems, saleBalance, type SaleLot } from "@/lib/finance/sales";
 import { CategoryPicker } from "./category-picker";
 import { EntryNameLabel } from "./entry-name-label";
+import {
+  DETAIL_COLUMN,
+  LIST_ACTIONS,
+  LIST_AND_DETAIL,
+  LIST_COLUMN,
+  SplitListAction,
+  SplitListButton,
+} from "./split-list";
 import { SaleItemsEditor, itemDraftsTotal, toItemDrafts, type SaleItemDraft } from "./sale-items";
 
 export type CatalogItem = { id: string; name: string; active: boolean };
@@ -112,6 +121,15 @@ type Draft = {
   splits: SplitDraft[];
   debtLines: DebtLineDraft[];
 };
+
+/**
+ * Campos do rateio aberto: os obrigatórios primeiro; três colunas quando cabem, duas no meio, uma no celular. A quebra
+ * é pela largura da tela (a lista ao lado estreita o painel). Não usar `@container` aqui: dentro do `<fieldset>`, o
+ * Chromium deixa o conteúdo sem altura quando um valor muda sozinho (venda com itens).
+ */
+const FIELDS = "grid grid-cols-1 content-start items-start gap-x-3 gap-y-2.5 px-4 py-3";
+const FIELDS_ALONE = `${FIELDS} sm:grid-cols-2 lg:grid-cols-3`;
+const FIELDS_BESIDE_LIST = `${FIELDS} sm:grid-cols-2 xl:grid-cols-3`;
 
 let splitKey = 0;
 const emptySplit = (): SplitDraft => ({
@@ -252,6 +270,8 @@ const ENTRY_FIELD_IDS: FieldIds = (field) => {
   if (debt) return `debt-${SPLIT_ID[debt[2]]}-${debt[1]}`;
   return undefined;
 };
+/** Posição do rateio ou da linha de dívida do campo que a action recusou ("splits.1.description"). */
+const FIELD_ROW = /^(splits|debtLines|lines)\.(\d+)\./;
 const SPLIT_ID: Record<string, string> = {
   categoryId: "category",
   description: "description",
@@ -295,6 +315,8 @@ export function EntryForm({
   const [draft, setDraft] = useState<Draft>(() => toDraft(entry, fromLine, receive, registration));
   const [saved, setSaved] = useState<Draft>(() => toDraft(entry, fromLine, receive, registration));
   const [receiving, setReceiving] = useState(false);
+  /** Rateio ou linha de dívida aberto à direita (`key`); os outros ficam só na lista. */
+  const [selected, setSelected] = useState<number | null>(null);
   const locked = Boolean(fromLine);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -435,6 +457,35 @@ export function EntryForm({
   const balanceOf = (categoryId: string) => balances.find((b) => b.categoryId === categoryId);
   const salesReady = balances.every((b) => b.missingCents === 0);
 
+  /** O que falta no rateio ou na linha de dívida, para a lista avisar do que não está aberto. */
+  const missingIn = (row: SplitDraft | DebtLineDraft, needsAssociate: boolean) =>
+    !row.categoryId
+      ? "falta a rubrica"
+      : row.description.trim().length < 2
+        ? "falta a descrição"
+        : needsAssociate && !row.associateId
+          ? "falta o associado"
+          : magnitude(row.amount) === 0
+            ? "falta o valor"
+            : null;
+  const splitProblem = (split: SplitDraft) =>
+    missingIn(split, false) ??
+    (itemsOf(split).length > 0 && balanceOf(split.categoryId)?.missingCents ? "os itens não fecham" : null);
+  const rows = [...draft.splits, ...draft.debtLines];
+  const openKey = (rows.find((row) => row.key === selected) ?? rows[0])?.key;
+  const showList = rows.length > 1;
+  const fieldsClass = showList ? FIELDS_BESIDE_LIST : FIELDS_ALONE;
+  const wideField = cn("grid gap-1.5 sm:col-span-2", showList ? "xl:col-span-1" : "lg:col-span-1");
+  const categoryName = (id: string) => catalogs.categories.find((c) => c.id === id)?.name;
+
+  /** Mostra o erro no campo; se ele é de um rateio fechado, abre o rateio antes. */
+  function showError(result: { error?: string; field?: string }, ids: FieldIds) {
+    const row = result.error ? result.field?.match(FIELD_ROW) : null;
+    const target = row && (row[1] === "splits" ? draft.splits : draft.debtLines)[Number(row[2])];
+    if (target) flushSync(() => setSelected(target.key));
+    showActionError(formRef.current, result, ids);
+  }
+
   // "Criar dívida com a diferença": entrou menos do que os rateios somam; a diferença vira linha de dívida na rubrica do
   // último rateio de entrada que não paga dívida (o associado vem dele, ou fica para escolher na linha).
   const dueSplit =
@@ -480,6 +531,7 @@ export function EntryForm({
       amount: centsToInput(due),
       paidCents: 0,
     };
+    if (!line.associateId) setSelected(line.key);
     update({
       debtLines: [...draft.debtLines, line],
       splits: draft.splits.map((s) =>
@@ -490,11 +542,13 @@ export function EntryForm({
 
   /** Os itens da rubrica passam do recebido + a pagar: a falta vira linha de dívida nessa rubrica. */
   function owedMissing(split: SplitDraft, missingCents: number) {
+    const key = ++splitKey;
+    if (!split.associateId) setSelected(key);
     update({
       debtLines: [
         ...draft.debtLines,
         {
-          key: ++splitKey,
+          key,
           debtId: "",
           categoryId: split.categoryId,
           description: split.description,
@@ -508,11 +562,13 @@ export function EntryForm({
 
   function addDebtLine() {
     const from = dueSplit;
+    const key = ++splitKey;
+    setSelected(key);
     update({
       debtLines: [
         ...draft.debtLines,
         {
-          key: ++splitKey,
+          key,
           debtId: "",
           categoryId: from?.categoryId ?? "",
           description: from?.description ?? "",
@@ -552,7 +608,7 @@ export function EntryForm({
     };
     startTransition(async () => {
       const result = await createDebtLines(payload);
-      showActionError(formRef.current, result, DEBT_ONLY_FIELD_IDS);
+      showError(result, DEBT_ONLY_FIELD_IDS);
       if (result.error) return;
       toast.success("Dívida lançada em Devedores (nada entrou no caixa).");
       router.push(targetBack());
@@ -562,6 +618,15 @@ export function EntryForm({
   function submit(event: React.FormEvent) {
     event.preventDefault();
     if (readOnly) return;
+    // só o rateio aberto está na tela: o navegador não valida os outros, então abre o primeiro que falta preencher
+    const incomplete = onlyDebt
+      ? undefined
+      : (draft.splits.find((split) => missingIn(split, false)) ??
+        draft.debtLines.find((line) => missingIn(line, true)));
+    if (incomplete && incomplete.key !== openKey) {
+      flushSync(() => setSelected(incomplete.key));
+      if (!formRef.current?.reportValidity()) return;
+    }
     if (onlyDebt) {
       submitOnlyDebt();
       return;
@@ -605,7 +670,7 @@ export function EntryForm({
         : fromLine
           ? await createEntryFromStatementLine(fromLine.id, payload)
           : await createEntry(payload, renewal);
-      showActionError(formRef.current, result, ENTRY_FIELD_IDS);
+      showError(result, ENTRY_FIELD_IDS);
       if (result.error) return;
       if (!entry) {
         toast.success(
@@ -651,6 +716,7 @@ export function EntryForm({
       debtId: debt.id,
     }));
     const sum = rows.reduce((total, row) => total + row.amountCents, 0);
+    if (added[0]) setSelected(added[0].key);
     update({
       splits: [...kept, ...added],
       total: draft.total ? draft.total : centsToInput(sum),
@@ -659,8 +725,49 @@ export function EntryForm({
     setReceiving(false);
   }
 
+  function addSplit() {
+    const split = emptySplit();
+    setSelected(split.key);
+    update({ splits: [...draft.splits, split] });
+  }
+  const actions = readOnly
+    ? []
+    : [
+        <SplitListAction
+          key="rubrica"
+          icon={<IconPlus aria-hidden />}
+          title="Adicionar rubrica"
+          hint="Divide o valor com outra finalidade"
+          onClick={addSplit}
+        />,
+        draft.direction === "entrada" && catalogs.openDebts.length > 0 && (
+          <SplitListAction
+            key="receber"
+            icon={<IconCash aria-hidden />}
+            title="Receber da conta…"
+            hint="Abate o que um associado já devia"
+            onClick={() => setReceiving(true)}
+          />
+        ),
+        canOwe && draft.direction === "entrada" && (
+          <SplitListAction
+            key="divida"
+            icon={<IconReceipt2 aria-hidden />}
+            title="Adicionar dívida"
+            hint="Anota o que fica a pagar, fora do caixa"
+            onClick={addDebtLine}
+          />
+        ),
+      ].filter((action) => action !== false);
+
   return (
-    <form ref={formRef} onSubmit={submit} onKeyDown={enterMovesOn} className="grid gap-5">
+    // flex, não grid: num grid a barra de salvar (sticky) fica presa à própria linha e não gruda no pé da tela
+    <form
+      ref={formRef}
+      onSubmit={submit}
+      onKeyDown={enterMovesOn}
+      className="flex flex-col gap-5 [&_:is(input,textarea,button)]:scroll-mb-20"
+    >
       <fieldset disabled={readOnly} className="grid gap-3">
         <legend className="mb-2 text-sm font-semibold">Linha do extrato</legend>
         <div role="radiogroup" aria-label="Tipo do lançamento" className="flex flex-wrap items-center gap-2">
@@ -762,273 +869,311 @@ export function EntryForm({
       </fieldset>
 
       <fieldset disabled={readOnly} className="grid gap-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <legend className="text-sm font-semibold">Rateio por rubricas</legend>
-          {!readOnly && (
-            <div className="flex flex-wrap gap-1">
-              {draft.direction === "entrada" && catalogs.openDebts.length > 0 && (
-                <Button type="button" variant="ghost" size="sm" onClick={() => setReceiving(true)}>
-                  <IconCash data-icon="inline-start" /> Receber da conta…
-                </Button>
-              )}
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => update({ splits: [...draft.splits, emptySplit()] })}
-              >
-                <IconPlus data-icon="inline-start" /> Adicionar rubrica
-              </Button>
-              {canOwe && draft.direction === "entrada" && (
-                <Button type="button" variant="ghost" size="sm" onClick={addDebtLine}>
-                  <IconReceipt2 data-icon="inline-start" /> Adicionar dívida
-                </Button>
-              )}
-            </div>
-          )}
-        </div>
-        {draft.splits.map((split, index) => (
-          <div
-            key={split.key}
-            role="group"
-            data-enter-next
-            aria-label={`Rubrica ${index + 1}`}
-            className="grid gap-2 rounded-lg bg-muted p-2.5 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1.2fr)_minmax(0,1fr)_8rem_auto] sm:items-end"
-          >
-            <div className="grid gap-1.5">
-              <Label htmlFor={`split-category-${index}`}>Rubrica</Label>
-              <CategoryPicker
-                id={`split-category-${index}`}
-                value={split.categoryId}
-                onChange={(categoryId) => updateSplit(split.key, { categoryId })}
-                categories={catalogs.categories}
-                preferredKind={kindFor(draft.direction)}
-                usedIds={usedCategoryIds}
-                placeholder="Buscar receita ou despesa…"
-                disabled={readOnly || Boolean(split.debtId)}
-              />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor={`split-description-${index}`}>Descrição</Label>
-              <Input
-                id={`split-description-${index}`}
-                maxLength={200}
-                placeholder="Ex.: Lanche do acampamento"
-                value={split.description}
-                onChange={(e) => updateSplit(split.key, { description: e.target.value })}
-                required={!onlyDebt}
-              />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor={`split-associate-${index}`}>Associado (opcional)</Label>
-              <OptionCombobox
-                id={`split-associate-${index}`}
-                value={split.associateId}
-                onValueChange={(associateId) => updateSplit(split.key, { associateId, debtId: "" })}
-                options={options.associates}
-                placeholder={readOnly ? "—" : "Buscar associado…"}
-                emptyText="Nenhum associado encontrado."
-                disabled={readOnly}
-              />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor={`split-amount-${index}`}>
-                Valor
-                {split.categoryId && (
-                  <span className={cn("ml-1", splitSign(split) < 0 ? "text-destructive" : "text-success")}>
-                    {splitSign(split) < 0 ? "−" : "+"}
-                  </span>
-                )}
-              </Label>
-              <MoneyInput
-                id={`split-amount-${index}`}
-                value={split.amount}
-                onValueChange={(amount) => updateSplit(split.key, { amount, auto: false })}
-                title={
-                  itemsOf(split).length
-                    ? "Sugerido: itens vendidos − linhas de dívida − outros rateios da rubrica"
-                    : undefined
-                }
-                required={!onlyDebt}
-              />
-            </div>
-            {!readOnly && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={`Remover rubrica ${index + 1}`}
-                disabled={draft.splits.length === 1}
-                onClick={() => update({ splits: draft.splits.filter((s) => s.key !== split.key) })}
-              >
-                <IconTrash />
-              </Button>
+        <legend className="mb-2 text-sm font-semibold">Rateio por rubricas</legend>
+        <div className="overflow-clip rounded-lg border">
+          <div className={cn(showList && LIST_AND_DETAIL)}>
+            {showList && (
+              <ul aria-label="Rateios do lançamento" className={LIST_COLUMN}>
+                {draft.splits.map((split) => {
+                  const problem = split.key === openKey ? null : splitProblem(split);
+                  return (
+                    <li key={split.key}>
+                      <SplitListButton
+                        title={split.description || "Sem descrição"}
+                        status={problem ?? categoryName(split.categoryId) ?? "Escolha a rubrica"}
+                        problem={problem !== null}
+                        amountCents={signedSplit(split) || 0} // sem valor, −0 sairia como "-R$ 0,00"
+                        selected={split.key === openKey}
+                        onSelect={() => setSelected(split.key)}
+                      />
+                    </li>
+                  );
+                })}
+                {draft.debtLines.map((line) => {
+                  const problem = line.key === openKey ? null : missingIn(line, true);
+                  return (
+                    <li key={line.key}>
+                      <SplitListButton
+                        title={line.description || "Sem descrição"}
+                        status={problem ? `Dívida: ${problem}` : "Dívida, fora do caixa"}
+                        problem={problem !== null}
+                        amountCents={magnitude(line.amount)}
+                        selected={line.key === openKey}
+                        onSelect={() => setSelected(line.key)}
+                      />
+                    </li>
+                  );
+                })}
+              </ul>
             )}
-            {!onlyDebt && (
-              <div className="flex flex-wrap items-end gap-x-4 gap-y-2 sm:col-span-full">
-                <div className="grid w-full max-w-56 gap-1.5">
-                  <Label htmlFor={`split-document-${index}`}>Número do documento (opcional)</Label>
-                  <Input
-                    id={`split-document-${index}`}
-                    maxLength={60}
-                    placeholder="NF 1234, recibo…"
-                    value={split.linkedInvoice ?? split.document}
-                    readOnly={readOnly || Boolean(split.linkedInvoice)}
-                    onChange={(event) => updateSplit(split.key, { document: event.target.value })}
-                  />
-                </div>
-                <Label className="h-9 w-fit cursor-pointer gap-2 font-medium">
-                  <Checkbox
-                    checked={Boolean(split.linkedInvoice) || split.documentFiled}
-                    onCheckedChange={(checked) => updateSplit(split.key, { documentFiled: checked === true })}
-                    disabled={readOnly || Boolean(split.linkedInvoice)}
-                  />
-                  Documento do rateio arquivado
-                </Label>
-              </div>
-            )}
-            {draft.direction === "entrada" && split.associateId && debtOptions(split).length > 0 && (
-              <div className="grid gap-1.5 sm:col-span-full sm:max-w-xl">
-                <Label htmlFor={`split-debt-${index}`}>Paga a dívida (opcional)</Label>
-                <OptionSelect
-                  id={`split-debt-${index}`}
-                  value={split.debtId}
-                  onValueChange={(value) => chooseDebt(split, value)}
-                  options={debtOptions(split)}
-                  emptyLabel="Não: receita avulsa"
-                  disabled={readOnly}
-                />
-                {split.debtId && (
-                  <span className="text-xs text-muted-foreground">
-                    A rubrica é a da dívida. O valor entra nela e abate o que falta em Devedores.
-                  </span>
-                )}
-              </div>
-            )}
-            {itemsOf(split).length > 0 &&
-              (() => {
-                const balance = balanceOf(split.categoryId);
-                if (!balance) return null;
-                const ok = balance.missingCents === 0;
-                return (
-                  <p
-                    role="status"
-                    className={cn(
-                      "m-0 flex flex-wrap items-center gap-2 text-xs sm:col-span-full",
-                      ok ? "text-success" : "text-destructive",
-                    )}
+            <div className={showList ? DETAIL_COLUMN : "min-w-0"}>
+              {draft.splits.map((split, index) =>
+                split.key !== openKey ? null : (
+                  <div
+                    key={split.key}
+                    role="group"
+                    data-enter-next
+                    aria-label={`Rubrica ${index + 1}`}
+                    className={fieldsClass}
                   >
-                    <span>
-                      Itens da rubrica <strong className="num">{money(balance.itemsCents / 100)}</strong>{" "}
-                      {ok ? "=" : "≠"} recebido <strong className="num">{money(balance.receivedCents / 100)}</strong> +
-                      a pagar <strong className="num">{money(balance.owedCents / 100)}</strong>
-                      {!ok && (
-                        <>
-                          : {balance.missingCents > 0 ? "faltam" : "passam"}{" "}
-                          <strong className="num">{money(Math.abs(balance.missingCents) / 100)}</strong>
-                        </>
-                      )}
-                    </span>
-                    {!ok && balance.missingCents > 0 && !readOnly && (
+                    <div className={wideField}>
+                      <Label htmlFor={`split-category-${index}`}>Rubrica</Label>
+                      <CategoryPicker
+                        id={`split-category-${index}`}
+                        value={split.categoryId}
+                        onChange={(categoryId) => updateSplit(split.key, { categoryId })}
+                        categories={catalogs.categories}
+                        preferredKind={kindFor(draft.direction)}
+                        usedIds={usedCategoryIds}
+                        placeholder="Buscar receita ou despesa…"
+                        disabled={readOnly || Boolean(split.debtId)}
+                      />
+                    </div>
+                    <div className={wideField}>
+                      <Label htmlFor={`split-description-${index}`}>Descrição</Label>
+                      <Input
+                        id={`split-description-${index}`}
+                        maxLength={200}
+                        placeholder="Ex.: Lanche do acampamento"
+                        value={split.description}
+                        onChange={(e) => updateSplit(split.key, { description: e.target.value })}
+                        required={!onlyDebt}
+                      />
+                    </div>
+                    <div className="grid gap-1.5">
+                      <Label htmlFor={`split-amount-${index}`}>
+                        Valor
+                        {split.categoryId && (
+                          <span className={cn("ml-1", splitSign(split) < 0 ? "text-destructive" : "text-success")}>
+                            {splitSign(split) < 0 ? "−" : "+"}
+                          </span>
+                        )}
+                      </Label>
+                      <MoneyInput
+                        id={`split-amount-${index}`}
+                        value={split.amount}
+                        onValueChange={(amount) => updateSplit(split.key, { amount, auto: false })}
+                        title={
+                          itemsOf(split).length
+                            ? "Sugerido: itens vendidos − linhas de dívida − outros rateios da rubrica"
+                            : undefined
+                        }
+                        required={!onlyDebt}
+                      />
+                    </div>
+                    <div className="grid gap-1.5">
+                      <Label htmlFor={`split-associate-${index}`}>Associado (opcional)</Label>
+                      <OptionCombobox
+                        id={`split-associate-${index}`}
+                        value={split.associateId}
+                        onValueChange={(associateId) => updateSplit(split.key, { associateId, debtId: "" })}
+                        options={options.associates}
+                        placeholder={readOnly ? "—" : "Buscar associado…"}
+                        emptyText="Nenhum associado encontrado."
+                        disabled={readOnly}
+                      />
+                    </div>
+                    {!onlyDebt && (
+                      <>
+                        <div className="grid gap-1.5">
+                          <Label htmlFor={`split-document-${index}`}>Número do documento (opcional)</Label>
+                          <Input
+                            id={`split-document-${index}`}
+                            maxLength={60}
+                            placeholder="NF 1234, recibo…"
+                            value={split.linkedInvoice ?? split.document}
+                            readOnly={readOnly || Boolean(split.linkedInvoice)}
+                            onChange={(event) => updateSplit(split.key, { document: event.target.value })}
+                          />
+                        </div>
+                        <Label className="h-7 w-fit cursor-pointer gap-2 font-medium sm:self-end pointer-coarse:h-9">
+                          <Checkbox
+                            checked={Boolean(split.linkedInvoice) || split.documentFiled}
+                            onCheckedChange={(checked) => updateSplit(split.key, { documentFiled: checked === true })}
+                            disabled={readOnly || Boolean(split.linkedInvoice)}
+                          />
+                          Documento do rateio arquivado
+                        </Label>
+                      </>
+                    )}
+                    {draft.direction === "entrada" && split.associateId && debtOptions(split).length > 0 && (
+                      <div className="col-span-full grid max-w-xl gap-1.5">
+                        <Label htmlFor={`split-debt-${index}`}>Paga a dívida (opcional)</Label>
+                        <OptionSelect
+                          id={`split-debt-${index}`}
+                          value={split.debtId}
+                          onValueChange={(value) => chooseDebt(split, value)}
+                          options={debtOptions(split)}
+                          emptyLabel="Não: receita avulsa"
+                          disabled={readOnly}
+                        />
+                        {split.debtId && (
+                          <span className="text-xs text-muted-foreground">
+                            A rubrica é a da dívida. O valor entra nela e abate o que falta em Devedores.
+                          </span>
+                        )}
+                      </div>
+                    )}
+                    {itemsOf(split).length > 0 &&
+                      (() => {
+                        const balance = balanceOf(split.categoryId);
+                        if (!balance) return null;
+                        const ok = balance.missingCents === 0;
+                        return (
+                          <p
+                            role="status"
+                            className={cn(
+                              "col-span-full m-0 flex flex-wrap items-center gap-2 text-xs",
+                              ok ? "text-success" : "text-destructive",
+                            )}
+                          >
+                            <span>
+                              Itens da rubrica <strong className="num">{money(balance.itemsCents / 100)}</strong>{" "}
+                              {ok ? "=" : "≠"} recebido{" "}
+                              <strong className="num">{money(balance.receivedCents / 100)}</strong> + a pagar{" "}
+                              <strong className="num">{money(balance.owedCents / 100)}</strong>
+                              {!ok && (
+                                <>
+                                  : {balance.missingCents > 0 ? "faltam" : "passam"}{" "}
+                                  <strong className="num">{money(Math.abs(balance.missingCents) / 100)}</strong>
+                                </>
+                              )}
+                            </span>
+                            {!ok && balance.missingCents > 0 && !readOnly && (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => owedMissing(split, balance.missingCents)}
+                              >
+                                Lançar {money(balance.missingCents / 100)} como dívida
+                              </Button>
+                            )}
+                          </p>
+                        );
+                      })()}
+                    {sells.has(split.categoryId) && !split.debtId && (
+                      <SaleItemsEditor
+                        className="col-span-full"
+                        index={index}
+                        items={split.items}
+                        lots={catalogs.saleLots}
+                        savedItems={savedItems}
+                        readOnly={readOnly}
+                        onChange={(items) => updateSplit(split.key, { items })}
+                      />
+                    )}
+                    {!readOnly && draft.splits.length > 1 && (
                       <Button
                         type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => owedMissing(split, balance.missingCents)}
+                        variant="ghost"
+                        className="justify-self-start sm:col-span-full sm:justify-self-end"
+                        aria-label={`Remover rubrica ${index + 1}`}
+                        onClick={() => update({ splits: draft.splits.filter((s) => s.key !== split.key) })}
                       >
-                        Lançar {money(balance.missingCents / 100)} como dívida
+                        <IconTrash className="size-5" data-icon="inline-start" /> Remover rateio
                       </Button>
                     )}
-                  </p>
-                );
-              })()}
-            {sells.has(split.categoryId) && !split.debtId && (
-              <SaleItemsEditor
-                className="sm:col-span-full"
-                index={index}
-                items={split.items}
-                lots={catalogs.saleLots}
-                savedItems={savedItems}
-                readOnly={readOnly}
-                onChange={(items) => updateSplit(split.key, { items })}
-              />
-            )}
-          </div>
-        ))}
-
-        {draft.debtLines.map((line, index) => (
-          <div
-            key={line.key}
-            role="group"
-            data-enter-next
-            aria-label={`Dívida ${index + 1}`}
-            className="grid gap-2 rounded-lg border border-dashed border-destructive/40 bg-destructive/5 p-2.5 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1.2fr)_minmax(0,1fr)_8rem_auto] sm:items-end"
-          >
-            <p className="m-0 text-xs font-semibold text-destructive sm:col-span-full">
-              A pagar (vai para a conta do associado em Devedores; não entra no caixa)
-              {line.paidCents > 0 && (
-                <span className="font-normal text-muted-foreground"> · já pago {money(line.paidCents / 100)}</span>
+                  </div>
+                ),
               )}
-            </p>
-            <div className="grid gap-1.5">
-              <Label htmlFor={`debt-category-${index}`}>Rubrica</Label>
-              <CategoryPicker
-                id={`debt-category-${index}`}
-                value={line.categoryId}
-                onChange={(categoryId) => updateLine(line.key, { categoryId })}
-                categories={catalogs.categories}
-                preferredKind="receita"
-                usedIds={usedCategoryIds}
-                placeholder="Mensalidade, lojinha, atividade…"
-                disabled={readOnly || line.paidCents > 0}
-              />
+
+              {draft.debtLines.map((line, index) =>
+                line.key !== openKey ? null : (
+                  <div
+                    key={line.key}
+                    role="group"
+                    data-enter-next
+                    aria-label={`Dívida ${index + 1}`}
+                    className={fieldsClass}
+                  >
+                    <p className="col-span-full m-0 text-xs font-semibold text-destructive">
+                      A pagar (vai para a conta do associado em Devedores; não entra no caixa)
+                      {line.paidCents > 0 && (
+                        <span className="font-normal text-muted-foreground">
+                          {" "}
+                          · já pago {money(line.paidCents / 100)}
+                        </span>
+                      )}
+                    </p>
+                    <div className={wideField}>
+                      <Label htmlFor={`debt-category-${index}`}>Rubrica</Label>
+                      <CategoryPicker
+                        id={`debt-category-${index}`}
+                        value={line.categoryId}
+                        onChange={(categoryId) => updateLine(line.key, { categoryId })}
+                        categories={catalogs.categories}
+                        preferredKind="receita"
+                        usedIds={usedCategoryIds}
+                        placeholder="Mensalidade, lojinha, atividade…"
+                        disabled={readOnly || line.paidCents > 0}
+                      />
+                    </div>
+                    <div className={wideField}>
+                      <Label htmlFor={`debt-description-${index}`}>Descrição</Label>
+                      <Input
+                        id={`debt-description-${index}`}
+                        maxLength={200}
+                        value={line.description}
+                        onChange={(e) => updateLine(line.key, { description: e.target.value })}
+                        required
+                      />
+                    </div>
+                    <div className="grid gap-1.5">
+                      <Label htmlFor={`debt-amount-${index}`}>Valor</Label>
+                      <MoneyInput
+                        id={`debt-amount-${index}`}
+                        value={line.amount}
+                        onValueChange={(amount) => updateLine(line.key, { amount })}
+                        required
+                      />
+                    </div>
+                    <div className="grid gap-1.5">
+                      <Label htmlFor={`debt-associate-${index}`}>Associado</Label>
+                      <OptionCombobox
+                        id={`debt-associate-${index}`}
+                        value={line.associateId}
+                        onValueChange={(associateId) => updateLine(line.key, { associateId })}
+                        options={options.associates}
+                        placeholder="Quem fica devendo…"
+                        emptyText="Nenhum associado encontrado."
+                        disabled={readOnly || line.paidCents > 0}
+                      />
+                    </div>
+                    {!readOnly && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        className="justify-self-start sm:col-span-full sm:justify-self-end"
+                        aria-label={`Remover dívida ${index + 1}`}
+                        disabled={line.paidCents > 0}
+                        title={line.paidCents > 0 ? "Já tem pagamento" : undefined}
+                        onClick={() => update({ debtLines: draft.debtLines.filter((l) => l.key !== line.key) })}
+                      >
+                        <IconTrash className="size-5" data-icon="inline-start" /> Remover dívida
+                      </Button>
+                    )}
+                  </div>
+                ),
+              )}
             </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor={`debt-description-${index}`}>Descrição</Label>
-              <Input
-                id={`debt-description-${index}`}
-                maxLength={200}
-                value={line.description}
-                onChange={(e) => updateLine(line.key, { description: e.target.value })}
-                required
-              />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor={`debt-associate-${index}`}>Associado</Label>
-              <OptionCombobox
-                id={`debt-associate-${index}`}
-                value={line.associateId}
-                onValueChange={(associateId) => updateLine(line.key, { associateId })}
-                options={options.associates}
-                placeholder="Quem fica devendo…"
-                emptyText="Nenhum associado encontrado."
-                disabled={readOnly || line.paidCents > 0}
-              />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor={`debt-amount-${index}`}>Valor</Label>
-              <MoneyInput
-                id={`debt-amount-${index}`}
-                value={line.amount}
-                onValueChange={(amount) => updateLine(line.key, { amount })}
-                required
-              />
-            </div>
-            {!readOnly && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={`Remover dívida ${index + 1}`}
-                disabled={line.paidCents > 0}
-                title={line.paidCents > 0 ? "Já tem pagamento" : undefined}
-                onClick={() => update({ debtLines: draft.debtLines.filter((l) => l.key !== line.key) })}
+            {actions.length > 0 && (
+              <div
+                className={
+                  showList
+                    ? LIST_ACTIONS
+                    : cn(
+                        "grid divide-y border-t sm:divide-x sm:divide-y-0",
+                        actions.length === 3 && "sm:grid-cols-3",
+                        actions.length === 2 && "sm:grid-cols-2",
+                      )
+                }
               >
-                <IconTrash />
-              </Button>
+                {actions}
+              </div>
             )}
           </div>
-        ))}
+        </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
           <span>
@@ -1160,7 +1305,7 @@ export function EntryForm({
               <Button variant="outline" onClick={() => setConfirmDelete(false)}>
                 Cancelar
               </Button>
-              <Button variant="destructive" onClick={remove} disabled={pending}>
+              <Button variant="destructive-solid" onClick={remove} disabled={pending}>
                 {pending ? "Excluindo…" : "Excluir"}
               </Button>
             </DialogFooter>
@@ -1190,7 +1335,10 @@ function ReceiveDialog({
 }) {
   const available = openDebts.filter((debt) => !used.includes(debt.id));
   const associateOptions = [...new Set(available.map((debt) => debt.associate_id))]
-    .map((id) => ({ value: id, label: upperCaseName(associateName(id)) }))
+    .map((id) => {
+      const open = available.filter((debt) => debt.associate_id === id).reduce((sum, debt) => sum + debt.open_cents, 0);
+      return { value: id, label: upperCaseName(associateName(id)), detail: `${money(open / 100)} em aberto` };
+    })
     .sort((a, b) => a.label.localeCompare(b.label, "pt-BR"));
   const [associateId, setAssociateId] = useState(associateOptions.length === 1 ? associateOptions[0].value : "");
   const lines = available.filter((debt) => debt.associate_id === associateId);
@@ -1218,6 +1366,8 @@ function ReceiveDialog({
     .filter((row) => row.amountCents > 0);
   const sum = rows.reduce((total, row) => total + row.amountCents, 0);
   const over = rows.some((row) => row.amountCents > row.debt.open_cents);
+  /** Recebido − repartido: sobra (pagou mais do que deve) ou falta (as linhas somam mais do que entrou). */
+  const leftover = Math.abs(parseMoneyToCents(received) ?? 0) - sum;
 
   return (
     <Dialog
@@ -1260,50 +1410,59 @@ function ReceiveDialog({
           </div>
         </div>
         {associateId && (
-          <div className="overflow-x-auto rounded-md border">
-            <table className="w-full text-xs">
-              <thead className="bg-muted text-muted-foreground">
-                <tr>
-                  <th scope="col" className="px-2 py-1 text-left font-medium">
-                    Dívida
-                  </th>
-                  <th scope="col" className="px-2 py-1 text-right font-medium">
-                    Falta
-                  </th>
-                  <th scope="col" className="w-32 px-2 py-1 text-right font-medium">
-                    Recebe
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {lines.map((debt) => (
-                  <tr key={debt.id} className="border-t">
-                    <td className="px-2 py-1">
-                      <span className="num">{dateBR(debt.debt_date)}</span> {debt.description}
-                    </td>
-                    <td className="px-2 py-1 text-right num">{money(debt.open_cents / 100)}</td>
-                    <td className="px-2 py-1">
-                      <Label htmlFor={`receive-${debt.id}`} className="sr-only">
-                        Quanto vai para {debt.description}
-                      </Label>
-                      <MoneyInput
-                        id={`receive-${debt.id}`}
-                        value={amounts[debt.id] ?? ""}
-                        onValueChange={(text) => setAmounts((current) => ({ ...current, [debt.id]: text }))}
-                      />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="grid gap-2">
+            <ul
+              aria-label="Dívidas em aberto"
+              className="m-0 max-h-72 list-none divide-y overflow-y-auto rounded-lg border p-0"
+            >
+              {lines.map((debt) => {
+                const tooMuch = Math.abs(parseMoneyToCents(amounts[debt.id] ?? "") ?? 0) > debt.open_cents;
+                return (
+                  <li key={debt.id} className="grid grid-cols-[minmax(0,1fr)_8rem] items-center gap-3 px-3 py-2">
+                    <Label htmlFor={`receive-${debt.id}`} className="grid gap-0.5">
+                      <span className="sr-only">Quanto vai para </span>
+                      <span className="text-sm font-semibold">{debt.description}</span>
+                      <span
+                        className={cn("text-xs font-normal", tooMuch ? "text-destructive" : "text-muted-foreground")}
+                      >
+                        <span className="num">{dateBR(debt.debt_date)}</span> ·{" "}
+                        {tooMuch ? "passa do que falta: " : "falta "}
+                        <span className="num">{money(debt.open_cents / 100)}</span>
+                      </span>
+                    </Label>
+                    <MoneyInput
+                      id={`receive-${debt.id}`}
+                      value={amounts[debt.id] ?? ""}
+                      aria-invalid={tooMuch || undefined}
+                      onValueChange={(text) => setAmounts((current) => ({ ...current, [debt.id]: text }))}
+                    />
+                  </li>
+                );
+              })}
+            </ul>
+            <p role="status" className="m-0 flex flex-wrap justify-between gap-x-4 text-sm">
+              <span>
+                Vai para as dívidas: <strong className="num">{money(sum / 100)}</strong>
+              </span>
+              {leftover === 0 ? (
+                <span className="text-muted-foreground">
+                  {openTotal > sum ? (
+                    <>
+                      continua devendo <span className="num">{money((openTotal - sum) / 100)}</span>
+                    </>
+                  ) : (
+                    "quita tudo"
+                  )}
+                </span>
+              ) : (
+                <span className="font-semibold text-destructive">
+                  {leftover > 0 ? "sobram " : "passam "}
+                  <span className="num">{money(Math.abs(leftover) / 100)}</span>
+                  {leftover > 0 ? " sem dívida para abater" : " do valor recebido"}
+                </span>
+              )}
+            </p>
           </div>
-        )}
-        {associateId && (
-          <p className={cn("m-0 text-xs", over && "text-destructive")}>
-            Repartido: <strong className="num">{money(sum / 100)}</strong> de{" "}
-            <span className="num">{money(openTotal / 100)}</span> em aberto
-            {over && " — uma linha recebe mais do que falta"}
-          </p>
         )}
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose}>

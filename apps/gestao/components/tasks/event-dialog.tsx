@@ -35,6 +35,7 @@ import {
   type TaskRow,
   responsibleRef,
 } from "@/lib/tasks/model";
+import { eventIssues, SHORT_MAX, shortNameTip } from "@/lib/tasks/validation";
 
 /**
  * Edição de um evento (o cadastro novo é o "Novo", `NewDialog`, com "Evento" no tipo de cadastro). O evento é a ação:
@@ -67,6 +68,8 @@ export function EventDialog({
       action={saveEvent}
       submitLabel={event ? "Salvar alterações" : "Cadastrar evento"}
       hidden={{}}
+      validate={eventIssues}
+      marksRequired
     >
       <EventFields
         context={context}
@@ -99,6 +102,9 @@ export function EventFields({
   startFollowing?: boolean;
 }) {
   const { plan, areas, adults, sections } = context;
+  const [title, setTitle] = useState(event?.title ?? "");
+  const [shortName, setShortName] = useState(event?.short ?? "");
+  const tip = shortNameTip(title, shortName);
   const [organizerId, setOrganizerId] = useState(event?.organizerId ?? organizers[0]?.id ?? "");
   const organizer = organizers.find((o) => o.id === organizerId);
   const external = organizer?.external ?? false;
@@ -182,10 +188,23 @@ export function EventFields({
       {Object.entries(hidden).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
+      <Field id={id("title")} name="title" label="Nome do evento" required className="sm:col-span-2">
+        <Input
+          id={id("title")}
+          name="title"
+          data-autofocus
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          maxLength={120}
+          required
+          placeholder="Ex.: Acampamento Geral de Grupo"
+        />
+      </Field>
       <Field
         id={id("organizer")}
         name="organizerId"
         label="Órgão"
+        required
         hint={courses ? "Os eventos deste órgão são cursos e aparecem em Associados › Formação." : undefined}
       >
         <OptionSelect
@@ -199,19 +218,17 @@ export function EventFields({
         id={id("short")}
         name="short"
         label="Nome curto"
-        hint="Se ficar em branco, o Calendário usa o nome do evento."
+        hint={
+          tip ? <span className="text-caution">{tip}</span> : "Se ficar em branco, o Calendário usa o nome do evento."
+        }
       >
-        <Input id={id("short")} name="short" defaultValue={event?.short ?? ""} maxLength={24} />
-      </Field>
-      <Field id={id("title")} name="title" label="Nome do evento" className="sm:col-span-2">
         <Input
-          id={id("title")}
-          name="title"
-          data-autofocus
-          defaultValue={event?.title}
-          maxLength={120}
-          required
-          placeholder="Ex.: Acampamento Geral de Grupo"
+          id={id("short")}
+          name="short"
+          value={shortName}
+          onChange={(e) => setShortName(e.target.value)}
+          maxLength={SHORT_MAX}
+          placeholder="Ex.: AGG"
         />
       </Field>
       <Field
@@ -228,6 +245,7 @@ export function EventFields({
         id={id("starts")}
         name="startsOn"
         label="Data (ou início)"
+        required
         aside={
           <PendingToggle
             id={id("pending-date")}
@@ -334,6 +352,7 @@ export function EventFields({
             id={id("followTitle")}
             name="followTitle"
             label="Nome do acompanhamento"
+            required
             hint="Este nome aparece na lista de ações."
             className="sm:col-span-2"
           >
@@ -350,6 +369,7 @@ export function EventFields({
             id={id("responsible")}
             name="responsible"
             label="Responsáveis"
+            required
             className="sm:col-span-2"
             aside={
               <PendingToggle
@@ -364,6 +384,7 @@ export function EventFields({
             <MultiPicker
               id={id("responsible")}
               name="responsible"
+              required
               options={responsibleOptions(areas, adults)}
               defaultValue={owners}
               onChange={setOwners}
@@ -374,6 +395,7 @@ export function EventFields({
             id={id("followStarts")}
             name="followStartsOn"
             label="Início do acompanhamento"
+            required
             hint={`Sugerimos começar ${DEFAULT_LEAD_MONTHS} meses antes do evento.`}
           >
             <Input
@@ -569,7 +591,11 @@ function AlternativeDates({
           </div>
           <ul className="m-0 grid list-none gap-2 p-0">
             {dates.map((d, index) => (
-              <li key={d.key} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-2">
+              <li
+                key={d.key}
+                className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-2"
+                data-issue-row=""
+              >
                 <label htmlFor={`${idPrefix}-${d.key}-start`} className="sr-only">
                   Data alternativa {index + 1}
                 </label>
@@ -673,7 +699,7 @@ function EventParts({
           </div>
           <ul className="m-0 grid min-w-[34rem] list-none gap-2 p-0">
             {parts.map((p, index) => (
-              <li key={p.key} className={cn(cols, "items-center")}>
+              <li key={p.key} className={cn(cols, "items-center")} data-issue-row="">
                 <input type="hidden" name="partMode" value={p.mode} />
                 {index > 0 && (
                   <label htmlFor={`${idPrefix}-${p.key}-mode`} className="sr-only">
