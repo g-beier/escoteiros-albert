@@ -294,7 +294,7 @@ export const issueLabels: Record<AdvisorIssue, string> = {
   sem_apf: "Sem APF",
   apf_desligado: "APF desligado",
   apf_sem_preliminar: "APF sem o Preliminar",
-  apf_nivel: "APF sem nível superior na linha",
+  apf_nivel: "APF sem nível acima do assessorando",
   apf_sobrecarga: `Mais de ${ADVISEES_REFERENCE} assessorandos`,
 };
 
