@@ -53,8 +53,6 @@ const subscribeNarrow = (onChange: () => void) => {
   return () => media.removeEventListener("change", onChange);
 };
 const LABEL_SIZE = 13.5;
-/** Passar o mouse por cima não acende ninguém; parar, sim. */
-const HOVER_DELAY = 150;
 
 type Controls = {
   zoomBy: (factor: number) => void;
@@ -112,13 +110,6 @@ export function AdvisorGraph({
   const people = useMemo(() => new Map(network.people.map((p) => [p.id, p])), [network]);
   const [selectedId, choose] = useSelected(narrow);
   const [hovered, setHovered] = useState<string | null>(null);
-  const hoverTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(hoverTimer.current), []);
-  // entrar e sair usam o mesmo atraso: ir de uma pessoa a outra troca o destaque sem apagar no caminho
-  const hover = (id: string | null) => {
-    clearTimeout(hoverTimer.current);
-    hoverTimer.current = setTimeout(() => setHovered(id), HOVER_DELAY);
-  };
   const lineFilter = useSearchParams().get("linha");
   const [query, setQuery] = useState("");
   const [summary, setSummary] = useState(false);
@@ -289,7 +280,6 @@ export function AdvisorGraph({
       : `${without.length} sem APF, ${warned.length} com aviso`;
   const pick = (id: string | null) => {
     setSummary(false);
-    clearTimeout(hoverTimer.current);
     setHovered(null);
     choose(id);
   };
@@ -420,7 +410,7 @@ export function AdvisorGraph({
                 faded={lit !== null && !lit.has(person.id)}
                 selected={person.id === selectedId}
                 onToggle={() => toggle(person.id)}
-                onHover={hover}
+                onHover={setHovered}
               />
             ))}
           </g>
