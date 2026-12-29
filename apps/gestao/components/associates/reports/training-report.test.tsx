@@ -77,3 +77,20 @@ it("Doc 19: cada linha na sua cor; formador e programa na de outros adultos", as
   if (process.env.REPORT_OUT) writeFileSync(`${process.env.REPORT_OUT}-doc19.pdf`, pdf);
   expect(pdf.toString("latin1").startsWith("%PDF")).toBe(true);
 });
+
+it("Doc 19: o APF que também está no plano não repete a key da faixa dele", async () => {
+  const advisor = adult("a", "Ana Fictícia", [line("escotista", "senior", 3)], []);
+  const advisee = { ...adult("b", "Beto Fictício", [], []), advisorId: "a" };
+  const doc = buildTrainingReport({ year: 2027, today: "2026-12-23", courses: [], adults: [advisor, advisee] });
+  expect(doc.advisors.map((group) => group.adults.map((a) => a.id))).toEqual([["a"], ["b"]]);
+  const report = reportBySlug("doc-19")!;
+  // a key repetida derruba o teste no vitest.setup.ts
+  await renderReport(
+    <TrainingReportDocument
+      doc={doc}
+      title={report.title}
+      footerName={reportFooterName(report)}
+      issuedOn="2026-12-23"
+    />,
+  );
+});

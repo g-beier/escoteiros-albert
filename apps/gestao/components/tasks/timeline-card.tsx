@@ -254,8 +254,8 @@ function CardBody({
   const rows = [
     item.parts.length > 0 && (
       <Row key="parts" label="Partes">
-        {item.parts.map((part) => (
-          <span key={`${part.mode}-${part.startsOn}`}>
+        {item.parts.map((part, index) => (
+          <span key={index}>
             {PART_MODE_LABELS[part.mode]}
             <Detail>
               {longDates([part], year)}

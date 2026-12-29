@@ -422,10 +422,17 @@ export function suggestPeriods({
 }): SuggestedPeriod[] {
   const sortedMoves = [...moves].sort((a, b) => a.move_date.localeCompare(b.move_date));
   const branchAt = (day: string) => sortedMoves.find((m) => m.move_date > day)?.from_branch ?? branch;
+  // funções ao mesmo tempo (escotista e diretor) contam uma vez só: intervalos que se tocam viram um
   const adultRanges = functions
     .filter((fn) => (COUNTING_FUNCTIONS as readonly string[]).includes(fn.kind) && fn.started_on)
     .map((fn) => ({ start: fn.started_on as string, end: fn.ended_on }))
-    .sort((a, b) => a.start.localeCompare(b.start));
+    .sort((a, b) => a.start.localeCompare(b.start))
+    .reduce<{ start: string; end: string | null }[]>((merged, range) => {
+      const last = merged.at(-1);
+      if (!last || (last.end !== null && range.start > last.end)) merged.push(range);
+      else if (last.end !== null) last.end = range.end === null ? null : maxDate(last.end, range.end);
+      return merged;
+    }, []);
   const result: SuggestedPeriod[] = [];
   const push = (b: ScoutBranch, start: string, end: string | null) => {
     if (end !== null && end <= start) return;

@@ -191,8 +191,8 @@ export function EventsTable({
                       title={toDefine.has("data") ? "Data a definir" : undefined}
                     >
                       {e.parts.length > 0
-                        ? e.parts.map((part) => (
-                            <span key={`${part.mode}-${part.startsOn}`} className="block whitespace-nowrap">
+                        ? e.parts.map((part, index) => (
+                            <span key={index} className="block whitespace-nowrap">
                               {PART_MODE_SHORT[part.mode]} {shortRange(part.startsOn, part.endsOn, plan.year)}
                             </span>
                           ))

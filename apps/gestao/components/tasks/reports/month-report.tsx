@@ -273,7 +273,12 @@ function Training({
         </View>
       </View>
       {training.groups.flatMap((group) => [
-        <View key={group.key} style={[styles.title, { borderRightWidth: LINE }]} wrap={false} minPresenceAhead={8 * MM}>
+        <View
+          key={`grupo:${group.key}`}
+          style={[styles.title, { borderRightWidth: LINE }]}
+          wrap={false}
+          minPresenceAhead={8 * MM}
+        >
           <Text style={[styles.noteText, { fontWeight: 700 }]}>{group.title}</Text>
         </View>,
         ...group.rows.map((row) => (
