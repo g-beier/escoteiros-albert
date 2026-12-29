@@ -1,8 +1,8 @@
 {
   "acoes/acao-formulario.webp": {
     "width": 576,
-    "height": 810,
-    "hash": "6d304091f6",
+    "height": 840,
+    "hash": "421c2a2c41",
     "sources": [
       "components/tasks/event-dialog.tsx",
       "components/tasks/task-dialog.tsx",
@@ -64,8 +64,8 @@
   },
   "acoes/evento-formulario.webp": {
     "width": 576,
-    "height": 1218,
-    "hash": "3e08bd16f4",
+    "height": 1248,
+    "hash": "730556a6e0",
     "sources": [
       "components/tasks/event-dialog.tsx",
       "components/tasks/task-dialog.tsx",
@@ -93,7 +93,7 @@
   "associados/controle-celula.webp": {
     "width": 576,
     "height": 245,
-    "hash": "e75a2deadb",
+    "hash": "02b9776def",
     "sources": [
       "components/associates/control-matrix.tsx",
       "components/associates/control-status-dialog.tsx"
@@ -111,7 +111,7 @@
   "associados/desligar-data.webp": {
     "width": 852,
     "height": 500,
-    "hash": "867f85503b",
+    "hash": "e9c8a96479",
     "sources": [
       "components/associates/leave-wizard.tsx"
     ]
@@ -179,8 +179,8 @@
   },
   "associados/selecao-varios.webp": {
     "width": 890,
-    "height": 467,
-    "hash": "3299db29e4",
+    "height": 470,
+    "hash": "17ddae32e0",
     "sources": [
       "components/associates/bulk-edit.tsx",
       "app/(associados)/associados/page.tsx"
@@ -198,15 +198,15 @@
   "associados/vida-periodo.webp": {
     "width": 576,
     "height": 314,
-    "hash": "6d6e8d756a",
+    "hash": "c4650b847e",
     "sources": [
       "components/associates/life/life-editors.tsx"
     ]
   },
   "associados/vida-pessoa.webp": {
     "width": 992,
-    "height": 761,
-    "hash": "08ca709ea1",
+    "height": 763,
+    "hash": "b14609ff8f",
     "sources": [
       "components/associates/life/",
       "app/(associados)/associados/vida-escoteira/"
@@ -215,7 +215,7 @@
   "financeiro/devedores-conta.webp": {
     "width": 990,
     "height": 333,
-    "hash": "82226879b7",
+    "hash": "b6bfbb8a89",
     "sources": [
       "components/finance/debts/"
     ]
@@ -239,9 +239,9 @@
     ]
   },
   "financeiro/lancamento-divida.webp": {
-    "width": 950,
-    "height": 118,
-    "hash": "9eb847c5d2",
+    "width": 966,
+    "height": 448,
+    "hash": "f908374e44",
     "sources": [
       "components/finance/entries/",
       "app/(financeiro)/financeiro/lancamentos/novo/"
@@ -249,8 +249,8 @@
   },
   "financeiro/lancamento-rateio.webp": {
     "width": 950,
-    "height": 548,
-    "hash": "f1e2b8f299",
+    "height": 579,
+    "hash": "aa3b776a78",
     "sources": [
       "components/finance/entries/",
       "app/(financeiro)/financeiro/lancamentos/novo/"
@@ -259,7 +259,7 @@
   "financeiro/mensalidades-grade.webp": {
     "width": 992,
     "height": 462,
-    "hash": "a6ca8947bc",
+    "hash": "b28c5a8a19",
     "sources": [
       "components/finance/fees/"
     ]
@@ -299,7 +299,7 @@
   "geral/espacos-formulario.webp": {
     "width": 376,
     "height": 439,
-    "hash": "e3ed48ed4c",
+    "hash": "f7d683c13d",
     "sources": [
       "components/bookings/",
       "app/(gestao)/espacos/"
@@ -397,7 +397,7 @@
   "inventario/lote-menu.webp": {
     "width": 217,
     "height": 243,
-    "hash": "36779c36a9",
+    "hash": "ae916f5624",
     "sources": [
       "components/inventory/materials/",
       "app/(inventario)/inventario/materiais/"
@@ -405,16 +405,16 @@
   },
   "inventario/material-novo.webp": {
     "width": 898,
-    "height": 740,
-    "hash": "5c80ebc336",
+    "height": 742,
+    "hash": "bd2f9435be",
     "sources": [
       "components/inventory/materials/material-form.tsx"
     ]
   },
   "inventario/venda-itens.webp": {
-    "width": 950,
-    "height": 293,
-    "hash": "b2331fb99e",
+    "width": 924,
+    "height": 393,
+    "hash": "d2895f2a3b",
     "sources": [
       "components/finance/entries/"
     ]

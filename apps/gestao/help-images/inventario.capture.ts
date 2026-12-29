@@ -67,6 +67,7 @@ test("registrar-venda-da-lojinha: itens vendidos", async ({ signIn }) => {
   await items.getByLabel("Quantidade").fill("2");
   await shoot(page, "inventario/venda-itens", {
     around: [line],
+    padding: 0,
     marks: [
       { at: items.getByRole("combobox", { name: "Item" }), side: "left" },
       { at: items.getByLabel("Quantidade"), side: "start" },

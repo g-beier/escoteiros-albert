@@ -50,7 +50,8 @@ test("registrar-um-lancamento: rateio e dívida", async ({ signIn }) => {
   await page.getByRole("button", { name: "Adicionar dívida" }).click();
   await fillLine(page, "Dívida 1", "Acampamento de Grupo", "Restante da inscrição", "50,00", "Alice Moreira");
   await shoot(page, "financeiro/lancamento-divida", {
-    around: [page.getByRole("group", { name: "Dívida 1", exact: true })],
+    around: [page.getByText("Rateio por rubricas"), page.getByText("✓ Valores conferem")],
+    padding: 20,
     sources: ENTRY,
   });
 });

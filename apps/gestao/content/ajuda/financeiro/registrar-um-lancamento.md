@@ -29,7 +29,7 @@ Use quando um só pagamento cobre finalidades diferentes, como mensalidade e ins
 
 Só dá para salvar quando a soma do rateio é igual ao valor total.
 
-![Lançamento de R$ 75,00 dividido em mensalidade e inscrição no acampamento.](imagens/lancamento-rateio.webp "1. Valor que passou pela conta. 2. Uma linha para cada rubrica. 3. A soma fecha, e já dá para salvar.")
+![Lançamento de R$ 75,00 dividido em mensalidade e inscrição no acampamento.](imagens/lancamento-rateio.webp "1. Valor que passou pela conta. 2. Uma linha para cada rubrica; a escolhida abre ao lado. 3. A soma fecha, e já dá para salvar.")
 
 ## Quando só parte foi paga
 
@@ -37,7 +37,7 @@ Só dá para salvar quando a soma do rateio é igual ao valor total.
 2. Clique em **Adicionar dívida** e preencha a **Rubrica**, a **Descrição**, o **Associado** que fica devendo e o **Valor** que falta.
 3. Salve. A parte que falta aparece em [**Devedores**](/financeiro/mensalidades/devedores) e não entra no caixa.
 
-![Linha de dívida com rubrica, descrição, associado e valor.](imagens/lancamento-divida.webp "A linha de dívida fica em vermelho, separada do rateio.")
+![Rateio com duas rubricas pagas e uma dívida aberta ao lado, com rubrica, descrição, valor e associado.](imagens/lancamento-divida.webp "A dívida fica na mesma lista, como fora do caixa, e não entra na soma do rateio.")
 
 Se nada foi pago, deixe o valor total vazio, preencha só a linha de dívida e clique em **Lançar dívida**. Para receber depois, siga [como cobrar e receber uma dívida](cobrar-e-receber-uma-divida.md).
 
