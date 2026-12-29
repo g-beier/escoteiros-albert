@@ -16,29 +16,29 @@ Hoje cada lançamento é digitado à mão. Queremos:
 
 ## Conceitos
 
-| Termo | O que é |
-|---|---|
-| **Conta** | Onde o dinheiro está: conta corrente, poupança, caixa (dinheiro em espécie), maquininha. Tem saldo inicial e data de início. |
-| **Forma de pagamento** | Como o dinheiro se moveu (PIX, boleto, cartão, dinheiro). Ganha uma **conta padrão** (ex.: PIX → Conta corrente; Dinheiro → Caixa). |
+| Termo                    | O que é                                                                                                                                                                                                                                                                         |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Conta**                | Onde o dinheiro está: conta corrente, poupança, caixa (dinheiro em espécie), maquininha. Tem saldo inicial e data de início.                                                                                                                                                    |
+| **Forma de pagamento**   | Como o dinheiro se moveu (PIX, boleto, cartão, dinheiro). Ganha uma **conta padrão** (ex.: PIX → Conta corrente; Dinheiro → Caixa).                                                                                                                                             |
 | **Perfil de importação** | Template, montado pelo usuário, que diz como ler o arquivo de um banco: linha do cabeçalho, separador, formatos e o papel de cada coluna. Vale para o grupo inteiro; serve de pré-preenchimento e pode ser ajustado em qualquer importação, e o ajuste atualiza o perfil salvo. |
-| **Linha do extrato** | Uma linha importada do banco: data, histórico, contraparte, valor, ID do banco. É o "fato" do banco e não é editada. |
-| **Lançamento** | O que já existe: data, nome, forma, total, rateio por rubricas. Passa a ter `conta`. |
-| **Conciliação** | Vínculo entre linhas do extrato e lançamentos da mesma conta cujas somas batem. |
+| **Linha do extrato**     | Uma linha importada do banco: data, histórico, contraparte, valor, ID do banco. É o "fato" do banco e não é editada.                                                                                                                                                            |
+| **Lançamento**           | O que já existe: data, nome, forma, total, rateio por rubricas. Passa a ter `conta`.                                                                                                                                                                                            |
+| **Conciliação**          | Vínculo entre linhas do extrato e lançamentos da mesma conta cujas somas batem.                                                                                                                                                                                                 |
 
 ## Formatos observados (amostras de 2026-11)
 
 Cada banco exporta um CSV diferente; nem o OFX é uniforme. Por isso a importação é guiada por **perfis montados pelo usuário**, e não por um parser fixo por banco.
 
-| | Mercado Pago (CSV) | Cora (CSV) | OFX (Nubank, Itaú) |
-|---|---|---|---|
-| Codificação | UTF-8 | UTF-8 | UTF-8, mesmo quando o header declara `USASCII`/`1252` (Itaú) — o header não é confiável |
-| Estrutura | Bloco de resumo (saldo inicial, créditos, débitos, saldo final), linha em branco, depois a tabela | Tabela direta | SGML 1.02, com tags fechadas (Nubank) ou sem fechamento (Itaú) |
-| Separador / decimal | `;` / `1.234,56` | `,` / `1234.56` (às vezes sem casas: `-150`) | — / `1234.56` |
-| Data | `DD-MM-AAAA` | `DD/MM/AAAA` | `AAAAMMDDhhmmss[-3:BRT]` |
-| Sinal | Valor com sinal | Valor com sinal + coluna redundante `DÉBITO`/`CRÉDITO` | `TRNAMT` com sinal + `TRNTYPE` |
-| Tipo e contraparte | Na mesma coluna: `Pix recebido FULANO`, `Pagamento de conta X` | Colunas separadas: `Transação`, `Identificação` | No `MEMO`: rico no Nubank (`Tipo - Nome - CPF/CNPJ - Banco`), truncado no Itaú (`PIX TRANSF MARCIA 14 08`) |
-| ID do banco | `REFERENCE_ID`, único | Não tem | `FITID`: UUID no Nubank; no Itaú é `data + sequência do dia`, pode mudar entre exportações |
-| Saldo | Por linha + inicial/final no resumo | Não tem | Só final (`LEDGERBAL`); o Itaú às vezes inclui pseudo-transações `SALDO ANTERIOR` e `SALDO TOTAL DISPONÍVEL DIA`, que **não** são movimentos |
+|                     | Mercado Pago (CSV)                                                                                | Cora (CSV)                                             | OFX (Nubank, Itaú)                                                                                                                           |
+| ------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Codificação         | UTF-8                                                                                             | UTF-8                                                  | UTF-8, mesmo quando o header declara `USASCII`/`1252` (Itaú) — o header não é confiável                                                      |
+| Estrutura           | Bloco de resumo (saldo inicial, créditos, débitos, saldo final), linha em branco, depois a tabela | Tabela direta                                          | SGML 1.02, com tags fechadas (Nubank) ou sem fechamento (Itaú)                                                                               |
+| Separador / decimal | `;` / `1.234,56`                                                                                  | `,` / `1234.56` (às vezes sem casas: `-150`)           | — / `1234.56`                                                                                                                                |
+| Data                | `DD-MM-AAAA`                                                                                      | `DD/MM/AAAA`                                           | `AAAAMMDDhhmmss[-3:BRT]`                                                                                                                     |
+| Sinal               | Valor com sinal                                                                                   | Valor com sinal + coluna redundante `DÉBITO`/`CRÉDITO` | `TRNAMT` com sinal + `TRNTYPE`                                                                                                               |
+| Tipo e contraparte  | Na mesma coluna: `Pix recebido FULANO`, `Pagamento de conta X`                                    | Colunas separadas: `Transação`, `Identificação`        | No `MEMO`: rico no Nubank (`Tipo - Nome - CPF/CNPJ - Banco`), truncado no Itaú (`PIX TRANSF MARCIA 14 08`)                                   |
+| ID do banco         | `REFERENCE_ID`, único                                                                             | Não tem                                                | `FITID`: UUID no Nubank; no Itaú é `data + sequência do dia`, pode mudar entre exportações                                                   |
+| Saldo               | Por linha + inicial/final no resumo                                                               | Não tem                                                | Só final (`LEDGERBAL`); o Itaú às vezes inclui pseudo-transações `SALDO ANTERIOR` e `SALDO TOTAL DISPONÍVEL DIA`, que **não** são movimentos |
 
 Consequências:
 
@@ -72,23 +72,23 @@ Conteúdo do perfil (`settings`):
 
 ```jsonc
 {
-  "encoding": "utf-8",            // ou "latin1"
+  "encoding": "utf-8", // ou "latin1"
   "delimiter": ";",
-  "headerRow": 4,                 // linhas antes são ignoradas (ex.: resumo do Mercado Pago)
+  "headerRow": 4, // linhas antes são ignoradas (ex.: resumo do Mercado Pago)
   "dateFormat": "DD-MM-YYYY",
-  "decimal": "comma",             // "comma" = 1.234,56 | "dot" = 1234.56
+  "decimal": "comma", // "comma" = 1.234,56 | "dot" = 1234.56
   "columns": {
     "date": "RELEASE_DATE",
-    "amount": "TRANSACTION_NET_AMOUNT",       // ou "credit" + "debit"
-    "nature": null,                            // coluna C/D quando o valor vem sempre positivo
-    "debitValues": [],                         // textos que indicam saída, ex.: ["DÉBITO", "D"]
-    "description": ["TRANSACTION_TYPE"],      // uma ou mais colunas, concatenadas
-    "counterparty": null,                      // coluna própria (ex.: "Identificação" no Cora)
+    "amount": "TRANSACTION_NET_AMOUNT", // ou "credit" + "debit"
+    "nature": null, // coluna C/D quando o valor vem sempre positivo
+    "debitValues": [], // textos que indicam saída, ex.: ["DÉBITO", "D"]
+    "description": ["TRANSACTION_TYPE"], // uma ou mais colunas, concatenadas
+    "counterparty": null, // coluna própria (ex.: "Identificação" no Cora)
     "externalId": "REFERENCE_ID",
-    "balance": "PARTIAL_BALANCE"
+    "balance": "PARTIAL_BALANCE",
   },
   "kindPrefixes": ["Pix recebido", "Pix enviado", "Pagamento com Pix", "Pagamento de conta"],
-  "ignoreIf": ["SALDO ANTERIOR", "SALDO TOTAL DISPONÍVEL DIA"]
+  "ignoreIf": ["SALDO ANTERIOR", "SALDO TOTAL DISPONÍVEL DIA"],
 }
 ```
 
@@ -102,19 +102,20 @@ Conteúdo do perfil (`settings`):
    - **Leitura do arquivo**, com sugestões automáticas que o usuário corrige: codificação (UTF-8, senão Latin-1), separador (o que dá número de colunas mais constante), linha do cabeçalho (primeira linha a partir da qual o número de colunas estabiliza), formato de data e separador decimal (inferidos das amostras).
    - **Grade de pré-visualização** com as primeiras linhas e, sobre cada coluna, um seletor de papel:
 
-     | Papel | Obrigatório | Observação |
-     |---|---|---|
-     | Data | sim | |
-     | Valor | sim* | com sinal |
-     | Crédito / Débito | sim* | duas colunas, alternativa a Valor |
-     | Natureza (C/D) | — | dá o sinal quando o valor vem sempre positivo; o usuário informa qual texto significa saída |
-     | Descrição | sim | pode marcar várias colunas, que são concatenadas |
-     | Contraparte | — | coluna própria |
-     | ID do banco | — | ajuda no dedup |
-     | Saldo | — | permite validar a sequência |
-     | Ignorar | — | padrão |
+     | Papel            | Obrigatório | Observação                                                                                  |
+     | ---------------- | ----------- | ------------------------------------------------------------------------------------------- |
+     | Data             | sim         |                                                                                             |
+     | Valor            | sim*        | com sinal                                                                                   |
+     | Crédito / Débito | sim*        | duas colunas, alternativa a Valor                                                           |
+     | Natureza (C/D)   | —           | dá o sinal quando o valor vem sempre positivo; o usuário informa qual texto significa saída |
+     | Descrição        | sim         | pode marcar várias colunas, que são concatenadas                                            |
+     | Contraparte      | —           | coluna própria                                                                              |
+     | ID do banco      | —           | ajuda no dedup                                                                              |
+     | Saldo            | —           | permite validar a sequência                                                                 |
+     | Ignorar          | —           | padrão                                                                                      |
 
      \* Valor **ou** Crédito/Débito.
+
    - **Separar tipo e contraparte** (opcional), quando vêm na mesma coluna: o sistema sugere os prefixos que mais se repetem no início da descrição (`Pix recebido`, `Pix enviado`…), o usuário marca os válidos; o prefixo vira o tipo e o restante, a contraparte. Sem regex na interface.
    - **Linhas a ignorar**: textos que, se aparecem na descrição, descartam a linha (pseudo-linhas de saldo).
    - Para OFX não há grade (os campos já têm nome); só tipo/contraparte a partir do `MEMO` e linhas a ignorar.
@@ -145,14 +146,14 @@ Conteúdo do perfil (`settings`):
 
 ### Cenários de importação (`015`)
 
-| Situação | Como o app trata |
-|---|---|
-| **Lançamentos digitados antes**, extrato completo depois | Sugestões por mesmo valor no mesmo dia ou **até 3 dias** de diferença (pix de sexta compensado na segunda), com o nome desempatando. Lançamentos sem conta (**"A definir"**) aparecem como candidatos em qualquer conta e passam para a conta do extrato ao vincular. Um lançamento para várias linhas (N:1) e uma linha para vários lançamentos (1:N) continuam aceitos. |
-| **Extrato parcial, depois o completo** | **Pré-conferência** antes de gravar (`preview_statement_lines`, nada é gravado): cada linha sai como *nova*, *já importada* (mesmo ID OFX + data + valor, ou mesma impressão digital; será pulada) ou *suspeita* (mesma data e valor de uma linha existente que o arquivo não repete, mas ID/histórico diferentes — típico de OFX convertido de novo). Suspeitas ficam desmarcadas; a pessoa marca as que são movimentos distintos. **Órfãs** são linhas já gravadas no período que o arquivo não traz (ex.: pendente que sumiu no extrato completo); as abertas podem ser ignoradas ao importar. Linhas desmarcadas vão com `skip`, para que a numeração de ocorrências da impressão digital siga o arquivo inteiro. |
-| **Muitas linhas viram lançamentos** | Na conciliação, marcar várias linhas (ou "Marcar todas") → **Criar lançamentos**: um lançamento por linha, já conciliado, numa transação (`create_entries_from_statement_lines`, até 500). Histórico = contraparte (editável), forma sugerida pelo histórico/TRNTYPE (com "aplicar a todas"), rubrica automática pelo sinal: entrada → **1 Receitas**, saída → **2 Despesas**, para recategorizar em Lançamentos › Detalhamento. Lançamentos com várias rubricas seguem pelo "Criar lançamento" individual. |
-| **Linhas sem lançamento** (tarifas, transferências entre contas próprias) | **Ignorar** várias linhas de uma vez com o mesmo motivo (`ignore_statement_lines`). |
-| **Lançamentos em "A definir"** (digitados sem conta) | Em Lançamentos › Movimentações, o atalho **N em "A definir"** filtra esses lançamentos; marque vários (ou todos os carregados) e use **Mover para a conta** (`move_ledger_entries_account`, `024`, até 500 por vez). Cada troca é auditada (`ledger_entry.account_changed`, motivo "em lote"). Como em **Trocar conta**, um lançamento conciliado que muda de conta perde o vínculo e as linhas do extrato voltam a ficar abertas; a tela pede confirmação antes. |
-| **Extrato importado na conta errada** (ou para refazer) | **Desfazer importação** em Importações recentes (`delete_statement_import`): apaga as linhas daquela importação e desfaz as conciliações delas; os lançamentos continuam, pendentes. |
+| Situação                                                                  | Como o app trata                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Lançamentos digitados antes**, extrato completo depois                  | Sugestões por mesmo valor no mesmo dia ou **até 3 dias** de diferença (pix de sexta compensado na segunda), com o nome desempatando. Lançamentos sem conta (**"A definir"**) aparecem como candidatos em qualquer conta e passam para a conta do extrato ao vincular. Um lançamento para várias linhas (N:1) e uma linha para vários lançamentos (1:N) continuam aceitos.                                                                                                                                                                                                                                                                                                                                             |
+| **Extrato parcial, depois o completo**                                    | **Pré-conferência** antes de gravar (`preview_statement_lines`, nada é gravado): cada linha sai como _nova_, _já importada_ (mesmo ID OFX + data + valor, ou mesma impressão digital; será pulada) ou _suspeita_ (mesma data e valor de uma linha existente que o arquivo não repete, mas ID/histórico diferentes — típico de OFX convertido de novo). Suspeitas ficam desmarcadas; a pessoa marca as que são movimentos distintos. **Órfãs** são linhas já gravadas no período que o arquivo não traz (ex.: pendente que sumiu no extrato completo); as abertas podem ser ignoradas ao importar. Linhas desmarcadas vão com `skip`, para que a numeração de ocorrências da impressão digital siga o arquivo inteiro. |
+| **Muitas linhas viram lançamentos**                                       | Na conciliação, marcar várias linhas (ou "Marcar todas") → **Criar lançamentos**: um lançamento por linha, já conciliado, numa transação (`create_entries_from_statement_lines`, até 500). Histórico = contraparte (editável), forma sugerida pelo histórico/TRNTYPE (com "aplicar a todas"), rubrica automática pelo sinal: entrada → **1 Receitas**, saída → **2 Despesas**, para recategorizar em Lançamentos › Detalhamento. Lançamentos com várias rubricas seguem pelo "Criar lançamento" individual.                                                                                                                                                                                                           |
+| **Linhas sem lançamento** (tarifas, transferências entre contas próprias) | **Ignorar** várias linhas de uma vez com o mesmo motivo (`ignore_statement_lines`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| **Lançamentos em "A definir"** (digitados sem conta)                      | Em Lançamentos › Movimentações, o atalho **N em "A definir"** filtra esses lançamentos; marque vários (ou todos os carregados) e use **Mover para a conta** (`move_ledger_entries_account`, `024`, até 500 por vez). Cada troca é auditada (`ledger_entry.account_changed`, motivo "em lote"). Como em **Trocar conta**, um lançamento conciliado que muda de conta perde o vínculo e as linhas do extrato voltam a ficar abertas; a tela pede confirmação antes.                                                                                                                                                                                                                                                     |
+| **Extrato importado na conta errada** (ou para refazer)                   | **Desfazer importação** em Importações recentes (`delete_statement_import`): apaga as linhas daquela importação e desfaz as conciliações delas; os lançamentos continuam, pendentes.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 ### ID OFX como agregador
 
@@ -162,40 +163,26 @@ O FITID não é único (o Itaú reaproveita `data + sequência`), nem combinado 
 
 Objetivo: cruzar o que **já foi lançado à mão** com o que **veio do banco**, para que o mesmo movimento não exista duas vezes. Ao confirmar uma importação, o usuário cai direto nesta tela, filtrada pela conta e pelo período do arquivo. Também é acessível pelo menu, por conta e mês.
 
-### Layout em duas colunas
+### Lista e painel (desde 2026-12-29)
 
-```
- Conta: Cora ▾   Período: 01/05/2026 – 31/05/2026          Pendentes: 3 extrato · 2 lançamentos
-
- EXTRATO (importado)                          │ LANÇAMENTOS (já lançados)
- ─────────────────────────────────────────────┼─────────────────────────────────────────────
- ✦ 18/05  Pix enviado  Lucas T. F.   -239,90  ┿ 18/05  Lucas T. F. — material   -239,90  ✦
-   [Aceitar] [Recusar]                        │
- ✦ 18/05  Pix enviado  Comunidade…   -150,00  ┿ 18/05  Aluguel salão           -150,00  ✦
-   [Aceitar] [Recusar]                        │
-   18/05  Pix enviado  Atenante…   -1.311,75  │   20/05  Acampamento — transporte -440,00
-   18/05  Pix enviado  Comunidade…   -600,00  │
-   [Criar lançamento] [Ignorar]               │   [Fora do extrato] [Trocar conta]
- ─────────────────────────────────────────────┼─────────────────────────────────────────────
- ✔ Vinculados (12) ▸                                                     [Aceitar todas (2)]
-```
-
-- **Esquerda — Extrato**: linhas importadas ainda abertas (data, tipo, contraparte, valor).
-- **Direita — Lançamentos**: lançamentos da mesma conta, no período, ainda sem vínculo.
-- Ordenadas por data e valor, para que pares prováveis fiquem na mesma altura.
-- Linhas já vinculadas saem das colunas e vão para uma seção recolhida **Vinculados**, de onde podem ser desfeitas.
+- **Topo**: faixa de seis meses com as pendências de cada um; depois, quantas linhas faltam e os saldos.
+- **Esquerda — Extrato**: todas as linhas do período na ordem do banco, com o filtro Pendentes / Resolvidas / Todas
+  (`?mostrar=`). Cada linha diz em texto a sua situação (sugestão, candidatos, sem lançamento, conciliada, ignorada).
+- **Direita — a linha escolhida**: vincular, criar ou ignorar. Resolveu, abre a próxima. Linha resolvida mostra com o
+  que foi ligada e como desfazer. Várias linhas marcadas usam o mesmo painel. No celular, o painel ocupa o lugar da lista.
+- **Embaixo**: lançamentos sem linha no extrato, sem conta ("A definir") e fora do extrato.
 
 ### Sugestões
 
-- **Fase 3 (regra exata)**: mesmo dia e mesmo valor (com sinal). As duas linhas aparecem lado a lado marcadas como **sugestão** (✦), com **Aceitar** e **Recusar**.
+- **Fase 3 (regra exata)**: mesmo dia e mesmo valor (com sinal). O lançamento já vem marcado no painel da linha, com **Vincular** e **Não é este**.
   - Se houver mais de um candidato com mesmo dia e valor (ex.: várias mensalidades de R$ 20,00 no mesmo dia), não sugere par automático: mostra os candidatos e o usuário escolhe. Nome/contraparte parecido desempata.
-  - **Aceitar todas** confirma de uma vez as sugestões sem ambiguidade.
+  - **Aceitar as do mesmo dia** confirma de uma vez as sugestões sem ambiguidade.
   - Sugestão recusada não volta a aparecer para o mesmo par.
 - **Fase 4 (regra ampliada)**: data a até 3 dias, contraparte parecida com o nome do lançamento, e combinações 1:N (uma linha do extrato = soma de vários lançamentos do mesmo dia).
 
 ### Vincular manualmente
 
-- Selecionar uma ou mais linhas de um lado e uma ou mais do outro (clique ou checkbox); a barra inferior mostra a soma de cada lado e a diferença. **Vincular** só fica disponível quando as somas batem.
+- Escolher uma linha e marcar um ou mais lançamentos, ou marcar várias linhas e um lançamento; o painel mostra a soma e a diferença. **Vincular** só fica disponível quando as somas batem.
 - Vincular significa: "este lançamento **é** esta linha do extrato". Nada é duplicado e nenhum valor é alterado; o lançamento passa a ter status **Conciliado**.
 
 ### Demais ações

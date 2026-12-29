@@ -173,7 +173,9 @@ export async function createEntriesFromLines(items: unknown): Promise<Reconcilia
   return reconcile(async (db) => {
     const count = await reconciliation.createEntriesFromLines(db, parsed.data);
     return {
-      success: `${count} ${count === 1 ? "lançamento criado e conciliado" : "lançamentos criados e conciliados"}. Recategorize em Lançamentos › Detalhamento.`,
+      success: `${count} ${count === 1 ? "lançamento criado e conciliado" : "lançamentos criados e conciliados"}.${
+        parsed.data.every((item) => item.categoryId) ? "" : " Recategorize em Lançamentos › Detalhamento."
+      }`,
     };
   });
 }

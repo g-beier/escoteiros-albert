@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { OptionSelect, type Option } from "@geas/ui/components/option-controls";
 import { FilterBar, FilterField } from "@geas/ui/components/filter-bar";
 import { MonthPicker } from "@/components/shell/month-picker";
+import { useLineView } from "./use-line-view";
 import { isWholeMonth, reconciliationHref, shiftMonth } from "@/lib/finance/reconciliation";
 
 /**
@@ -12,15 +13,20 @@ import { isWholeMonth, reconciliationHref, shiftMonth } from "@/lib/finance/reco
  */
 export function ReconciliationPeriod({ accountId, from, to }: { accountId: string; from: string; to: string }) {
   const router = useRouter();
+  const [mostrar] = useLineView();
   const whole = isWholeMonth({ from, to });
   return (
     <MonthPicker
       month={whole ? from : null}
       href={(month) => {
         const period = shiftMonth({ from: month }, 0);
-        return reconciliationHref({ conta: accountId, de: period.from, ate: period.to });
+        return reconciliationHref({ conta: accountId, de: period.from, ate: period.to, mostrar });
       }}
-      period={{ from, to, onApply: (de, ate) => router.push(reconciliationHref({ conta: accountId, de, ate })) }}
+      period={{
+        from,
+        to,
+        onApply: (de, ate) => router.push(reconciliationHref({ conta: accountId, de, ate, mostrar })),
+      }}
       subject="Período da conciliação"
     />
   );
@@ -39,6 +45,7 @@ export function ReconciliationFilters({
   to: string;
 }) {
   const router = useRouter();
+  const [mostrar] = useLineView();
   return (
     <FilterBar>
       <FilterField label="Conta" htmlFor="rec-account">
@@ -47,7 +54,7 @@ export function ReconciliationFilters({
           value={accountId}
           options={accounts}
           className="w-52"
-          onValueChange={(conta) => conta && router.push(reconciliationHref({ conta, de: from, ate: to }))}
+          onValueChange={(conta) => conta && router.push(reconciliationHref({ conta, de: from, ate: to, mostrar }))}
         />
       </FilterField>
     </FilterBar>
