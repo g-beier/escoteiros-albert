@@ -299,11 +299,6 @@ export async function adults(db: Db, groupId: string): Promise<Adult[]> {
   }));
 }
 
-export type Indicator = { code: string; area: string; text: string };
-export async function indicators(db: Db): Promise<Indicator[]> {
-  return rows<Indicator>(db, (sql) => sql`select code, area, text from public.planning_indicators order by code`);
-}
-
 export async function saveOrganizer(
   db: Db,
   groupId: string,

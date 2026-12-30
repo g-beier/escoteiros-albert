@@ -412,7 +412,7 @@ export function EventFields({
             <Input
               id={id("origins")}
               name="origins"
-              defaultValue={task ? originsInput(task.origins) : ""}
+              defaultValue={task ? originsInput(task.origins) : context.defaultOrigins}
               placeholder="Ex.: calendário"
             />
           </Field>

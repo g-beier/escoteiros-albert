@@ -12,6 +12,8 @@ paths:
   - "apps/gestao/app/*/espacos/**"
   - "apps/gestao/components/bookings/**"
   - "apps/gestao/db/tests/bookings*"
+  - "apps/gestao/db/tests/group_plan*"
+  - "apps/gestao/e2e/group-plan*"
   - "apps/gestao/e2e/bookings*"
 ---
 
@@ -76,3 +78,15 @@ Replaces the Doc 04 spreadsheet. Model, vocabulary and screens: `apps/gestao/doc
 
 - `import_code` (the spreadsheet's Código) is the reimport key, shared by an event and its action. Tracking marks are not imported.
 - Responsibles arrive as text split into pieces, resolved by `task-responsibles.ts`; choices are saved in `task_responsible_aliases`. Converter: `npm run tasks:csv`.
+
+## Plano de Grupo (Doc 02)
+
+- `group_plans` = one plan per year, with that year's actions only; goals carry their own `due_year` (usually the third year) and `verification`. Never edit an old plan to make the new one: create it, which carries over the undue goals (`continues_id`), never the diagnosis.
+- Who edits (`group_plan_for_edit`, mirrored by `canEditPlan`): `rascunho` = `acoes:planejar`; `aprovado` = `acoes:corrigir-plano-de-grupo`; `encerrado` = nobody. Approving, reopening and closing need `acoes:revisar-acoes`.
+- Every change after approval must show up as a diff: a new field of the plan, or of its actions, goes into `group_plan_snapshot` and into `diffPlans`. Snapshots keep person ids, never names (deleting an associate must apply there too).
+- `group_plan_indicators` keeps the indicator text of the time: a draft follows edits to `group_indicators`, an approved plan only by explicit correction.
+- A goal's outcome exists only from its due year on; before that, dated records in `group_plan_goal_results`.
+- Indicators are configuration (Configurações › Indicadores); choosing them happens when creating or correcting a plan. Priority comes from an old survey and shows only there.
+- No goal ↔ action link: they meet through the indicator codes of `task_origins`. Do not add one.
+- Goal highlights are `*text*`, parsed only by `parseStatement` (a piece with a digit is the target, otherwise what is measured); never render the statement as HTML or full Markdown.
+- Catalog indicators are retired, never deleted; own codes are `G01`…, given by the database.

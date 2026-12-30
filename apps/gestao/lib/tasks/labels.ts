@@ -16,14 +16,14 @@ import {
 import { monthName, monthsLabel, optionsLabel, shortRange } from "@/lib/tasks/dates";
 import { BRANCH_COLORS } from "@/lib/associates/reports";
 
-/** "A", "A e B", "A, B e C" (como a planilha: "Presidente, DME e chefias"). */
+/** "A", "A e B", "A, B e C" (como a planilha: "Presidente, DME e Chefias"). */
 export function joinPt(items: string[]): string {
   const list = items.filter(Boolean);
   if (list.length <= 1) return list[0] ?? "";
   return `${list.slice(0, -1).join(", ")} e ${list[list.length - 1]}`;
 }
 
-/** "Presidente, DME e chefias"; sem responsável (marcado a definir), "A definir". */
+/** "Presidente, DME e Chefias"; sem responsável (marcado a definir), "A definir". */
 export const responsiblesLabel = (responsibles: Pick<Responsible, "label">[]) =>
   responsibles.length ? joinPt(responsibles.map((r) => r.label)) : "A definir";
 
@@ -92,15 +92,16 @@ export function originsLabel(origins: TaskOrigin[]): string {
   return parts.join(" · ");
 }
 
-/** Lê o campo de origem digitado: "059, 070; calendário; Doc01" → origens. Códigos de 1 a 3 dígitos viram 3. */
+/** Lê o campo de origem digitado: "059, 070; calendário; Doc01" → origens. Códigos de 1 a 3 dígitos viram 3; g1 vira G01 (do grupo). */
 export function parseOrigins(text: string): TaskOrigin[] {
   const out: TaskOrigin[] = [];
   const seen = new Set<string>();
-  for (const raw of text.split(/[;,()\n]+|\s-\s|-(?=\d)/)) {
+  for (const raw of text.split(/[;,()\n]+|\s-\s|-(?=g?\d)/i)) {
     const part = raw.trim();
     if (!part) continue;
     let origin: TaskOrigin;
     if (/^\d{1,3}$/.test(part)) origin = { kind: "indicador", code: part.padStart(3, "0") };
+    else if (/^g\d{1,2}$/i.test(part)) origin = { kind: "indicador", code: `G${part.slice(1).padStart(2, "0")}` };
     else if (/^calend[aá]rio$/i.test(part)) origin = { kind: "calendario" };
     else origin = { kind: "documento", label: part.slice(0, 40) };
     const key = origin.kind === "indicador" ? origin.code : origin.kind === "documento" ? `d:${origin.label}` : "c";

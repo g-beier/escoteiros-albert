@@ -102,7 +102,11 @@ export const PERMISSION_GROUPS: { title: string; items: Partial<Record<Permissio
       "acoes:revisar-acoes": { label: "Revisar", help: "Sem esta, o que a pessoa grava fica para revisar." },
       "acoes:planejar": {
         label: "Planejar o ano",
-        help: "Plano, supersábados, local dos sábados e seção de serviço.",
+        help: "Plano do ano, supersábados, local dos sábados, seção de serviço, indicadores e o Plano de Grupo em rascunho.",
+      },
+      "acoes:corrigir-plano-de-grupo": {
+        label: "Corrigir o Plano de Grupo aprovado",
+        help: "Mudar indicadores, diagnóstico e metas depois da aprovação. O que muda fica sinalizado.",
       },
       "acoes:configurar": { label: "Configurar", help: "Áreas, órgãos, cores e ordem." },
     },

@@ -358,7 +358,11 @@ export function planTaskEvents(file: ReadFile, ctx: Ctx): PlannedFile {
         location: merged.location,
         theme: merged.theme,
         section_ids: ids,
-        ...(bool(v, "superSaturday") !== undefined ? { super_saturday: bool(v, "superSaturday") } : {}),
+        // "não" só tira o supersábado do mês se este evento era dele: os de fora do grupo no mesmo dia saem "não" na
+        // exportação e não podem desfazer o que veio de acoes-plano.csv
+        ...(bool(v, "superSaturday") === true || (bool(v, "superSaturday") === false && current?.superSaturday)
+          ? { super_saturday: bool(v, "superSaturday") }
+          : {}),
         registration_until: merged.registrationUntil,
         link: merged.link,
         notes: merged.notes,

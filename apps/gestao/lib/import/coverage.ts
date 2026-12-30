@@ -37,8 +37,6 @@ export const IGNORED_COLUMNS = [
 
 const USERS = "Usuários e acessos não vão no ZIP: o banco novo cadastra os seus em /usuarios (decisão de 2026-12-14).";
 const RECEIPTS = "Recibos ficam de fora (decisão de 2026-12-14): emitidos de novo no banco novo, se preciso.";
-const TRAINING =
-  "Plano de formação sem arquivo de importação (decisão de 2026-12-22): preenchido na tela e em PDF (Doc 19).";
 const OFX = "Extrato OFX e conciliação ficam de fora: o extrato é importado de novo do banco.";
 
 export const COVERAGE: Record<string, Coverage> = {
@@ -58,12 +56,6 @@ export const COVERAGE: Record<string, Coverage> = {
     status: "fora",
     reason: "O que aparece no site é escolhido de novo no banco novo (nasce desligado).",
   },
-  "public.training_profiles": { status: "fora", reason: TRAINING },
-  "public.training_lines": { status: "fora", reason: TRAINING },
-  "public.training_needs": { status: "fora", reason: TRAINING },
-  "public.training_courses": { status: "fora", reason: TRAINING },
-  "public.training_participations": { status: "fora", reason: TRAINING },
-  "public.training_need_events": { status: "fora", reason: TRAINING },
   "public.client_submissions": { status: "fora", reason: "Controle técnico da fila sem sinal (reenvios)." },
   "public.donation_receipts": { status: "fora", reason: RECEIPTS },
   "public.donation_signatures": { status: "fora", reason: RECEIPTS },
@@ -71,11 +63,6 @@ export const COVERAGE: Record<string, Coverage> = {
   "public.entry_attachments": {
     status: "fora",
     reason: "Os anexos são arquivos no Blob Storage (recurso desligado).",
-  },
-  "public.entry_sale_items": { status: "fora", reason: "Itens vendidos da Lojinha nos lançamentos ficam de fora." },
-  "public.entry_sale_draws": {
-    status: "fora",
-    reason: "Baixas das vendas da Lojinha ficam de fora (seguem os itens).",
   },
   "public.statement_imports": { status: "fora", reason: OFX },
   "public.statement_lines": { status: "fora", reason: OFX },
@@ -127,18 +114,21 @@ export const COVERAGE: Record<string, Coverage> = {
   "public.attendance_sessions": {
     status: "exportado",
     rank: { column: "position", within: ["day"] },
-    ignore: ["event_id", "event_year", "date_revision"],
-    note: "O CSV exporta lançamentos com data e renumera as posições. Vínculos com eventos e lançamentos sem data ficam fora.",
+    ignore: ["date_revision"],
+    note: "Contador interno de mudanças da data. O vínculo com o evento vai em frequencia-previsao.csv.",
   },
-  "public.attendance_adult_forecasts": {
-    status: "fora",
-    reason: "Respostas da previsão ainda não têm exportação CSV.",
-  },
+  "public.attendance_adult_forecasts": { status: "exportado" },
   "public.attendance_youth_marks": { status: "exportado" },
   "public.attendance_adult_marks": { status: "exportado" },
   "public.attendance_section_off": { status: "exportado" },
   "public.attendance_periods": { status: "exportado" },
   "public.attendance_settings": { status: "exportado" },
+  "public.training_profiles": { status: "exportado" },
+  "public.training_lines": { status: "exportado" },
+  "public.training_needs": { status: "exportado" },
+  "public.training_need_events": { status: "exportado" },
+  "public.training_courses": { status: "exportado" },
+  "public.training_participations": { status: "exportado" },
 
   // ── Inventário ───────────────────────────────────────────────────────────────────────────────────────────────────
   "public.inventory_families": { status: "exportado" },
@@ -160,10 +150,12 @@ export const COVERAGE: Record<string, Coverage> = {
   "public.payment_methods": { status: "exportado" },
   "public.ledger_entries": {
     status: "exportado",
-    ignore: ["document"],
-    note: "Documento antigo do lançamento: o documento vive em cada rateio (entry_splits.document), que vai.",
+    ignore: ["document", "outside_statement"],
+    note: "Fora do extrato: marca da conciliação, que não vai no ZIP. Documento antigo do lançamento: o documento vive em cada rateio (entry_splits.document), que vai.",
   },
   "public.entry_splits": { status: "exportado" },
+  "public.entry_sale_items": { status: "exportado" },
+  "public.entry_sale_draws": { status: "exportado" },
   "public.fee_settings": { status: "exportado" },
   "public.fee_year_settings": { status: "exportado" },
   "public.fee_associate_prices": { status: "exportado" },
@@ -194,12 +186,31 @@ export const COVERAGE: Record<string, Coverage> = {
   "public.task_stages": { status: "exportado" },
   "public.task_checks": { status: "exportado" },
   "public.task_spaces": { status: "exportado" },
+  "public.group_indicators": { status: "exportado" },
+  "public.group_plans": { status: "exportado" },
+  "public.group_plan_indicators": { status: "exportado" },
+  "public.group_plan_goal_results": { status: "exportado" },
+  "public.group_plan_versions": {
+    status: "fora",
+    reason: "Versões do Plano de Grupo (base da aba Alterações): fotografia interna com ids; o plano atual vai no ZIP.",
+  },
+  "public.group_plan_goals": {
+    status: "exportado",
+    ignore: ["position"],
+    note: "A ordem das metas é a do arquivo; os números da posição são refeitos sem buracos.",
+  },
+  "public.group_plan_goal_indicators": {
+    status: "exportado",
+    ignore: ["plan_id"],
+    note: "Repete o plano da meta (chave composta); o plano ganha id novo.",
+  },
   "public.task_space_bookings": { status: "exportado" },
 };
 
 /** Tabelas sem `group_id`: como achar as linhas do grupo (coluna → tabela que tem o grupo). */
 export const GROUP_SCOPE: Record<string, { column: string; parent: string }> = {
   "public.entry_splits": { column: "entry_id", parent: "public.ledger_entries" },
+  "public.attendance_adult_forecasts": { column: "session_id", parent: "public.attendance_sessions" },
   "public.fee_record_splits": { column: "fee_record_id", parent: "public.fee_records" },
   "public.revenue_invoice_group_categories": { column: "invoice_group_id", parent: "public.revenue_invoice_groups" },
   "public.reconciliation_links": { column: "statement_line_id", parent: "public.statement_lines" },

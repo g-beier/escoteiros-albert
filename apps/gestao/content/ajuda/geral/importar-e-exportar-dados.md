@@ -5,7 +5,7 @@ module: geral
 order: 7
 ---
 
-A tela fica em **menu da conta › Administração ›** [**Importar dados**](/importar). Só aparece para quem tem permissão de importar: quem pode mudar materiais, revisar, configurar e definir preços no Inventário, quem pode revisar, movimentar e configurar tudo no Associados, inclusive controle e frequência, quem pode mudar em lote e configurar tudo no Financeiro, inclusive mensalidades e dívidas, e quem pode mudar, revisar, planejar e configurar tudo nas Ações e nos espaços. Cada um importa só os arquivos dos seus módulos.
+A tela fica em **menu da conta › Administração ›** [**Importar dados**](/importar). Só aparece para quem tem permissão de importar: quem pode mudar materiais, revisar, configurar e definir preços no Inventário, quem pode revisar, movimentar e configurar tudo no Associados, inclusive controle e frequência, quem pode mudar em lote e configurar tudo no Financeiro, inclusive mensalidades e dívidas, e quem pode mudar, revisar, planejar e configurar tudo nas Ações e nos espaços. Cada um importa só os arquivos dos seus módulos. Os de formação pedem também editar o plano de formação, e o de previsão, responder a presença por outros.
 
 Para o extrato do banco, siga [importar e conciliar o extrato do mês](../financeiro/conciliar-o-mes.md).
 
@@ -16,7 +16,7 @@ Para o extrato do banco, siga [importar e conciliar o extrato do mês](../financ
 
 Os arquivos têm dados pessoais, inclusive de jovens. Guarde-os em lugar protegido, não envie por grupos de mensagem e apague-os depois de usar.
 
-O ZIP não traz usuários, extratos e conciliação, recibos, anexos, itens das vendas da Lojinha, plano de formação nem histórico de alterações.
+O ZIP não traz usuários, extratos e conciliação, recibos, anexos nem histórico de alterações.
 
 ## Preparar a planilha
 
@@ -26,11 +26,12 @@ O ZIP não traz usuários, extratos e conciliação, recibos, anexos, itens das 
 
 O **Contrato (.md)** explica cada coluna. Entregue-o junto com a planilha a quem for converter os dados.
 
-Uma célula vazia mantém o que já está no Gestão. Três casos são diferentes:
+Uma célula vazia mantém o que já está no Gestão. Quatro casos são diferentes:
 
 - **Inventário:** os arquivos substituem o inventário inteiro. Envie todos juntos, com a lista completa. Depois que houver movimentações registradas no Gestão, essa importação não é mais aceita.
 - **Movimentações e vida escoteira dos associados:** as linhas de uma pessoa substituem as que ela já tem. Envie o histórico completo de cada pessoa que estiver no arquivo.
-- **Lançamentos:** o arquivo só cria lançamentos. Não corrige os que existem.
+- **Plano de formação:** as linhas e as necessidades de uma pessoa substituem as que ela já tem. Envie todas as dela.
+- **Lançamentos e itens vendidos da Lojinha:** os arquivos só criam. Não corrigem os que existem, e a venda importada não dá baixa no estoque.
 
 ## Importar
 

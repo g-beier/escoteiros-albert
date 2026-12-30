@@ -166,6 +166,17 @@ async function tableInfo(sql: Sql, table: string): Promise<TableInfo> {
       join pg_attribute a on a.attrelid = i.indrelid and a.attnum = any(i.indkey)
       where i.indrelid = ${table}::regclass and i.indisprimary order by array_position(i.indkey, a.attnum)`
   ).map((row) => row.name);
+  // sem chave primária (training_lines), vale a restrição de unicidade
+  if (!key.length)
+    key.push(
+      ...(
+        await sql<{ name: string }[]>`
+          select a.attname as name from (select conkey from pg_constraint where conrelid = ${table}::regclass
+            and contype = 'u' order by conname limit 1) c
+          cross join lateral unnest(c.conkey) with ordinality k(num, place)
+          join pg_attribute a on a.attrelid = ${table}::regclass and a.attnum = k.num order by k.place`
+      ).map((row) => row.name),
+    );
   // em chaves compostas ((group_id, x) → (group_id, id), (x, ramo) → (id, ramo)) vale a coluna que aponta para o id
   const fks = await sql<{ name: string; ref: string }[]>`
     select a.attname as name, c.confrelid::regclass::text as ref from pg_constraint c

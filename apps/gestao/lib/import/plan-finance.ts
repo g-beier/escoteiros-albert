@@ -1,6 +1,6 @@
 import { ACCOUNT_KIND_CHOICES, FEE_DUE_RULE_CHOICES, FEE_STATUS_CHOICES } from "@/lib/import/contract";
 import type { ReadFile } from "@/lib/import/read";
-import type { StateDebt } from "@/lib/import/state";
+import type { StateDebt, StateSaleItem } from "@/lib/import/state";
 import { nameKey } from "@/lib/import/values";
 import {
   citedPerson,
@@ -624,6 +624,84 @@ export function planDebts(file: ReadFile, ctx: PlanContext): PlannedFile {
       amount,
       description: str(v, "description"),
       ...(feeMonth ? { feeMonth } : {}),
+    });
+  }
+  return plan;
+}
+
+// lojinha-vendas.csv --------------------------------------------------------------------------------------------------
+
+export function planSaleItems(file: ReadFile, ctx: PlanContext): PlannedFile {
+  const plan = emptyPlan(file);
+  const finance = ctx.state.finance;
+  const signature = (item: Pick<StateSaleItem, "split" | "material" | "variant" | "quantity" | "price">) =>
+    [item.split ?? "", nameKey(item.material), nameKey(item.variant ?? ""), item.quantity, item.price].join("|");
+  const sold = new Map<string, string[]>();
+  for (const item of finance.sales ?? []) {
+    const owner = (item.entryId ?? item.debtId)!;
+    sold.set(owner, [...(sold.get(owner) ?? []), signature(item)]);
+  }
+  const withItems = new Set(sold.keys());
+  const rows = file.rows.map((row) => {
+    const v = row.values;
+    const errors = [...row.errors];
+    const entryId = str(v, "entryId");
+    const debtId = str(v, "debtId");
+    const owner = entryId ?? debtId;
+    if (!entryId === !debtId) errors.push("informe o lançamento id ou a dívida id (só um)");
+    if (debtId && v.split !== undefined) errors.push("rateio só vale com lançamento id");
+    if (entryId && !finance.entries.some((entry) => entry.id === entryId) && !ctx.entryIds.has(entryId))
+      errors.push("lançamento não encontrado (envie lancamentos.csv junto)");
+    if (debtId && !ctx.debtIds.has(debtId)) errors.push("dívida não encontrada (envie dividas.csv junto)");
+    return { row, v, errors, entryId, debtId, owner };
+  });
+  // a venda entra inteira ou não entra: os itens de uma rubrica somam o valor dela
+  const broken = new Set(rows.flatMap((item) => (item.errors.length && item.owner ? [item.owner] : [])));
+  for (const { row, v, errors, entryId, debtId, owner } of rows) {
+    const material = str(v, "material") ?? "";
+    const variant = str(v, "variant") ?? null;
+    const quantity = v.quantity as number | undefined;
+    const price = v.price as number | undefined;
+    const label = `${quantity ?? ""} × ${[material, variant].filter(Boolean).join(" · ")}`;
+    if (!errors.length && owner && broken.has(owner)) errors.push("outra linha da mesma venda tem erro");
+    if (errors.length || !owner || quantity === undefined || price === undefined) {
+      plan.rows.push(errorRow(row, label, errors));
+      continue;
+    }
+    const split = entryId ? ((v.split as number | undefined) ?? 1) : null;
+    if (withItems.has(owner)) {
+      const left = sold.get(owner)!;
+      const at = left.indexOf(signature({ split, material, variant, quantity, price }));
+      if (at >= 0) left.splice(at, 1);
+      plan.rows.push({
+        line: row.line,
+        action: "igual",
+        label,
+        changes: [],
+        errors: [],
+        warnings: at >= 0 ? [] : ["a venda já tem itens no app: não muda"],
+      });
+      continue;
+    }
+    plan.rows.push({
+      line: row.line,
+      action: "nova",
+      label,
+      changes: [{ field: "item", before: "", after: `${label} a ${money(price)}` }],
+      errors: [],
+      warnings: [],
+    });
+    plan.payload.push({
+      line: row.line,
+      ...(entryId ? { entryId, split } : { debtId }),
+      material,
+      location: str(v, "location"),
+      ...(variant ? { variant } : {}),
+      ...(str(v, "condition") ? { condition: str(v, "condition") } : {}),
+      ...(str(v, "expires") ? { expires: str(v, "expires") } : {}),
+      ...(v.unitValue !== undefined ? { unitValue: v.unitValue } : {}),
+      quantity,
+      price,
     });
   }
   return plan;

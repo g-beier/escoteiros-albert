@@ -3,7 +3,7 @@ import { todayISO } from "@/lib/associates/model";
 import { fileSpec } from "@/lib/import/contract";
 import { EXPORTABLE } from "@/lib/import/export";
 import { recordExport } from "@/lib/server/exports";
-import { ExportSource, canExport, exportCsv } from "@/lib/server/import";
+import { ExportSource, canExportFile, exportCsv } from "@/lib/server/import";
 import { memberOrError } from "@/lib/server/session";
 
 /**
@@ -13,7 +13,7 @@ import { memberOrError } from "@/lib/server/session";
 export async function GET() {
   const member = await memberOrError();
   if ("error" in member) return new Response(member.error, { status: 403 });
-  const kinds = EXPORTABLE.filter((kind) => canExport(member, fileSpec(kind).module));
+  const kinds = EXPORTABLE.filter((kind) => canExportFile(member, kind));
   if (!kinds.length) return new Response("Você não tem permissão para exportar dados.", { status: 403 });
   const source = new ExportSource(member.db, member.groupId);
   const files: Record<string, Uint8Array> = {};

@@ -21,10 +21,11 @@ export const canEditTask = (viewer: TaskViewer, task: Owned & { kind: string }) 
 export const canEditEvent = (viewer: TaskViewer, event: Owned) =>
   canEditOwn(viewer, event) || (viewer.can("acoes:criar") && viewer.can("acoes:editar-eventos"));
 
-export type SettingsTab = "plano" | "areas" | "orgaos" | "historico";
+export type SettingsTab = "plano" | "indicadores" | "areas" | "orgaos" | "historico";
 
 export const SETTINGS_LABELS: Record<SettingsTab, string> = {
   plano: "Plano do ano",
+  indicadores: "Indicadores",
   areas: "Áreas",
   orgaos: "Órgãos",
   historico: "Histórico",
@@ -35,6 +36,7 @@ export function permittedSettings({ can }: Pick<TaskViewer, "can">): SettingsTab
   const configures = can("acoes:configurar");
   return [
     can("acoes:planejar") && "plano",
+    can("acoes:planejar") && "indicadores",
     configures && "areas",
     configures && "orgaos",
     can("historico:ver") && can("acoes:ver") && "historico",

@@ -1,6 +1,12 @@
 import { NEW_AREA_PREFIX } from "@/lib/import/task-responsibles";
 import { FILL_COLORS, isFillColor } from "@geas/ui/lib/fill-colors";
 import {
+  planGroupIndicators,
+  planGroupPlanGoals,
+  planGroupPlanResults,
+  planGroupPlans,
+} from "@/lib/import/plan-group-plan";
+import {
   planTaskAreas,
   planTaskBookings,
   planTaskChecks,
@@ -17,6 +23,7 @@ import {
   planFeePeople,
   planFeeRecords,
   planPaymentMethods,
+  planSaleItems,
 } from "@/lib/import/plan-finance";
 import {
   aliasRows,
@@ -52,7 +59,13 @@ import type {
   StateStatus,
 } from "@/lib/import/state";
 import { cleanText, nameKey, parseControlCell, type ControlCell } from "@/lib/import/values";
-import { planAdultAttendance, planAttendanceConfig, planYouthAttendance } from "@/lib/import/plan-attendance";
+import {
+  planAdultAttendance,
+  planAttendanceConfig,
+  planAttendanceForecast,
+  planYouthAttendance,
+} from "@/lib/import/plan-attendance";
+import { planTraining, planTrainingCourses, planTrainingNeeds } from "@/lib/import/plan-training";
 import { planTaskEvents, planTasks, type PlannedTask, type PlannedTaskEvent } from "@/lib/import/plan-tasks";
 
 /**
@@ -179,6 +192,14 @@ export class PlanContext {
   readonly financeMethods = new Map<string, { name: string; active: boolean }>();
   /** Ids de dívida conhecidos: do app, de dividas.csv e das linhas de dívida de lancamentos.csv. */
   readonly debtIds = new Set<string>();
+  /** Ids de lançamento criados por lancamentos.csv do envio. */
+  readonly entryIds = new Set<string>();
+  /** Indicadores de indicadores.csv do envio (código → texto) e os de cada plano (`2027|059`; `2027|` = só o plano). */
+  readonly indicatorCodes = new Set<string>();
+  readonly indicatorTexts = new Map<string, { area: string; text: string }>();
+  readonly groupPlanCodes = new Set<string>();
+  /** Metas de plano-metas.csv do envio que têm id. */
+  readonly goalIds = new Set<string>();
   /** Meses de mensalidade marcados (`pessoa|AAAA-MM-01`), do app e de mensalidades.csv. */
   readonly feeMonths = new Set<string>();
   /** Ações de acoes.csv do envio, espaços de acoes-espacos.csv e siglas de acoes-areas.csv. */
@@ -636,6 +657,12 @@ export function personPayload(person: PersonRef): Record<string, unknown> {
     ? { personId: person.id }
     : { person: person.name, ...(person.birth ? { personBirth: person.birth } : {}) };
 }
+
+/** Evento citado pelo id: conhecido no app ou no envio. Quem não lê as Ações deixa a conferência para o banco. */
+export const knownEvent = (ctx: PlanContext, id: string) =>
+  !ctx.state.tasks ||
+  ctx.state.tasks.events.some((event) => event.id === id) ||
+  ctx.plannedTaskEvents.some((event) => event.id === id);
 
 export const yesNo = (value: boolean) => (value ? "sim" : "não");
 
@@ -1971,6 +1998,7 @@ function planLedgerEntries(file: ReadFile, ctx: PlanContext): PlannedFile {
       plan.rows.push({ line: first.line, action: "igual", label, changes: [], errors: [], warnings });
       continue;
     }
+    if (id) ctx.entryIds.add(id);
     for (const debtId of newDebts) {
       ctx.debtIds.add(debtId);
       debtIds.add(debtId);
@@ -2026,8 +2054,14 @@ export function tasksWithBatchAdults(ctx: PlanContext) {
       return fresh;
     })
     .map((area) => ({ id: `${NEW_AREA_PREFIX}${area.short}`, short: area.short, name: area.name }));
-  return adults.length || areas.length
-    ? { ...tasks, adults: [...tasks.adults, ...adults], areas: [...tasks.areas, ...areas] }
+  const indicators = [...ctx.indicatorCodes].filter((code) => !tasks.indicators.includes(code));
+  return adults.length || areas.length || indicators.length
+    ? {
+        ...tasks,
+        indicators: [...tasks.indicators, ...indicators],
+        adults: [...tasks.adults, ...adults],
+        areas: [...tasks.areas, ...areas],
+      }
     : tasks;
 }
 
@@ -2045,10 +2079,18 @@ const PLANNERS: Partial<Record<FileKind, Planner>> = {
   "acoes-orgaos": planTaskOrganizers,
   "acoes-areas": planTaskAreas,
   "acoes-espacos": planTaskSpaces,
+  indicadores: planGroupIndicators,
+  "plano-de-grupo": planGroupPlans,
+  "plano-metas": planGroupPlanGoals,
+  "plano-resultados": planGroupPlanResults,
   "acoes-eventos": (file, ctx) => planTaskEvents(file, tasksContext(ctx)),
   acoes: (file, ctx) => planTasks(file, tasksContext(ctx)),
   "acoes-acompanhamento": planTaskChecks,
   "acoes-reservas": planTaskBookings,
+  "frequencia-previsao": planAttendanceForecast,
+  formacao: planTraining,
+  "formacao-necessidades": planTrainingNeeds,
+  "formacao-cursos": planTrainingCourses,
   rubricas: planCategories,
   contas: planAccounts,
   "formas-pagamento": planPaymentMethods,
@@ -2057,6 +2099,7 @@ const PLANNERS: Partial<Record<FileKind, Planner>> = {
   mensalidades: planFeeRecords,
   dividas: planDebts,
   lancamentos: planLedgerEntries,
+  "lojinha-vendas": planSaleItems,
   "inventario-familias": planInventoryFamilies,
   "inventario-divisoes": planInventoryDivisions,
   "inventario-lotes": planInventoryLots,

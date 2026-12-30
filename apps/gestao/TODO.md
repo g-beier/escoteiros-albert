@@ -16,38 +16,23 @@ Tipo e Responsável. Mostrar etiquetas na linha e usar o código nas origens de 
 várias origens aparece em cada grupo correspondente. Considerar indicadores, calendário e documentos
 como o Doc 01 junto com a evolução de `task_origins`.
 
-1. **Indicadores por grupo (CRUD)** — catálogo do gepack (116, áreas Valores … Crescimento,
-   `merged_codes`, dados de apoio) vira a base global; cada grupo recebe a sua cópia editável
-   (`group_indicators`: código, área, texto, ativo, origem catálogo|próprio), semeada como
-   `seed_categories`. Editar, incluir, aposentar (nunca apagar se usado). `task_origins` passa a
-   apontar para o indicador do grupo. Código dos próprios: `G` + 2 dígitos (`G01`, `G02`…, "do grupo";
-   nunca colide com os 3 dígitos do catálogo; o check `^[0-9]{3}$` passa a aceitar os dois formatos).
-2. **Ciclo do plano** — `group_plans` (triênio, ex. 2026–2028; etapas rascunho | avaliação |
-   diagnóstico | metas | aprovado | encerrado). Os `task_plans` anuais pertencem ao ciclo. Seleção
-   de indicadores do ciclo (≈15, máx. 30), herdada do ciclo anterior, com cópia do texto no momento
-   da seleção para comparar ciclos pelo código. Tela `/acoes/plano-de-grupo`, etapas como abas.
-   Aprovação: Administrador do plano = quem pode revisar as ações (Editor+ do Ações).
-3. **Avaliações (quadro de discussão)** — como o Trello de hoje: uma coluna por indicador
+**Feito** (`/acoes/plano-de-grupo`, `docs/acoes/modelo.md`): indicadores por grupo, um plano por ano com metas trienais
+(prazo e forma de verificação por meta, resultados registrados), diagnóstico, ações do ano por indicador, correção do
+plano aprovado com permissão própria, versões com comparação (aba Alterações) e CSV.
+
+Falta:
+
+1. **Avaliações (quadro de discussão)** — como o Trello de hoje: uma coluna por indicador
    selecionado, posts dos adultos (SIM | PARCIAL | NÃO + texto) e comentários. Escotista pode marcar
    o post como "opinião colhida" (jovens/pais da seção X). Material de trabalho: pode ser
    arquivado (só leitura) enquanto o plano está em rascunho; ao consolidar e iniciar o plano,
    é apagado. Não entra no PDF nem na exportação.
-4. **Diagnóstico coletivo** — por indicador: resposta do grupo (SIM | PARCIAL | NÃO) +
-   "situação atual" (texto), decididos no Indaba; ao lado, as contagens dos posts e o diagnóstico
-   do ciclo anterior como referência (nunca copiado). Modo condução para projetar na reunião.
-5. **Metas (trienais)** — ligadas a um ou mais indicadores (N:N), normalmente os PARCIAL/NÃO:
-   enunciado, critério de medição, valor-alvo + unidade de medida, responsável. Sem status
-   durante o ciclo: só ao fim dos 3 anos, para o triênio que passou, atingida | não atingida.
-6. **Rede indicador ↔ meta ↔ ação** — ação anual continua com origem = indicador(es)
-   (`task_origins`), que referencia o indicador diretamente e, por ele, as metas associadas.
-   Sem ligação explícita meta ↔ ação: deriva dos indicadores em comum. Telas: no indicador,
-   diagnóstico + metas + ações do ano; na meta, indicadores e ações que os trabalham com o
-   andamento das marcas; "Nova ação" a partir do indicador.
-7. **Revisão anual e fechamento** — a cada ano: ações do ano seguinte a partir da rede. No fim do
-   triênio: metas atingida | não atingida, nova avaliação e comparação com o diagnóstico anterior.
-8. **Documento** — PDF "Documento 2 - Plano de Grupo" (`ReportDocument`): diagnóstico por área,
-   metas e ações ligadas, sem avaliações individuais. CSV no contrato de `/importar` e no
-   "Exportar tudo" (indicadores do grupo, ciclo, diagnóstico, metas; não as avaliações).
+2. **Condução no Indaba** — ao lado da resposta do grupo, as contagens dos posts e as respostas
+   por seção. Modo para projetar na reunião.
+3. **Rede** — andamento das ações no cartão do indicador.
+4. **Revisão anual** — comparar o diagnóstico e as metas com os do plano do ano anterior.
+5. **Documento** — PDF "Documento 2 - Plano de Grupo" (`ReportDocument`): diagnóstico por área,
+   metas e ações ligadas, sem avaliações individuais.
 
 Regras de sempre: escrita por funções SQL auditadas (`group_plan_*`), RLS por grupo, papéis do
 Ações (Colaborador posta e comenta; Editor seleciona indicadores, conduz diagnóstico e metas,

@@ -2,7 +2,7 @@ import type { NextRequest } from "next/server";
 import { MODULE_NAMES, fileSpec } from "@/lib/import/contract";
 import { isExportable } from "@/lib/import/export";
 import { recordExport } from "@/lib/server/exports";
-import { ExportSource, canExport, exportCsv } from "@/lib/server/import";
+import { ExportSource, canExport, canExportFile, exportCsv } from "@/lib/server/import";
 import { memberOrError } from "@/lib/server/session";
 
 /** GET /importar/exportar/<tipo>: dados atuais no formato do contrato (docs/importacao.md), para corrigir e reimportar. */
@@ -16,6 +16,8 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   const owner = fileSpec(kind).module;
   if (!canExport(member, owner))
     return new Response(`Sem acesso ${owner === "acoes" ? "às" : "ao"} ${MODULE_NAMES[owner]}.`, { status: 403 });
+  if (!canExportFile(member, kind))
+    return new Response(`Você não tem as permissões para exportar ${fileSpec(kind).file}.`, { status: 403 });
   const csv = await exportCsv(new ExportSource(member.db, member.groupId), kind);
   await recordExport(member.db, member.groupId, [fileSpec(kind).file]);
   return new Response(csv, {

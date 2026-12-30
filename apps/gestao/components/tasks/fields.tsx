@@ -178,7 +178,7 @@ export function adultOption(a: { id: string; name: string; nickname?: string | n
   };
 }
 
-const searchKey = (text: string) =>
+export const searchKey = (text: string) =>
   text
     .normalize("NFD")
     .replace(/\p{Diacritic}/gu, "")

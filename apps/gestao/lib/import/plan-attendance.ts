@@ -1,13 +1,15 @@
 import { ADULT_ATTENDANCE_CHOICES, YOUTH_ATTENDANCE_CHOICES } from "@/lib/import/contract";
 import type { ReadFile } from "@/lib/import/read";
-import { EMPTY_ATTENDANCE } from "@/lib/import/state";
+import { EMPTY_ATTENDANCE, EMPTY_FORECAST } from "@/lib/import/state";
 import {
   citedPerson,
   emptyPlan,
   errorRow,
+  knownEvent,
   personPayload,
   showChoice,
   str,
+  yesNo,
   type Change,
   type PlanContext,
   type PlannedFile,
@@ -203,6 +205,86 @@ export function planAttendanceConfig(file: ReadFile, ctx: PlanContext): PlannedF
     const action: RowAction = !changes.length ? "igual" : current || !payload.starts ? "atualiza" : "nova";
     plan.rows.push({ line: row.line, action, label, changes, errors: [], warnings: [] });
     if (changes.length) plan.payload.push(payload);
+  }
+  return plan;
+}
+
+// frequencia-previsao.csv -------------------------------------------------------------------------------------------
+
+export function planAttendanceForecast(file: ReadFile, ctx: PlanContext): PlannedFile {
+  const plan = emptyPlan(file);
+  const forecast = ctx.state.forecast ?? EMPTY_FORECAST;
+  const responses = new Map(forecast.responses.map((r) => [`${r.sessionId}|${r.associateId}`, r]));
+  const linked = new Set<string>();
+  const seen = new Map<string, number>();
+  const markText = (mark: string | undefined) => (mark ? showChoice(ADULT_ATTENDANCE_CHOICES, mark) : "");
+
+  for (const row of file.rows) {
+    const v = row.values;
+    const errors = [...row.errors];
+    const date = str(v, "date");
+    const text = str(v, "label")?.trim() ?? "";
+    const eventId = str(v, "eventId");
+    const mark = str(v, "mark");
+    const note = str(v, "note")?.trim();
+    const hasPerson = !!(v.personId || v.person);
+    if (!date && !eventId) errors.push("informe a data (só um evento com data a definir fica sem ela)");
+    if (eventId && !knownEvent(ctx, eventId)) errors.push("evento não encontrado (envie acoes-eventos.csv junto)");
+    if (mark && !hasPerson) errors.push("informe a pessoa da resposta");
+    if (hasPerson && !mark) errors.push("informe a resposta da pessoa");
+    if (!hasPerson && !eventId && !errors.length) errors.push("informe a pessoa ou o evento do lançamento");
+    const person = hasPerson ? citedPerson(ctx, v, errors) : undefined;
+    if (person && person.branch !== "adulto") errors.push("a previsão é só de adultos");
+    const sessionLabel = [date ? dayLabel(date) : "a definir", text || str(v, "event")].filter(Boolean).join(" ");
+    const label = person ? `${sessionLabel} · ${person.name}` : sessionLabel;
+    const sessionKey = eventId ?? `${date}|${labelKey(text)}`;
+    const key = `${sessionKey}|${person ? ctx.personKey(person) : ""}`;
+    if (seen.has(key)) errors.push(`repete a linha ${seen.get(key)}`);
+    if (errors.length) {
+      plan.rows.push(errorRow(row, label, errors));
+      continue;
+    }
+    seen.set(key, row.line);
+
+    const ofEvent = eventId ? forecast.sessions.find((s) => s.eventId === eventId) : undefined;
+    const session =
+      ofEvent ??
+      forecast.sessions.find(
+        (s) => s.day === (date ?? null) && !!date && labelKey(s.label) === labelKey(text) && !(eventId && s.eventId),
+      );
+    const changes: Change[] = [];
+    let newLink = false;
+    if (eventId && !ofEvent && !linked.has(eventId)) {
+      newLink = true;
+      linked.add(eventId);
+      changes.push({ field: "evento", before: "", after: str(v, "event") ?? "ligado" });
+    }
+    const current = session && person?.id ? responses.get(`${session.id}|${person.id}`) : undefined;
+    if (person) {
+      if (current?.mark !== mark)
+        changes.push({ field: "resposta", before: markText(current?.mark), after: markText(mark) });
+      if (note && note !== (current?.note ?? ""))
+        changes.push({ field: "observação", before: current?.note ?? "", after: note });
+      if (v.stale !== undefined && v.stale !== (current?.stale ?? false))
+        changes.push({ field: "rever", before: yesNo(current?.stale ?? false), after: yesNo(!!v.stale) });
+    }
+    const action: RowAction = !changes.length ? "igual" : current || (!person && !newLink) ? "atualiza" : "nova";
+    plan.rows.push({ line: row.line, action, label, changes, errors: [], warnings: [] });
+    if (action !== "igual")
+      plan.payload.push({
+        line: row.line,
+        ...(date ? { date } : {}),
+        label: text,
+        ...(eventId ? { eventId } : {}),
+        ...(person
+          ? {
+              ...personPayload(person),
+              mark,
+              ...(note ? { note } : {}),
+              ...(v.stale !== undefined ? { stale: v.stale } : {}),
+            }
+          : {}),
+      });
   }
   return plan;
 }

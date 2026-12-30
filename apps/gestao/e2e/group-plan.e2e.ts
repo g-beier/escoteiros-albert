@@ -1,0 +1,87 @@
+import { expect, test } from "@playwright/test";
+import { literal, psql } from "./support/db";
+import { E2E_ADMIN_EMAIL } from "./support/env";
+import { uniqueName } from "./support/entries";
+
+// Plano de Grupo (Doc 02): criar com os indicadores escolhidos, diagnosticar, destacar a meta, aprovar, corrigir e ver o diff.
+test("do plano novo às alterações depois da aprovação", async ({ page }) => {
+  test.setTimeout(90_000);
+  const group = literal(
+    psql(`select m.group_id from public.memberships m join auth.users u on u.id = m.user_id
+      where u.email = ${literal(E2E_ADMIN_EMAIL)}`),
+  );
+  const year = 2091;
+  const question = `${uniqueName("As seções cuidam do material comum")}?`;
+  const dialog = page.getByRole("dialog");
+  const saved = () => expect(dialog).toBeHidden();
+  try {
+    // indicador próprio, em Configurações
+    await page.goto("/acoes/configuracoes/indicadores");
+    await page.getByRole("button", { name: "Novo indicador" }).click();
+    await dialog.getByLabel("Indicador", { exact: true }).fill(question);
+    await dialog.getByRole("button", { name: "Salvar" }).click();
+    await saved();
+    await expect(page.getByRole("row").filter({ hasText: question }).getByText("Do grupo")).toBeVisible();
+
+    // criação: ano e indicadores juntos
+    await page.goto("/acoes/plano-de-grupo/novo");
+    await page.getByLabel("Ano do plano").fill(String(year));
+    await page.getByRole("checkbox", { name: new RegExp(question.replace(/[?]/g, "\\?")) }).click();
+    await page.getByRole("checkbox", { name: /^069-070-071 / }).click();
+    await page.getByRole("button", { name: "Criar plano" }).click();
+    await expect(page).toHaveURL(new RegExp(`plano-de-grupo\\?plano=${year}`));
+
+    // diagnóstico
+    await page.getByRole("button", { name: "Editar o diagnóstico do indicador 069-070-071" }).click();
+    await dialog.getByRole("button", { name: "Em parte" }).click();
+    await dialog.getByLabel(/^Situação atual/).fill("Falta acompanhamento.");
+    await dialog.getByRole("button", { name: "Salvar" }).click();
+    await saved();
+    await expect(page.getByText("Falta acompanhamento.")).toBeVisible();
+
+    // meta em dois indicadores, com destaque pelo botão
+    await page.getByRole("button", { name: "Nova meta no indicador 069-070-071" }).click();
+    const statement = dialog.getByLabel("Meta", { exact: true });
+    await statement.fill("Ter 80% dos adultos com plano pessoal em dia");
+    await statement.evaluate((field: HTMLTextAreaElement) => field.setSelectionRange(4, 7));
+    await dialog.getByRole("button", { name: "Destacar" }).click();
+    await expect(statement).toHaveValue("Ter *80%* dos adultos com plano pessoal em dia");
+    await dialog.getByRole("combobox", { name: "Indicadores" }).fill(question.slice(0, 40));
+    await page.getByRole("option").filter({ hasText: question }).click();
+    await page.keyboard.press("Escape");
+    await expect(dialog.getByLabel("Prazo")).toHaveValue(String(year + 2));
+    await dialog.getByRole("button", { name: "Salvar meta" }).click();
+    await saved();
+    await expect(page.locator("[data-mark=alvo]")).toHaveCount(2);
+
+    // aprovar e corrigir: a mudança fica sinalizada
+    await page.getByRole("button", { name: "Mais ações do plano" }).click();
+    await page.getByRole("menuitem", { name: "Aprovar plano" }).click();
+    await expect(page.getByText("Aprovado", { exact: true })).toBeVisible();
+    await page
+      .getByRole("button", { name: /^Mais ações da meta/ })
+      .first()
+      .click();
+    await page.getByRole("menuitem", { name: "Editar…" }).click();
+    await statement.fill("Ter *90%* dos adultos com plano pessoal em dia");
+    await dialog.getByLabel("Prazo").fill(String(year + 1));
+    await dialog.getByRole("button", { name: "Salvar meta" }).click();
+    await saved();
+    await expect(page.getByText("Alterado", { exact: true })).toHaveCount(2);
+    await page.getByRole("link", { name: "Alterações (1)" }).click();
+    await expect(page.locator("del").filter({ hasText: "80%" })).toBeVisible();
+    await expect(page.locator("ins").filter({ hasText: "90%" })).toBeVisible();
+    await expect(page.locator("ins").filter({ hasText: String(year + 1) })).toBeVisible();
+
+    // versão no caminho: a comparação recomeça dela
+    await page.getByRole("button", { name: "Guardar versão" }).click();
+    await dialog.getByLabel("Nome da versão").fill("Revisão de junho");
+    await dialog.getByRole("button", { name: "Guardar" }).click();
+    await saved();
+    await page.goto(`/acoes/plano-de-grupo/alteracoes?plano=${year}&desde=2`);
+    await expect(page.getByText("Nenhuma alteração")).toBeVisible();
+  } finally {
+    psql(`delete from public.group_plans where group_id = ${group} and start_year = ${year};
+      delete from public.group_indicators where group_id = ${group} and text = ${literal(question)};`);
+  }
+});

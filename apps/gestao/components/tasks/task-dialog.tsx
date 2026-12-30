@@ -63,6 +63,8 @@ export type TaskFormContext = {
   today: string;
   /** Supersábado de cada mês do plano ("2027-02-01" → "2027-02-20"). */
   superSaturdays?: Record<string, string>;
+  /** Origem já preenchida no cadastro novo (o indicador do Plano de Grupo). */
+  defaultOrigins?: string;
   /** Quem planeja: marca o supersábado do mês pelo diálogo do evento. */
   canManagePlan?: boolean;
 };
@@ -349,7 +351,7 @@ export function TaskFields({
         <Input
           id={id("origins")}
           name="origins"
-          defaultValue={task ? originsInput(task.origins) : ""}
+          defaultValue={task ? originsInput(task.origins) : context.defaultOrigins}
           placeholder="Ex.: 059; calendário"
         />
       </Field>

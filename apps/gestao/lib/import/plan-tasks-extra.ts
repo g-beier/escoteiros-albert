@@ -241,7 +241,7 @@ export function planTaskSpaces(file: ReadFile, ctx: PlanContext): PlannedFile {
   const known = tasksOrErrors(file, ctx, plan);
   if (!known) return plan;
   const seen = new Map<string, number>();
-  for (const row of file.rows) {
+  for (const [index, row] of file.rows.entries()) {
     const v = row.values;
     const errors = [...row.errors];
     const name = str(v, "name") ?? "";
@@ -262,6 +262,10 @@ export function planTaskSpaces(file: ReadFile, ctx: PlanContext): PlannedFile {
       changes.push({ field: "precisa pedido", before: yesNo(current.needsRequest), after: yesNo(needsRequest) });
     if (current && requestUrl && current.requestUrl !== requestUrl)
       changes.push({ field: "formulário do pedido", before: current.requestUrl ?? "", after: requestUrl });
+    // a ordem do arquivo é a ordem dos espaços (o banco grava a posição pela linha)
+    const place = current ? known.extra.spaces.indexOf(current) : -1;
+    if (current && place !== index)
+      changes.push({ field: "ordem", before: String(place + 1), after: String(index + 1) });
     const action: RowAction = !current ? "nova" : changes.length ? "atualiza" : "igual";
     plan.rows.push({ line: row.line, action, label: current?.name ?? name, changes, errors: [], warnings: [] });
     if (action !== "igual")
@@ -294,7 +298,7 @@ export function planTaskAreas(file: ReadFile, ctx: PlanContext): PlannedFile {
     if (color && !(AREA_COLORS as readonly string[]).includes(nameKey(color)))
       errors.push(`cor "${color}" inválida (${AREA_COLORS.join(", ")})`);
     const members =
-      str(v, "members") !== undefined && !section
+      str(v, "members") !== undefined
         ? list(str(v, "members")).flatMap((text) => adultRef(known.tasks, text, errors)?.id ?? [])
         : undefined;
     const directorates =
@@ -325,11 +329,13 @@ export function planTaskAreas(file: ReadFile, ctx: PlanContext): PlannedFile {
       plan.rows.push(errorRow(row, short, [`a seção ${section.name} não tem área no app`]));
       continue;
     }
+    // seção, Diretoria e Escotistas: os membros vêm das funções e a coluna é só a ordem deles
+    const ordered = !!members && (!!section || !!current?.membersFrom);
     const merged = {
       short: short || current?.short || "",
       name: str(v, "name") ?? current?.name ?? short,
       color: color ? nameKey(color) : (current?.color ?? null),
-      members: members ?? current?.members ?? [],
+      members: (ordered ? undefined : members) ?? current?.members ?? [],
       directorates: directorates ?? current?.directorates ?? [],
       alerts: alerts ?? current?.alerts ?? [],
     };
@@ -345,8 +351,8 @@ export function planTaskAreas(file: ReadFile, ctx: PlanContext): PlannedFile {
       compare("sigla", current.short, short);
       compare("área", current.name, str(v, "name"));
       compare("cor", current.color ?? "", color && merged.color!);
-      // Diretoria e Escotistas: os membros vêm das funções (a coluna não vale)
-      if (members && !current.membersFrom) compare("membros", memberText(current.members), memberText(members));
+      if (ordered) compare("ordem dos membros", memberText(current.memberOrder ?? []), memberText(members));
+      else if (members) compare("membros", memberText(current.members), memberText(members));
       if (directorates) compare("diretorias", directorateText(current.directorates), directorateText(directorates));
       // a ordem do arquivo é a ordem das áreas (o banco grava a posição pela linha)
       const place = known.extra.areas.indexOf(current);
@@ -362,6 +368,7 @@ export function planTaskAreas(file: ReadFile, ctx: PlanContext): PlannedFile {
         id: current?.id ?? null,
         ...(section && !section.id ? { section: section.name } : {}),
         ...merged,
+        ...(ordered ? { memberOrder: members } : {}),
       });
   }
   return plan;

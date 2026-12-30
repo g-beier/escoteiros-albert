@@ -384,7 +384,7 @@ export type MonthNote = {
   /** Dias do evento, quando a nota é da ação ligada a um evento do calendário; vazio nas ações do mês. */
   eventDays: string;
   title: string;
-  /** "Resp.: DME e chefias". */
+  /** "Resp.: DME e Chefias". */
   responsible: string;
   /** Indicadores: "(127-128-129)". */
   origin: string;
