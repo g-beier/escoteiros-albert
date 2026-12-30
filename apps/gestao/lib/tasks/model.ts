@@ -4,6 +4,9 @@ import { shortPersonName } from "@geas/ui/lib/text";
 // Ações (Programa de Grupo, Doc 04): tipos e vocabulário compartilhados pela tela, pelo servidor e pelos PDFs.
 // Modelo em apps/gestao/docs/acoes/modelo.md; banco em db/init/schema.sql.
 
+/** Descrição da ação: cabe uma frase inteira do Doc 02 (check `tasks_title`). */
+export const TASK_TITLE_MAX = 300;
+
 /**
  * Tipo da ação: define o bloco da página do mês e as combinações de acompanhamento e prazo que valem (`KIND_RULES`;
  * o banco recusa as outras, 041). Ordem do "Tipo de cadastro".

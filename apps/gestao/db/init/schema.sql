@@ -13017,7 +13017,7 @@ CREATE TABLE public.tasks (
     CONSTRAINT tasks_remind CHECK (((remind_days >= 0) AND (remind_days <= 120))),
     CONSTRAINT tasks_review_status_check CHECK ((review_status = ANY (ARRAY['para_revisar'::text, 'revisado'::text]))),
     CONSTRAINT tasks_short CHECK (((char_length(short) >= 1) AND (char_length(short) <= 24))),
-    CONSTRAINT tasks_title CHECK (((char_length(title) >= 2) AND (char_length(title) <= 160))),
+    CONSTRAINT tasks_title CHECK (((char_length(title) >= 2) AND (char_length(title) <= 300))),
     CONSTRAINT tasks_unit CHECK ((unit = ANY (ARRAY['grupo'::text, 'secao'::text, 'pessoa'::text])))
 );
 

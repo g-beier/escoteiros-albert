@@ -1,4 +1,5 @@
 import type { Permission } from "@/lib/permissions";
+import { TASK_TITLE_MAX } from "@/lib/tasks/model";
 
 /**
  * Contrato dos CSVs de importação: fonte única para a leitura (`lib/import/read.ts`), os modelos para baixar,
@@ -3729,7 +3730,7 @@ export const FILES: readonly FileSpec[] = [
         key: "title",
         header: "ação",
         aliases: ["acao", "o que", "título", "titulo"],
-        type: text(160, 2),
+        type: text(TASK_TITLE_MAX, 2),
         required: "sempre",
         help: "O que é a ação.",
         example: "Acampamento Geral de Grupo",

@@ -34,6 +34,7 @@ import {
   type Organizer,
   type TaskRow,
   responsibleRef,
+  TASK_TITLE_MAX,
 } from "@/lib/tasks/model";
 import { eventIssues, SHORT_MAX, shortNameTip } from "@/lib/tasks/validation";
 
@@ -361,7 +362,7 @@ export function EventFields({
               name="followTitle"
               defaultValue={task?.title ?? (external ? event?.title : "")}
               placeholder={external ? "Acompanhamento das inscrições" : "Preparação do evento"}
-              maxLength={160}
+              maxLength={TASK_TITLE_MAX}
               required
             />
           </Field>

@@ -39,6 +39,7 @@ import {
   type PlanStatus,
   type TaskStage,
   parseResponsibleRef,
+  TASK_TITLE_MAX,
 } from "@/lib/tasks/model";
 import type { Issue } from "@geas/ui/lib/live-validation";
 import { eventIssues, taskIssues } from "@/lib/tasks/validation";
@@ -145,7 +146,7 @@ function readTask(data: FormData): tasks.TaskInput {
     planId: id(data, "planId"),
     kind,
     cadence,
-    title: required(data, "title", "a descrição da ação", 160),
+    title: required(data, "title", "a descrição da ação", TASK_TITLE_MAX),
     short: short(data),
     eventId: optionalId(data, "eventId"),
     startsOn: kind === "sem_data" ? null : date(data, "startsOn", "o início"),
@@ -372,7 +373,7 @@ export async function saveEvent(_previous: ActionResult, formData: FormData): Pr
       const follow = text(formData, "follow") === "evento";
       const people = follow ? responsibles(formData) : [];
       const startsOn = follow ? date(formData, "followStartsOn", "o início do acompanhamento") : null;
-      const followTitle = follow ? required(formData, "followTitle", "o nome do acompanhamento", 160) : "";
+      const followTitle = follow ? required(formData, "followTitle", "o nome do acompanhamento", TASK_TITLE_MAX) : "";
       const eventDateLabel = follow && formData.has("eventDateLabel") ? text(formData, "eventDateLabel") : null;
       if (eventDateLabel && eventDateLabel.length > 40)
         throw new InputError("Data como na planilha: no máximo 40 caracteres.", "eventDateLabel");
@@ -782,7 +783,7 @@ export async function setEventOutcome(_previous: ActionResult, formData: FormDat
 }
 
 /**
- * Cartão de acompanhamento de uma ação, pedido ao abrir a janela "Acompanhar ação" do Calendário (e de novo depois de
+ * Cartão de acompanhamento de uma ação, pedido ao abrir a janela "Acompanhar ação" (e de novo depois de
  * cada marca): a página não leva os cartões de todas as ações. Só leitura, sob RLS.
  */
 export async function loadTrackingCard(taskId: string): Promise<{ card?: TrackingCard; error?: string }> {

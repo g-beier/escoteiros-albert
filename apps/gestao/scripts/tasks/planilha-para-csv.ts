@@ -9,6 +9,7 @@ import path from "node:path";
 import { parseCsvRecords } from "@/lib/csv-reader";
 import { readImportFile, writeImportCsv } from "@/lib/import/read";
 import { nameKey } from "@/lib/import/values";
+import { TASK_TITLE_MAX } from "@/lib/tasks/model";
 
 const ABBR = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 const ORGANIZERS: Record<string, string> = {
@@ -220,7 +221,7 @@ async function main() {
       counts.semPreparacao++;
       continue;
     }
-    const named = splitTitle(row.prepTitle || `Preparação – ${title}`, 160);
+    const named = splitTitle(row.prepTitle || `Preparação – ${title}`, TASK_TITLE_MAX);
     if ("error" in named) {
       fail(row, named.error);
       continue;
@@ -254,7 +255,7 @@ async function main() {
     const row = group[0];
     const part = nameKey(row.part);
     if (!code) fail(row, "sem Código (rode Programa de Grupo → Atualizar acompanhamento na planilha)");
-    const named = splitTitle(row.title, 160);
+    const named = splitTitle(row.title, TASK_TITLE_MAX);
     if ("error" in named) {
       fail(row, named.error);
       continue;
