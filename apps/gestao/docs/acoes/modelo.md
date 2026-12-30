@@ -99,5 +99,7 @@ Os mesmos cinco níveis dos outros módulos, em `memberships.tasks_role`:
 
 ## Fora por ora
 
-- Do Plano de Grupo: quadro de avaliações individuais, condução no Indaba e comparação com o plano do ano anterior (dispensados em 30/12/2026).
+- Do Plano de Grupo: respostas individuais dos voluntários aos indicadores, que ficam fora do app.
+- Ano único, cancelar e adiar ações, duplicar eventos, comentários e balanço do ano: planejados em
+  [plano-ano-unico.md](plano-ano-unico.md).
 - Acompanhamento (OK/NÃO) por CSV; notificações por e-mail ou push; busca global de ações.

@@ -20,6 +20,9 @@ como o Doc 01 junto com a evolução de `task_origins`.
 (prazo e forma de verificação por meta, resultados registrados), diagnóstico, ações do ano por indicador com o andamento e o acompanhamento em janela, correção do
 plano aprovado com permissão própria, versões com comparação (aba Alterações), PDF do Documento 2 e CSV.
 
+**A fazer:** ano único, origens em lista, cancelar e adiar, duplicar evento, comentários e balanço do ano, em cinco
+etapas: [docs/acoes/plano-ano-unico.md](docs/acoes/plano-ano-unico.md).
+
 ## Conferência anual (módulo Inventário)
 
 Entregar antes da contagem de 2027. O Editor abre a conferência e os Colaboradores registram divergências
