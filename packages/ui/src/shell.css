@@ -349,12 +349,16 @@
   box-shadow: 0 10px 28px rgb(42 42 45 / 0.14);
   clip-path: inset(0 0 -40px);
 }
-/* No <body>, abaixo do cabeçalho: escurece a página com um painel aberto. */
+/* No <body> ou em `[data-scrim-root]`, abaixo do cabeçalho: escurece a página com um painel aberto. */
 .geas-header__scrim {
   position: fixed;
   inset: 0;
   z-index: 45;
   background: rgb(42 42 45 / 0.16);
+}
+/* Acima da régua fixa da grade (50) e abaixo do cabeçalho (60). */
+[data-scrim-root] > .geas-header__scrim {
+  z-index: 55;
 }
 .geas-header__search {
   display: flex;

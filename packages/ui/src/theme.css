@@ -350,10 +350,19 @@
   * {
     @apply border-border outline-ring/50;
   }
-  /* Reserva a faixa da barra de rolagem mesmo sem rolagem: a página não "pula" ao filtrar ou trocar de aba. */
+  /*
+   * A barra de rolagem fica sempre no lugar, mesmo sem rolagem: a página não "pula" ao filtrar ou trocar de aba, e a curta
+   * não termina numa tira vazia. `scrollbar-gutter` segura a faixa enquanto um diálogo trava a rolagem.
+   */
   html {
     @apply font-sans;
+    overflow-y: scroll;
     scrollbar-gutter: stable;
+  }
+  /* A página que rola num elemento próprio (o Calendário) já tem a barra dele: com a da janela, seriam duas faixas. */
+  html:has([data-page-scroller]) {
+    overflow-y: hidden;
+    scrollbar-gutter: auto;
   }
   body {
     @apply bg-background text-foreground;

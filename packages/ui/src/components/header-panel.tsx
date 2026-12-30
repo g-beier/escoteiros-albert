@@ -35,6 +35,7 @@ export function HeaderPanel({
 }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const [scrimRoot, setScrimRoot] = useState<Element | null>(null);
   const [shownFor, setShownFor] = useState(pathname);
   if (shownFor !== pathname) {
     setShownFor(pathname);
@@ -83,8 +84,12 @@ export function HeaderPanel({
         aria-controls={open ? panelId : undefined}
         aria-label={label}
         title={title}
-        onClick={() => {
-          if (!open) onOpen?.();
+        onClick={(event) => {
+          if (!open) {
+            // página com camada própria (o Calendário): no <body>, o véu cobriria também o cabeçalho e o painel
+            setScrimRoot(event.currentTarget.closest("[data-scrim-root]") ?? document.body);
+            onOpen?.();
+          }
           setOpen(!open);
         }}
       >
@@ -95,7 +100,7 @@ export function HeaderPanel({
           <div id={panelId} className={panelClassName}>
             {children(() => setOpen(false))}
           </div>
-          {!floating && createPortal(<div className="geas-header__scrim" aria-hidden />, document.body)}
+          {!floating && scrimRoot && createPortal(<div className="geas-header__scrim" aria-hidden />, scrimRoot)}
         </>
       )}
     </div>

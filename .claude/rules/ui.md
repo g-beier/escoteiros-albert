@@ -57,6 +57,7 @@ Build screens from `@geas/ui`: no hand-rolled CSS classes, no app-local copies o
 - Markup repeated hundreds of times: class list once as an `@utility` in `app/globals.css`; popovers and menus per cell mount on first use; `Intl.*Format` as module constants.
 - `instrumentation.ts` + `lib/server/response-compression.ts` work around Next's per-chunk gzip flush: check navigation sizes when upgrading Next.
 - `NavigationProgress` covers slow navigation; there is no `loading.tsx`. Links that open a dialog in place need `aria-haspopup`.
+- **Page scrollbar**: the window always shows its own (`theme.css`). A page that scrolls in its own element (Calendário) marks it `data-page-scroller`, or two scrollbar strips appear. If it also isolates its layers, the element that isolates gets `data-scrim-root`: the header scrim is drawn there, otherwise it covers the menu.
 
 ## Theme
 

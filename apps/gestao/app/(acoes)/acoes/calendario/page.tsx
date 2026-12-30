@@ -186,7 +186,7 @@ export default async function TimelinePage({
     <TimelineScroll key={`${plan.year}-${period}`} year={plan.year} period={period}>
       <TimelineFold initial={viewList(jar.get(CALENDAR_FOLDED.name)?.value)}>
         {/* isolate: as camadas do cabeçalho e da grade não passam por cima dos diálogos e menus */}
-        <div className="isolate w-max min-w-full">
+        <div data-scrim-root className="isolate w-max min-w-full">
           <div className="sticky left-0 z-[60] w-[100cqw] [&>.geas-header]:static">
             <AppHeader current="/acoes/calendario" member={member} />
           </div>

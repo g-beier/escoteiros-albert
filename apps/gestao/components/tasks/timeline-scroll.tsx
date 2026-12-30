@@ -123,6 +123,7 @@ export function TimelineScroll({
   return (
     <div
       ref={ref}
+      data-page-scroller
       className="shell @container h-dvh min-h-0 scroll-pt-20 overflow-x-auto overflow-y-scroll overscroll-x-contain"
     >
       {children}

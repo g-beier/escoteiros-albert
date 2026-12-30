@@ -50,3 +50,20 @@ test("menu da conta: Esc devolve o foco ao botão; clicar fora fecha", async ({ 
   await page.getByRole("heading", { level: 1 }).click();
   await expect(logout).toBeHidden();
 });
+
+// O Calendário rola num elemento próprio, com camada isolada: o véu do menu cobria o próprio menu, e a página
+// reservava duas faixas de barra de rolagem.
+test("Calendário: o menu fica acima do véu e a barra de rolagem não deixa faixa vazia", async ({ page }) => {
+  await page.goto("/acoes/calendario");
+  const scroller = page.locator("[data-page-scroller]");
+  await expect(scroller).toBeVisible();
+  expect(await scroller.evaluate((el) => el.getBoundingClientRect().right === window.innerWidth)).toBe(true);
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  // clique de verdade: falha se algo estiver por cima do link
+  await page
+    .getByRole("navigation", { name: "Menu", exact: true })
+    .getByRole("link", { name: "Eventos", exact: true })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/\/acoes\/eventos/);
+});
