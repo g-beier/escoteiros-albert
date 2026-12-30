@@ -14,7 +14,7 @@ select tests.level('00000000-0000-0000-0000-00000000f0a3', 'finance', 'none') \g
 
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
 select extract(year from current_date)::integer as year \gset
-select public.task_plan_save(:'gid_a', null, :year, null, make_date(:year, 1, 1), 'em_execucao', null) as plan_id \gset
+select public.task_plan_save(:'gid_a', null, :year, null, make_date(:year, 1, 1), null) as plan_id \gset
 select id as organizer from public.task_organizers where group_id = :'gid_a' and name = 'GEAS' \gset
 select public.task_event_save(:'gid_a', null, :'plan_id', :'organizer', 'CDE para previsão', 'CDE',
   current_date + 2, null, null, null, null, null, null, null, '{}') as event \gset

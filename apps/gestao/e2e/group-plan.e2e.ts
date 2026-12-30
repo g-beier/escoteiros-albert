@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { literal, psql } from "./support/db";
 import { E2E_ADMIN_EMAIL } from "./support/env";
 import { uniqueName } from "./support/entries";
+import { joinGroup, pageAs } from "./support/members";
 
 // Plano de Grupo (Doc 02): criar com os indicadores escolhidos, diagnosticar, destacar a meta, aprovar, corrigir e ver o diff.
 test("do plano novo às alterações depois da aprovação", async ({ page }) => {
@@ -61,7 +62,8 @@ test("do plano novo às alterações depois da aprovação", async ({ page }) =>
 
     // aprovar e corrigir: a mudança fica sinalizada
     await page.getByRole("button", { name: "Mais ações do plano" }).click();
-    await page.getByRole("menuitem", { name: "Aprovar plano" }).click();
+    await page.getByRole("menuitem", { name: "Aprovar o ano…" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Aprovar o ano" }).click();
     await expect(page.getByText("Aprovado", { exact: true })).toBeVisible();
     await page
       .getByRole("button", { name: /^Mais ações da meta/ })
@@ -86,7 +88,7 @@ test("do plano novo às alterações depois da aprovação", async ({ page }) =>
     await page.goto(`/acoes/plano-de-grupo/alteracoes?plano=${year}&desde=2`);
     await expect(page.getByText("Nenhuma alteração")).toBeVisible();
   } finally {
-    psql(`delete from public.group_plans where group_id = ${group} and start_year = ${year};
+    psql(`delete from public.task_plans where group_id = ${group} and year = ${year};
       delete from public.group_indicators where group_id = ${group} and text = ${literal(question)};`);
   }
 });
@@ -98,13 +100,13 @@ test("acompanhar a ação numa janela, sem sair do plano", async ({ page }) => {
   );
   const year = 2092;
   const title = uniqueName("Rever o material das seções");
-  const clean = `delete from public.group_plans where group_id = ${group} and start_year = ${year};
-    delete from public.task_plans where group_id = ${group} and year = ${year};`;
+  const clean = `delete from public.task_plans where group_id = ${group} and year = ${year};`;
   psql(`${clean}
-    with p as (insert into public.group_plans(group_id, start_year) values (${group}, ${year}) returning id, group_id)
+    with p as (
+      insert into public.task_plans(group_id, year, title, starts_on)
+        values (${group}, ${year}, 'E2E plano', '${year}-01-01') returning id, group_id)
     insert into public.group_plan_indicators(plan_id, group_id, code, area, text)
       select p.id, p.group_id, i.code, i.area, i.text from p join public.group_indicators i on i.group_id = p.group_id and i.code = '002';
-    insert into public.task_plans(group_id, year, title, starts_on) values (${group}, ${year}, 'E2E plano', '${year}-01-01');
     with t as (
       insert into public.tasks(group_id, plan_id, kind, cadence, title, due_kind, due_on)
       select group_id, id, 'mes', 'unica', ${literal(title)}, 'mes', '${year}-03-31'
@@ -132,5 +134,48 @@ test("acompanhar a ação numa janela, sem sair do plano", async ({ page }) => {
     await expect(page).toHaveURL(url);
   } finally {
     psql(clean);
+  }
+});
+
+test("a trava do ano: quem só cria perde o Novo na aprovação e tudo no encerramento", async ({ browser }) => {
+  const creator = "e2e-cria-acoes@example.com";
+  joinGroup(creator, ["acoes:ver", "acoes:marcar-minhas", "acoes:criar", "acoes:marcar-todas"]);
+  const group = literal(
+    psql(`select m.group_id from public.memberships m join auth.users u on u.id = m.user_id
+      where u.email = ${literal(E2E_ADMIN_EMAIL)}`),
+  );
+  const year = 2093;
+  const title = uniqueName("Ação da trava");
+  const clean = `delete from public.task_plans where group_id = ${group} and year = ${year};`;
+  psql(`${clean}
+    insert into public.task_plans(group_id, year, title, starts_on) values (${group}, ${year}, 'E2E plano', '${year}-01-01');
+    insert into public.tasks(group_id, plan_id, kind, cadence, title, due_kind, due_on)
+      select group_id, id, 'mes', 'unica', ${literal(title)}, 'mes', '${year}-03-31'
+      from public.task_plans where group_id = ${group} and year = ${year};`);
+  const status = (value: string) =>
+    psql(`update public.task_plans set status = ${literal(value)} where group_id = ${group} and year = ${year};`);
+  const page = await pageAs(browser, creator);
+  const create = page.getByRole("button", { name: "Novo", exact: true });
+  const mark = page.getByRole("button", { name: /: sem marca$/ });
+  const url = `/acoes/lista?ano=${year}&aba=acompanhamento`;
+  try {
+    await page.goto(url);
+    await expect(create).toBeVisible();
+    await expect(mark.first()).toBeVisible();
+
+    status("aprovado");
+    await page.goto(url);
+    await expect(page.getByText("fale com a coordenação das Ações")).toBeVisible();
+    await expect(create).toHaveCount(0);
+    await expect(mark.first()).toBeVisible();
+
+    status("encerrado");
+    await page.goto(url);
+    await expect(page.getByText(`O ano de ${year} está encerrado`)).toBeVisible();
+    await expect(page.getByText(title).first()).toBeVisible();
+    await expect(mark).toHaveCount(0);
+  } finally {
+    psql(clean);
+    await page.context().close();
   }
 });

@@ -15,16 +15,14 @@ async function build(member: Member, asked: string | null) {
   const { db, groupId } = member;
   const [plans, base] = await Promise.all([groupPlan.plans(db, groupId), tasksContext(member, asked)]);
   const plan = chooseGroupPlan(plans, base.today, Number(asked) || null);
-  if (!plan) return null;
+  if (!plan?.indicators) return null;
   const ctx = base.plan?.year === plan.startYear ? base : await tasksContext(member, String(plan.startYear));
-  // sem Programa de Grupo do ano, o plano sai sem ações
-  const yearPlan = ctx.plan?.year === plan.startYear ? ctx.plan : null;
   const [indicators, goals, catalog, versions, tasks] = await Promise.all([
     groupPlan.planIndicators(db, plan.id),
     groupPlan.goals(db, plan.id),
     groupPlan.indicators(db, groupId),
     groupPlan.versions(db, plan.id),
-    yearPlan ? tasksData.list(db, groupId, { planId: yearPlan.id }) : [],
+    tasksData.list(db, groupId, { planId: plan.id }),
   ]);
   const doc = buildGroupPlanDoc({
     plan,

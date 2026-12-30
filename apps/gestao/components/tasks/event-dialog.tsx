@@ -299,7 +299,7 @@ export function EventFields({
           id={id("super")}
           day={shownStart}
           months={context.superSaturdays ?? {}}
-          canEdit={context.canManagePlan ?? false}
+          canEdit={context.canManagePlan}
         />
       )}
       <input type="hidden" name="holidayField" value="on" />

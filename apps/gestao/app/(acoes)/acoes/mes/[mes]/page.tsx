@@ -23,7 +23,7 @@ import { pageSession } from "@/lib/server/session";
 import { monthSlug, monthTitle, parseMonthSlug } from "@/lib/tasks/dates";
 import type { TaskRow } from "@/lib/tasks/model";
 import { monthBlocks, monthsWithActions, trainingGroup } from "@/lib/tasks/monthly";
-import { canEditTask, canMarkTask } from "@/lib/tasks/access";
+import { canEditTask, canMarkTask, formAccess, lockedYearNote } from "@/lib/tasks/access";
 import { MONTH_GROUPING } from "@/lib/view-cookies";
 
 type Search = { ano?: string; minhas?: string; agrupar?: string; q?: string };
@@ -138,7 +138,7 @@ export default async function MonthPage({
     organizers: ctx.organizers,
     today: ctx.today,
     superSaturdays: ctx.superSaturdays,
-    canManagePlan: member.can("acoes:planejar"),
+    ...formAccess(member, plan.status),
   };
 
   return (
@@ -158,7 +158,7 @@ export default async function MonthPage({
                   continuas: `ano=${plan.year}`,
                 }}
               />
-              {primary && member.can("acoes:criar") && (
+              {primary && (
                 <NewTaskButton
                   context={context}
                   label={monthPlans.length > 1 ? `Novo · Plano ${plan.year}` : undefined}
@@ -166,11 +166,15 @@ export default async function MonthPage({
               )}
             </>
           }
-          description={
-            member.can("acoes:criar")
-              ? "Selecione uma célula para registrar o resultado, a data de realização ou uma observação."
-              : "Você pode consultar o acompanhamento."
-          }
+          description={[
+            plan.status !== "encerrado" &&
+              (member.can("acoes:marcar-minhas")
+                ? "Selecione uma célula para registrar o resultado, a data de realização ou uma observação."
+                : "Você pode consultar o acompanhamento."),
+            lockedYearNote(member, plan),
+          ]
+            .filter(Boolean)
+            .join(" ")}
         >
           <TaskFilters
             groupParam="agrupar"
@@ -203,7 +207,7 @@ export default async function MonthPage({
             context={context}
             plans={monthPlans}
             events={[...ctx.events, ...otherEvents.flat()]}
-            canCreate={Boolean(primary) && member.can("acoes:criar") && !byResponsible}
+            canCreate={Boolean(primary) && context.creates.length > 0 && !byResponsible}
             training={
               hasTraining ? (
                 <TrainingMonthCard

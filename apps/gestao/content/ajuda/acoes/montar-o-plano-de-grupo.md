@@ -43,13 +43,17 @@ Clique no nome de uma ação para ver e marcar o acompanhamento ali mesmo, sem s
 
 ## Aprovar e corrigir depois
 
-Quem tem a permissão de revisar as Ações aprova o plano no menu **⋯**. O app guarda como o plano estava nesse momento.
+Quem tem a permissão de revisar as Ações aprova o ano no menu **⋯**, em **Aprovar o ano…**. A aprovação vale para o Plano de Grupo, as ações e os eventos, e o app guarda como tudo estava nesse momento. Um ano sem indicadores também pode ser aprovado: a tela avisa antes.
 
-Um plano aprovado pode mudar. Indicadores, diagnóstico e metas só são alterados por quem tem a permissão **Corrigir o Plano de Grupo aprovado**. Para trocar os indicadores, use **Ajustar indicadores…** no menu **⋯**. As ações seguem as permissões de sempre.
+Um plano aprovado pode mudar. Indicadores, diagnóstico e metas só são alterados por quem tem a permissão **Corrigir o Plano de Grupo aprovado**. Para trocar os indicadores, use **Ajustar indicadores…** no menu **⋯**.
+
+Ações e eventos do ano aprovado só são criados e alterados por quem tem **Mudar qualquer ação** ou **Mudar qualquer evento**. Quem não tem fala com a coordenação das Ações. Todos os responsáveis continuam marcando.
+
+No fim do ano, **Encerrar o ano…** deixa tudo só para consulta. O mesmo menu desfaz o encerramento ou reabre o ano como rascunho.
 
 ## Ver o que mudou
 
-O que entrou ou mudou desde a aprovação leva a marca **Alterado**. A aba **Alterações** mostra cada mudança em indicadores, metas e ações: o texto riscado é o de antes, e o sublinhado é o de agora.
+O que entrou ou mudou desde a aprovação leva a marca **Alterado**. A aba **Alterações** mostra cada mudança em indicadores, metas, eventos e ações do ano: o texto riscado é o de antes, e o sublinhado é o de agora. **Só do Plano de Grupo** deixa apenas indicadores, metas e o que tem indicador na origem.
 
 Para marcar uma etapa, como a revisão de junho, clique em **Guardar versão**. Depois dá para comparar quaisquer duas versões.
 

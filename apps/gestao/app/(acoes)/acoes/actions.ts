@@ -22,7 +22,6 @@ import {
   ALERT_SCOPES,
   DEFAULT_CADENCE,
   DEFAULT_UNIT,
-  PLAN_STATUSES,
   isAreaColor,
   isCheckValue,
   isTaskCadence,
@@ -36,7 +35,6 @@ import {
   isTaskPendingField,
   kindShapeErrors,
   type AlertScope,
-  type PlanStatus,
   type TaskStage,
   parseResponsibleRef,
   TASK_TITLE_MAX,
@@ -470,15 +468,12 @@ export async function savePlan(_previous: ActionResult, formData: FormData): Pro
     async ({ db, groupId }) => {
       const year = Number(text(formData, "year"));
       if (!Number.isInteger(year) || year < 2000 || year > 2100) throw new InputError("Confira o ano.", "year");
-      const status = text(formData, "status") || "rascunho";
-      if (!(PLAN_STATUSES as readonly string[]).includes(status)) throw new InputError("Situação inválida.", "status");
       const planId = optionalId(formData, "planId");
       await catalog.savePlan(db, groupId, {
         id: planId,
         year,
         title: text(formData, "title").slice(0, 80),
         startsOn: date(formData, "startsOn", "o início do acompanhamento", true),
-        status: status as PlanStatus,
         notes: notes(formData, "notes", 2000) ?? "",
       });
       revalidate();

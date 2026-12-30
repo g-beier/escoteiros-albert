@@ -35,7 +35,7 @@ values (:'gid_a', :'lobo1', '2026-02-01', 'lobinho', 'lobinho', :'velha', :'cinz
 -- Ações: uma ação acompanhada nas duas alcateias, com marcas na mesma etapa nas duas (conflito) e numa etapa só na
 -- velha; responsável = área da Alcateia Velha.
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
-select public.task_plan_save(:'gid_a', null, 2027, null, '2026-11-01', 'em_execucao', null) as plano \gset
+select public.task_plan_save(:'gid_a', null, 2027, null, '2026-11-01', null) as plano \gset
 select id as area_velha from public.task_areas where section_id = :'velha' \gset
 select id as area_nova from public.task_areas where section_id = :'nova' \gset
 \set resp '''[{"area_id": "' :area_velha '"}]'''

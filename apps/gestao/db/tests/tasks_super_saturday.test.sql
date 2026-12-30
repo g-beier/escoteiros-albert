@@ -6,7 +6,7 @@ select plan(11);
 \ir _fixture.psql
 
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
-select public.task_plan_save(:'gid_a', null, 2099, null, '2098-11-01', 'em_execucao', null) as plano \gset
+select public.task_plan_save(:'gid_a', null, 2099, null, '2098-11-01', null) as plano \gset
 select id as org_geas from public.task_organizers where group_id = :'gid_a' and name = 'GEAS' \gset
 select public.task_organizer_save(:'gid_a', null, 'Região de teste', null, true, false) as org_fora \gset
 select public.task_event_save(:'gid_a', null, :'plano', :'org_geas', 'Acampamento', null, '2099-03-07',

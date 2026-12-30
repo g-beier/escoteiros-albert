@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { groupIndicatorsCsv, groupPlanGoalsCsv, groupPlanResultsCsv, groupPlansCsv } from "@/lib/import/export";
+import {
+  groupIndicatorsCsv,
+  groupPlanGoalsCsv,
+  groupPlanResultsCsv,
+  groupPlansCsv,
+  groupPlanVersionsCsv,
+} from "@/lib/import/export";
 import { planBatch } from "@/lib/import/plan";
 import { readImportFile } from "@/lib/import/read";
+import type { PlanSnapshot } from "@/lib/tasks/group-plan-diff";
 import { EMPTY_GROUP_PLAN, EMPTY_STATE, EMPTY_TASKS, type ImportState, type StateGroupPlan } from "@/lib/import/state";
 
 const GOAL = "00000000-0000-4000-8000-000000000001";
@@ -86,7 +93,7 @@ describe("Plano de Grupo em CSV", () => {
     });
     expect(files.map((file) => file.rows.map((row) => row.action))).toEqual([
       ["igual", "igual", "nova"],
-      ["nova", "nova", "nova"],
+      ["nova", "nova"],
       ["nova"],
       ["nova"],
     ]);
@@ -119,5 +126,85 @@ describe("Plano de Grupo em CSV", () => {
     expect(
       errors({ "plano-de-grupo.csv": "ano do plano;código;diagnóstico\n2027;002;sim\n" }, approved).join(),
     ).toContain("reabra na tela");
+  });
+
+  describe("situação do ano", () => {
+    const empty = { ...group, plans: [] };
+    const old = (year: string, plan: string) => ({
+      "acoes-plano.csv": `ano;título;situação\n2027;Programa 2027;${year}\n`,
+      "plano-de-grupo.csv": `ano do plano;situação do plano;código\n2027;${plan};002\n`,
+    });
+    it("arquivo antigo: “em execução” é aprovado, e a repetida igual não avisa", () => {
+      const [year, chosen] = plan(old("em execução", "aprovado"), empty);
+      expect(year!.payload[0]).toMatchObject({ year: 2027, status: "aprovado" });
+      expect(chosen!.rows[0]).toMatchObject({ action: "nova", errors: [], warnings: [] });
+      expect(chosen!.payload[0]).toMatchObject({ startYear: 2027, status: "aprovado" });
+    });
+    it("divergente: vale a aprovada, com aviso na prévia", () => {
+      for (const [year, chosen] of [
+        ["rascunho", "aprovado"],
+        ["em execução", "rascunho"],
+        ["encerrado", "aprovado"],
+      ] as const) {
+        const file = plan(old(year, chosen), empty)[1]!;
+        expect(file.payload[0]).toMatchObject({ status: "aprovado" });
+        expect(file.rows[0]!.warnings.join()).toContain("o ano fica aprovado");
+      }
+    });
+    it("a repetida não reabre um ano aprovado no app", () => {
+      const approved = { ...group, plans: [{ ...group.plans[0]!, status: "aprovado" }] };
+      const [file] = plan(
+        { "plano-de-grupo.csv": "ano do plano;situação do plano;código\n2027;rascunho;002\n" },
+        approved,
+      );
+      expect(file!.rows[0]).toMatchObject({ action: "igual", errors: [] });
+      expect(file!.rows[0]!.warnings.join()).toContain("o ano fica aprovado");
+      expect(file!.payload).toEqual([]);
+    });
+  });
+
+  describe("versões", () => {
+    const content: PlanSnapshot = {
+      scope: "ano",
+      indicators: [],
+      goals: [
+        {
+          id: GOAL,
+          statement: "Dois  espaços",
+          dueYear: 2029,
+          verification: null,
+          areaId: "a",
+          outcome: null,
+          codes: ["002"],
+        },
+      ],
+      tasks: [],
+      events: [],
+    };
+    const version = { number: 1, label: "Plano aprovado", createdAt: "2026-12-10", content };
+    const withVersion = { ...group, plans: [{ ...group.plans[0]!, versions: [version] }] };
+    const text = groupPlanVersionsCsv(withVersion, [{ id: "a", short: "DME", name: "DME" }]);
+    it("saem com a área pela sigla e não mudam o que já existe", () => {
+      const [same] = plan({ "plano-versoes.csv": text }, withVersion);
+      expect(same!.rows.map((row) => row.action)).toEqual(["igual"]);
+      const [added] = plan({ "plano-versoes.csv": text });
+      expect(added!.payload).toEqual([
+        {
+          line: 2,
+          year: 2027,
+          number: 1,
+          label: "Plano aprovado",
+          createdAt: "2026-12-10",
+          content: { ...content, goals: [expect.objectContaining({ statement: "Dois  espaços", area: "DME" })] },
+        },
+      ]);
+    });
+    it("recusa conteúdo que não é do app e ano que não existe", () => {
+      const row = (year: number, cell: string) =>
+        `ano;número;nome;data;conteúdo\n${year};1;Aprovado;10/12/2026;${cell}\n`;
+      expect(errors({ "plano-versoes.csv": row(2027, "texto") }).join()).toContain("formato exportado");
+      expect(errors({ "plano-versoes.csv": row(2027, "{}") }).join()).toContain("formato exportado");
+      expect(errors({ "plano-versoes.csv": text.replace("2027", "2031") }).join()).toContain("acoes-plano.csv");
+    });
   });
 });

@@ -23,7 +23,7 @@ Replaces the Doc 04 spreadsheet. Model, vocabulary and screens: `apps/gestao/doc
 
 ## Model
 
-- **Plan** = one per year; `starts_on` may be in the previous year (transição). `context.ts` picks it: `?ano=`, else next year's once its transition started, else the current. Month pages use `planForMonth`. Plans are created only in Configurações (or by the CSV import, as rascunho).
+- **Plan** = one per year, for actions, events and the Plano de Grupo alike, with a single status changed only by `group_plan_set_status` (menu of the Plano de Grupo screen; Configurações just shows it); `starts_on` may be in the previous year (transição). `context.ts` picks it: `?ano=`, else next year's once its transition started, else the current. Month pages use `planForMonth`. Plans are created only in Configurações (or by the CSV import, as rascunho).
 - **`tasks.kind`** (`KIND_RULES` in `model.ts` mirrors trigger `tasks_shape_guard`: change both):
   - `evento`: the one action of an event, created and edited **in the event dialog**; monthly from `starts_on` to the event month. No separate preparation or registration actions.
   - `mes`: once, due in the month.
@@ -31,7 +31,7 @@ Replaces the Doc 04 spreadsheet. Model, vocabulary and screens: `apps/gestao/doc
   - `continua`: month by month (only the months in `months`), or `etapas` with `task_stages`.
 - **Tracking** = period (`cadence`, columns) × unit (`unit`, rows: grupo | secao | pessoa). `task_people` are the people tracked, not the responsibles. `done_on` only when typed, never filled automatically.
 - **Areas**: section areas and the system areas Diretoria/Escotistas get members from active functions (`members_from`; no manual list, not deletable); the others are manual lists. Current members always from `task_area_people`.
-- **"Mine"** (`task_is_mine`) = the linked adult responds directly, through an area, or as scouter of a service section. Access follows permissions only (`lib/tasks/access.ts`, mirrored in `task_check_set`, `task_for_edit`, `task_event_for_edit`), never the level: `acoes:criar` edits what the person created or responds to, `editar-acoes`/`editar-eventos` the others' (the action of an event follows the event), `marcar-minhas`/`marcar-todas` the marks.
+- **"Mine"** (`task_is_mine`) = the linked adult responds directly, through an area, or as scouter of a service section. Access follows permissions only (`lib/tasks/access.ts`, mirrored in `task_check_set`, `task_for_edit`, `task_event_for_edit`), never the level, and on the year's status (`task_year_check`): `rascunho`, as follows; `aprovado`, only `editar-acoes`/`editar-eventos` create, edit or delete (marks go on); `encerrado`, nothing changes, marks included. `acoes:criar` edits what the person created or responds to, `editar-acoes`/`editar-eventos` the others' (the action of an event follows the event), `marcar-minhas`/`marcar-todas` the marks.
 - **Responsible "Seção de serviço"** resolves per month (`resolveService`, `labels.ts`): each grid column takes its own month's section.
 - **"A definir"** (`pending_fields` on events and tasks; `taskPendingFields` merges): only the undecided field is red, never a badge. `task_save` with null keeps them, so imports never clear them.
 - **Alternative dates**: one event; the earliest is the event date and the rest stay alternatives, forcing `data` pending. **Parts** (EAD/Presencial) never combine with alternatives.
@@ -77,13 +77,14 @@ Replaces the Doc 04 spreadsheet. Model, vocabulary and screens: `apps/gestao/doc
 ## CSV (`lib/import/plan-tasks.ts`)
 
 - `import_code` (the spreadsheet's Código) is the reimport key, shared by an event and its action. Tracking marks are not imported.
+- The year's status comes from `acoes-plano.csv`; the one repeated in old `plano-de-grupo.csv` files can only approve. A year already closed in the app refuses any change by import.
 - Responsibles arrive as text split into pieces, resolved by `task-responsibles.ts`; choices are saved in `task_responsible_aliases`. Converter: `npm run tasks:csv`.
 
 ## Plano de Grupo (Doc 02)
 
-- `group_plans` = one plan per year, with that year's actions only; goals carry their own `due_year` (usually the third year) and `verification`. Never edit an old plan to make the new one: create it, which carries over the undue goals (`continues_id`), never the diagnosis.
-- Who edits (`group_plan_for_edit`, mirrored by `canEditPlan`): `rascunho` = `acoes:planejar`; `aprovado` = `acoes:corrigir-plano-de-grupo`; `encerrado` = nobody. Approving, reopening and closing need `acoes:revisar-acoes`.
-- Every change after approval must show up as a diff: a new field of the plan, or of its actions, goes into `group_plan_snapshot` and into `diffPlans`. Snapshots keep person ids, never names (deleting an associate must apply there too).
+- It is part of the year (`task_plans`; a year without `group_plan_indicators` has no Plano de Grupo yet); goals carry their own `due_year` (usually the third year) and `verification`. Never edit an old plan to make the new one: create it (`group_plan_create` reuses the year if it exists), which carries over the undue goals (`continues_id`), never the diagnosis.
+- Who edits (`group_plan_for_edit`, mirrored by `canEditPlan`): `rascunho` = `acoes:planejar`; `aprovado` = `acoes:corrigir-plano-de-grupo`; `encerrado` = nobody. Approving, reopening and closing need `acoes:revisar-acoes`. Deleting removes only the diagnosis and goals, never the year, its actions or versions.
+- Every change after approval must show up as a diff: a new field of the plan, or of any action or event of the year, goes into `group_plan_content` and into `diffPlans`. Snapshots keep person ids, never names (deleting an associate must apply there too). An event and its action are one item in the diff. Snapshots without `scope: "ano"` have only the actions with indicators: compare through `comparison`/`completeBaseline`, or everything else shows up as new.
 - `group_plan_indicators` keeps the indicator text of the time: a draft follows edits to `group_indicators`, an approved plan only by explicit correction.
 - A goal's outcome exists only from its due year on; before that, dated records in `group_plan_goal_results`.
 - Indicators are configuration (Configurações › Indicadores); choosing them happens when creating or correcting a plan. Priority comes from an old survey and shows only there.

@@ -1,6 +1,7 @@
 // Plano de Grupo (Doc 02): indicadores do grupo, um plano por ano, diagnóstico e metas trienais. Regras puras; o banco repete as que
 // protegem os dados (`group_plan_*`).
 import type { Issue } from "@geas/ui/lib/live-validation";
+import type { PlanStatus } from "@/lib/tasks/model";
 
 export const INDICATOR_AREAS = [
   "Valores",
@@ -53,23 +54,16 @@ export const indicatorLabel = (code: string, merged: readonly string[] = []) => 
 /** Criado pelo grupo (G01…), fora do catálogo. */
 export const isOwnIndicator = (code: string) => code.startsWith("G");
 
-export type GroupPlanStatus = "rascunho" | "aprovado" | "encerrado";
-export const GROUP_PLAN_STATUS_LABELS: Record<GroupPlanStatus, string> = {
-  rascunho: "Rascunho",
-  aprovado: "Aprovado",
-  encerrado: "Encerrado",
-};
-export const isGroupPlanStatus = (value: string): value is GroupPlanStatus =>
-  Object.hasOwn(GROUP_PLAN_STATUS_LABELS, value);
-
-export type GroupPlan = { id: string; startYear: number; status: GroupPlanStatus };
-export type PlanVersion = { id: string; number: number; label: string; createdAt: string };
+/** O ano (`task_plans`), com quantos indicadores foram escolhidos; 0 = só as ações, ainda sem Plano de Grupo. */
+export type GroupPlan = { id: string; startYear: number; status: PlanStatus; indicators: number };
+/** `wholeYear`: guarda também os eventos e as ações sem indicador (as de antes do ano único, não). */
+export type PlanVersion = { id: string; number: number; label: string; createdAt: string; wholeYear: boolean };
 /** Prazo sugerido para uma meta nova: o fim do terceiro ano. As que continuam de outro plano guardam o delas. */
 export const defaultDueYear = (planYear: number) => planYear + 2;
-/** Quem muda o plano: em rascunho, quem planeja; aprovado, quem corrige; encerrado, ninguém (`group_plan_for_edit`). */
+/** Quem muda indicadores, diagnóstico e metas: em rascunho, quem planeja; aprovado, quem corrige; encerrado, ninguém (`group_plan_for_edit`). */
 export const canEditPlan = (
   can: (permission: "acoes:planejar" | "acoes:corrigir-plano-de-grupo") => boolean,
-  status: GroupPlanStatus,
+  status: PlanStatus,
 ) => (status === "rascunho" ? can("acoes:planejar") : status === "aprovado" && can("acoes:corrigir-plano-de-grupo"));
 /** Códigos unidos em linhas de três: ["127-128-129", "131-132-133"]. */
 export const codeLines = (code: string, merged: readonly string[] = []) => {

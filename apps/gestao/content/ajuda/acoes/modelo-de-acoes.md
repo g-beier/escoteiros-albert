@@ -7,7 +7,7 @@ order: 1
 
 ## Programa de Grupo e origem das ações
 
-O **Programa de Grupo** reúne as ações e os eventos de um ano. O plano tem título, situação (**Rascunho**, **Em execução** ou **Encerrado**) e mês de início do acompanhamento. Um plano de 2027 pode começar em novembro de 2026 para incluir a preparação feita durante a transição.
+O **Programa de Grupo** reúne as ações e os eventos de um ano. O plano tem título, situação (**Rascunho**, **Aprovado** ou **Encerrado**), a mesma do Plano de Grupo, e mês de início do acompanhamento. Um plano de 2027 pode começar em novembro de 2026 para incluir a preparação feita durante a transição.
 
 A **ação** descreve um compromisso e guarda seu tipo, responsáveis, prazo quando aplicável e configuração de acompanhamento. A **origem** explica de onde veio o compromisso. Pode indicar códigos do Plano de Grupo, o calendário ou outro documento. Uma ação também pode ficar vinculada a um evento, como uma avaliação posterior a um acampamento.
 

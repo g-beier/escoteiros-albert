@@ -412,7 +412,8 @@ const MODULE_VALUE_LABELS: Partial<Record<AuditModule, Record<string, Record<str
     origin: { manual: "Lançada à mão", lancamento: "Lançamento", venda: "Venda", mensalidade: "Mensalidade" },
   },
   associados: { status: statusLabels },
-  acoes: { kind: TASK_KIND_LABELS, status: PLAN_STATUS_LABELS },
+  // "em execução" só aparece em registros de antes do ano único
+  acoes: { kind: TASK_KIND_LABELS, status: { ...PLAN_STATUS_LABELS, em_execucao: "Em execução" } },
 };
 
 /** Campos que não dizem nada para quem lê (ids, canal, carimbo de hora). */

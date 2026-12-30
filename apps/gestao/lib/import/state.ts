@@ -1,3 +1,4 @@
+import type { PlanSnapshot } from "@/lib/tasks/group-plan-diff";
 import type { TaskStage } from "@/lib/tasks/model";
 /**
  * O que já está no app, lido pelo servidor (`lib/server/import.ts`) para a pré-visualização da importação.
@@ -370,6 +371,8 @@ export type StateGroupPlan = {
       continues: string | null;
       results: { date: string; result: string; comment: string | null }[];
     }[];
+    /** Versões guardadas, da mais antiga para a mais nova; `content` com as áreas por id. */
+    versions?: { number: number; label: string; createdAt: string; content: PlanSnapshot }[];
   }[];
 };
 export const EMPTY_GROUP_PLAN: StateGroupPlan = { indicators: [], plans: [] };

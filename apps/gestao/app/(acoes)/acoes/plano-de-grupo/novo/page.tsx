@@ -8,15 +8,16 @@ import { pageSession } from "@/lib/server/session";
 import * as groupPlan from "@/lib/server/tasks/group-plan";
 
 /** Plano novo: o ano e os indicadores, começando pelos do plano anterior. */
-export default async function NewGroupPlanPage() {
-  const { user, member } = await pageSession();
+export default async function NewGroupPlanPage({ searchParams }: { searchParams: Promise<{ ano?: string }> }) {
+  const [{ user, member }, search] = await Promise.all([pageSession(), searchParams]);
   if (!member) return <SetupNeeded email={user.email} />;
   if (!member.can("acoes:planejar")) redirect("/acoes/plano-de-grupo");
   const [indicators, plans] = await Promise.all([
     groupPlan.indicators(member.db, member.groupId),
     groupPlan.plans(member.db, member.groupId),
   ]);
-  const [previous] = plans;
+  const asked = plans.find((plan) => String(plan.startYear) === search.ano)?.startYear;
+  const [previous] = plans.filter((plan) => plan.indicators > 0 && plan.startYear < (asked ?? Infinity));
   const chosen = previous ? await groupPlan.planIndicators(member.db, previous.id) : [];
   return (
     <div className="shell">
@@ -38,7 +39,7 @@ export default async function NewGroupPlanPage() {
         <IndicatorPicker
           mode={{
             type: "novo",
-            year: previous ? previous.startYear + 1 : Number(todayISO().slice(0, 4)) + 1,
+            year: asked ?? (previous ? previous.startYear + 1 : Number(todayISO().slice(0, 4)) + 1),
             copyFrom: previous?.id ?? null,
           }}
           indicators={indicators.filter((item) => item.active)}

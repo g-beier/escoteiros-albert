@@ -20,6 +20,7 @@ import {
   PendingToggle,
   responsibleOptions,
 } from "@/components/tasks/fields";
+import type { formAccess } from "@/lib/tasks/access";
 import { addMonths, monthName, monthOf } from "@/lib/tasks/dates";
 import {
   eventDatesLabel,
@@ -66,9 +67,7 @@ export type TaskFormContext = {
   superSaturdays?: Record<string, string>;
   /** Origem já preenchida no cadastro novo (o indicador do Plano de Grupo). */
   defaultOrigins?: string;
-  /** Quem planeja: marca o supersábado do mês pelo diálogo do evento. */
-  canManagePlan?: boolean;
-};
+} & ReturnType<typeof formAccess>;
 
 /** Tipos que uma ação muda entre si ao editar (o evento é a ação do evento: se edita no próprio evento). */
 export const TASK_ONLY_KINDS = ["mes", "sem_data", "continua"] as const satisfies readonly TaskKind[];

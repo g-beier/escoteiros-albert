@@ -40,7 +40,7 @@ import { saturdaysNearHolidays } from "@/lib/tasks/holidays";
 import { addDays } from "@/lib/tasks/dates";
 import { sectionFill } from "@/lib/tasks/labels";
 import { indexChecks, taskState } from "@/lib/tasks/periods";
-import { canEditEvent } from "@/lib/tasks/access";
+import { canEditEvent, formAccess, lockedYearNote } from "@/lib/tasks/access";
 import { CALENDAR_FOLDED, CALENDAR_PREPARATION, viewList } from "@/lib/view-cookies";
 
 type Period = "ano" | "1s" | "2s";
@@ -96,7 +96,12 @@ export default async function TimelinePage({
           </>
         ) : undefined
       }
-      description="Eventos e ações do ano, semana a semana. Selecione um evento para ver os detalhes."
+      description={[
+        "Eventos e ações do ano, semana a semana. Selecione um evento para ver os detalhes.",
+        ctx.plan && lockedYearNote(member, ctx.plan),
+      ]
+        .filter(Boolean)
+        .join(" ")}
     >
       {/* a legenda e os controles numa linha só */}
       <FilterBar
@@ -163,7 +168,9 @@ export default async function TimelinePage({
   const sectionName = new Map(ctx.sections.map((s) => [s.id, s.name]));
   // a janela "Acompanhar ação" pede o cartão ao abrir (loadTrackingCard): a página não leva os cartões
   const editableIds = events
-    .filter((e) => canEditEvent(member, { mine: mineEvents.has(e.id), createdBy: e.createdBy }))
+    .filter((e) =>
+      canEditEvent(member, { mine: mineEvents.has(e.id), createdBy: e.createdBy, planStatus: e.planStatus }),
+    )
     .map((e) => e.id);
   const context = {
     plan,
@@ -174,7 +181,7 @@ export default async function TimelinePage({
     organizers: ctx.organizers,
     today: ctx.today,
     superSaturdays: ctx.superSaturdays,
-    canManagePlan: member.can("acoes:planejar"),
+    ...formAccess(member, plan.status),
   };
   const todayColumn = columnOf(columns, ctx.today);
   // linhas que se recolhem: os órgãos e as ações do mês
@@ -193,7 +200,7 @@ export default async function TimelinePage({
           <PageBody>
             <div className="sticky left-4 w-[calc(100cqw-2rem)]">
               {header(
-                member.can("acoes:criar") && <NewTaskButton context={context} defaultKind="evento" />,
+                <NewTaskButton context={context} defaultKind="evento" />,
                 foldable.length > 0 && (
                   <div className="flex gap-2 max-md:hidden">
                     {todayColumn !== null && <TimelineTodayButton />}
@@ -235,7 +242,7 @@ export default async function TimelinePage({
                       today={ctx.today}
                       notes={notes}
                       editPlan={
-                        member.can("acoes:planejar")
+                        context.canManagePlan
                           ? {
                               planId: plan.id,
                               sections: ctx.sections,

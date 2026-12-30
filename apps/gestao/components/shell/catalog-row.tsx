@@ -111,10 +111,11 @@ export function useCatalogCommand() {
   const [pending, start] = useTransition();
   const run = async (
     action: () => Promise<ActionResult>,
-    confirm?: { title: string; description?: ReactNode; confirmLabel: string },
+    /** Vermelho por padrão (exclusões); `destructive: false` para o que dá para desfazer. */
+    confirm?: { title: string; description?: ReactNode; confirmLabel: string; destructive?: boolean },
   ) => {
     // A confirmação fica fora da transition: dentro dela, o diálogo só apareceria quando a transition terminasse.
-    if (confirm && !(await confirmAction({ ...confirm, destructive: true }))) return;
+    if (confirm && !(await confirmAction({ destructive: true, ...confirm }))) return;
     start(async () => {
       const result = await action();
       if (result.error) toast.error(result.error);

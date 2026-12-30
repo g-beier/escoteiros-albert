@@ -143,13 +143,15 @@ export type CheckValue = (typeof CHECK_VALUES)[number];
 export const CHECK_LABELS: Record<CheckValue, string> = { ok: "OK", nao: "NÃO", na: "-----" };
 export const CHECK_HELP: Record<CheckValue, string> = { ok: "Feito", nao: "Não feito", na: "Não se aplica" };
 
-export const PLAN_STATUSES = ["rascunho", "em_execucao", "encerrado"] as const;
+/** O ano das Ações e do Plano de Grupo: aprovado, só a coordenação cria e muda; encerrado, nada muda. */
+export const PLAN_STATUSES = ["rascunho", "aprovado", "encerrado"] as const;
 export type PlanStatus = (typeof PLAN_STATUSES)[number];
 export const PLAN_STATUS_LABELS: Record<PlanStatus, string> = {
   rascunho: "Rascunho",
-  em_execucao: "Em execução",
+  aprovado: "Aprovado",
   encerrado: "Encerrado",
 };
+export const isPlanStatus = (value: string): value is PlanStatus => Object.hasOwn(PLAN_STATUS_LABELS, value);
 
 export const ORIGIN_KINDS = ["indicador", "calendario", "documento"] as const;
 export type OriginKind = (typeof ORIGIN_KINDS)[number];
@@ -219,6 +221,8 @@ export type TaskRow = {
   id: string;
   planId: string;
   planYear: number;
+  /** Situação do ano: decide quem cria, muda e marca (`lib/tasks/access.ts`). */
+  planStatus: PlanStatus;
   kind: TaskKind;
   cadence: TaskCadence;
   title: string;
@@ -360,6 +364,8 @@ export type EventRow = {
   id: string;
   planId: string;
   planYear: number;
+  /** Situação do ano: decide quem cria, muda e marca (`lib/tasks/access.ts`). */
+  planStatus: PlanStatus;
   organizerId: string;
   organizerName: string;
   organizerShort: string | null;

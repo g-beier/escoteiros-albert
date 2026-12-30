@@ -28,6 +28,7 @@ const event = (id: string, startsOn: string, endsOn: string | null = null, organ
   id,
   planId: "p",
   planYear: 2027,
+  planStatus: "rascunho",
   organizerId,
   organizerName: organizerId,
   organizerShort: null,

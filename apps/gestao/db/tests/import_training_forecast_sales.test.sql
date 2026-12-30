@@ -8,7 +8,7 @@ insert into public.associates(group_id, name, branch) values (:'gid_a', 'Adulta 
 insert into public.associates(group_id, name, branch) values (:'gid_a', 'APF Formação', 'adulto') returning id as advisor \gset
 
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
-select public.task_plan_save(:'gid_a', null, 2027, null, '2027-01-01', 'em_execucao', null) as plan_id \gset
+select public.task_plan_save(:'gid_a', null, 2027, null, '2027-01-01', null) as plan_id \gset
 select id as courses from public.task_organizers where group_id = :'gid_a' and name = 'Cursos' \gset
 select id as geas from public.task_organizers where group_id = :'gid_a' and name = 'GEAS' \gset
 select public.task_event_save(:'gid_a', null, :'plan_id', :'courses', 'Curso de Teste', null, '2027-05-08', null, null, null, null, null, null, null, '{}') as course \gset

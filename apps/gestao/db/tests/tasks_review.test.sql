@@ -17,7 +17,7 @@ select public.associates_create(:'gid_a', 'Outro Revisão', 'adulto', null, null
 select public.admin_link_member_associate(:'gid_a', '00000000-0000-0000-0000-00000000f0a4', :'chefe') \gset
 select public.admin_link_member_associate(:'gid_a', '00000000-0000-0000-0000-00000000f0a5', :'outro') \gset
 select public.task_plan_save(:'gid_a', null, extract(year from current_date)::int + 1, null,
-  (date_trunc('year', current_date) - interval '2 months')::date, 'em_execucao', null) as plano \gset
+  (date_trunc('year', current_date) - interval '2 months')::date, null) as plano \gset
 select id as org_geas from public.task_organizers where group_id = :'gid_a' and name = 'GEAS' \gset
 \set resp_chefe '''[{"associate_id": "' :chefe '"}]'''
 

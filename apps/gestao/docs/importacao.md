@@ -840,7 +840,7 @@ lançamento id;rateio;dívida id;material;divisão;variação;condição;validad
 | `ano` | sim | inteiro 2020–2100 | Ano do plano. | 2027 |
 | `título` (ou `titulo`, `plano`) |  | texto (até 120) | Título do plano. Padrão: Programa de Grupo AAAA. | Programa de Grupo 2027 |
 | `início do plano` (ou `inicio do plano`, `transicao`) |  | data dd/mm/aaaa | Quando o plano começa (pode ser no ano anterior: transição). Padrão: 1º de novembro do ano anterior. | 01/11/2026 |
-| `situação` (ou `situacao`) |  | `rascunho`, `em execução`, `encerrado` | Situação do plano. Padrão: rascunho. | em execução |
+| `situação` (ou `situacao`) |  | `rascunho`, `aprovado`, `encerrado` | Situação do ano, a mesma do Plano de Grupo: rascunho, aprovado ou encerrado. Padrão: rascunho. Ano encerrado no app não muda pela importação. | aprovado |
 | `observação do plano` (ou `observacao do plano`) |  | texto (até 2000) | Observação do plano. |  |
 | `mês` (ou `mes`) |  | mês mm/aaaa ou data | Mês (mm/aaaa). Vazio = a linha só traz as colunas do plano. | 03/2027 |
 | `seção de serviço` (ou `secao de servico`, `servico`) |  | texto (até 60) | Seção de serviço do mês (nome da seção). | Alcateia Seeonee |
@@ -852,7 +852,7 @@ Exemplo:
 
 ```csv
 ano;título;início do plano;situação;observação do plano;mês;seção de serviço;supersábado;observação do mês;locais dos sábados
-2027;Programa de Grupo 2027;01/11/2026;em execução;;03/2027;Alcateia Seeonee;13/03/2027;;"06:sede; 13:extrassede"
+2027;Programa de Grupo 2027;01/11/2026;aprovado;;03/2027;Alcateia Seeonee;13/03/2027;;"06:sede; 13:extrassede"
 2027;;;;;04/2027;Tropa Escoteira Gaivota;;Mês do aniversário;
 ```
 
@@ -950,7 +950,7 @@ G01;Valores;As seções cuidam do material comum?;máxima;;sim
 | Coluna | Obrigatória | Valores | O que é | Exemplo |
 |---|---|---|---|---|
 | `ano do plano` (ou `ano`, `plano`) | sim | inteiro 2000–2100 | Ano do plano. | 2027 |
-| `situação do plano` (ou `situacao do plano`) |  | `rascunho`, `aprovado`, `encerrado` | Situação do plano. Na criação, vazio = rascunho. | rascunho |
+| `situação do plano` (ou `situacao do plano`) |  | `rascunho`, `aprovado`, `encerrado` | Só para arquivos antigos: a situação do ano vem de acoes-plano.csv. Se as duas forem diferentes, vale a aprovada, com aviso na prévia. |  |
 | `código` (ou `codigo`) |  | texto (até 10) | Código do indicador. | 059 |
 | `área` (ou `area`) |  | texto (até 40) | Área do indicador quando foi escolhido. Vazio = a do cadastro. | Programa de Jovens |
 | `indicador` (ou `pergunta`, `texto`) |  | texto (até 600) | Texto do indicador quando foi escolhido. Vazio = o do cadastro. | As atividades se desenvolvem sob rigorosas condições de segurança? |
@@ -960,8 +960,8 @@ G01;Valores;As seções cuidam do material comum?;máxima;;sim
 Exemplo:
 
 ```csv
-ano do plano;situação do plano;código;área;indicador;diagnóstico;situação atual
-2027;rascunho;059;;;Em parte;Há planos de segurança, mas nem todos registrados.
+ano do plano;código;área;indicador;diagnóstico;situação atual
+2027;059;;;Em parte;Há planos de segurança, mas nem todos registrados.
 ```
 
 ### `plano-metas.csv`: Ações: metas do Plano de Grupo
@@ -1007,6 +1007,29 @@ Exemplo:
 ```csv
 meta id;data;resultado;comentário
 00000000-0000-4000-8000-000000000001;30/06/2027;72%;Faltam dois planos.
+```
+
+### `plano-versoes.csv`: Ações: versões guardadas do ano (base da aba Alterações)
+
+- **Uma linha por:** versão guardada de um ano.
+- **Identificação:** ano + número.
+- **Reimportar:** Inclui as versões que faltam; uma versão guardada nunca muda.
+- Serve para levar o histórico de um banco a outro; ninguém escreve este arquivo à mão.
+- Sem este arquivo, um ano que chega aprovado ganha a versão “Plano aprovado” no fim da importação.
+
+| Coluna | Obrigatória | Valores | O que é | Exemplo |
+|---|---|---|---|---|
+| `ano` | sim | inteiro 2000–2100 | Ano do plano. | 2027 |
+| `número` (ou `numero`) | sim | inteiro 1–9999 | Ordem da versão no ano. | 1 |
+| `nome` | sim | texto (até 80) | Nome da versão. | Plano aprovado |
+| `data` | sim | data dd/mm/aaaa | Dia em que foi guardada. | 10/12/2026 |
+| `conteúdo` (ou `conteudo`) | sim | JSON escrito pelo app | Como o ano estava (JSON escrito pelo app: não edite). As áreas vão pela sigla. | {"scope":"ano","indicators":[],"goals":[],"tasks":[],"events":[]} |
+
+Exemplo:
+
+```csv
+ano;número;nome;data;conteúdo
+2027;1;Plano aprovado;10/12/2026;"{""scope"":""ano"",""indicators"":[],""goals"":[],""tasks"":[],""events"":[]}"
 ```
 
 ### `acoes-eventos.csv`: Ações: eventos do Programa de Grupo (aba Datas do Doc 04)

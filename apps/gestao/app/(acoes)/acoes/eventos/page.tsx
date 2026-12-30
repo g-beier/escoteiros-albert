@@ -16,7 +16,7 @@ import * as tasksData from "@/lib/server/tasks/tasks";
 import { taskPendingFields, type EventRow, type TaskRow } from "@/lib/tasks/model";
 import { searchTerms } from "@/lib/inventory/search";
 import { eventMatches } from "@/lib/tasks/search";
-import { canEditEvent, canEditTask } from "@/lib/tasks/access";
+import { canEditEvent, canEditTask, formAccess, lockedYearNote } from "@/lib/tasks/access";
 
 /**
  * Eventos do Programa de Grupo numa lista só, por data: os do grupo e os de outros órgãos (Distrito, Região, Nacional,
@@ -51,7 +51,12 @@ export default async function EventsPage({
     <PageHeader
       title="Eventos"
       crumbs={[{ label: "Ações", href: "/acoes" }, { label: "Eventos" }]}
-      description="Eventos do grupo e de outros órgãos, em ordem de data."
+      description={[
+        "Eventos do grupo e de outros órgãos, em ordem de data.",
+        ctx.plan && lockedYearNote(member, ctx.plan),
+      ]
+        .filter(Boolean)
+        .join(" ")}
       actions={
         <>
           <PlanSelect plans={ctx.plans} current={ctx.plan?.year ?? null} href={yearHref} />
@@ -123,7 +128,7 @@ export default async function EventsPage({
           .filter((t) => t.id !== task?.id)
           .map((t) => ({ id: t.id, title: t.title, canDelete: canDeleteAction(t) })),
         past: (e.endsOn ?? e.startsOn) < ctx.today && !commemorative.has(e.organizerId),
-        canEdit: canEditEvent(member, { mine: linked.some((t) => t.mine), createdBy: e.createdBy }),
+        canEdit: canEditEvent(member, { ...e, mine: linked.some((t) => t.mine) }),
         canDeleteTracking: Boolean(task && canDeleteAction(task)),
       };
     });
@@ -136,14 +141,14 @@ export default async function EventsPage({
     organizers: ctx.organizers,
     today: ctx.today,
     superSaturdays: ctx.superSaturdays,
-    canManagePlan: member.can("acoes:planejar"),
+    ...formAccess(member, ctx.plan.status),
   };
   return (
     <div className="shell">
       <AppHeader current="/acoes/eventos" member={member} />
       <PageBody>
         {headerWith(
-          member.can("acoes:criar") && <NewTaskButton context={context} defaultKind="evento" />,
+          <NewTaskButton context={context} defaultKind="evento" />,
           <EventFilters
             key={ctx.plan.year}
             organizers={ctx.organizers}
@@ -169,7 +174,7 @@ export default async function EventsPage({
           events={rows}
           context={context}
           organizers={ctx.organizers}
-          canCreate={member.can("acoes:criar")}
+          canCreate={context.creates.includes("evento")}
           showRegistration={rows.some((e) => e.registrationUntil)}
           filtered={filtered}
         />

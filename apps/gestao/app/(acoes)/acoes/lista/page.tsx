@@ -25,7 +25,7 @@ import { TASK_KINDS, TASK_KIND_LABELS, taskPendingFields, type TaskKind, type Ta
 import { monthCard } from "@/lib/tasks/monthly";
 import { reviewQueue } from "@/lib/tasks/review";
 import { planEndMonth, indexChecks, taskDate, taskState, TASK_STATE_LABELS, type TaskState } from "@/lib/tasks/periods";
-import { canEditTask, canMarkTask } from "@/lib/tasks/access";
+import { canEditTask, canMarkTask, formAccess, lockedYearNote } from "@/lib/tasks/access";
 
 type View = "mes" | "tipo" | "responsavel";
 const VIEWS: { view: View; label: string }[] = [
@@ -84,6 +84,7 @@ export default async function TasksListPage({
     <PageHeader
       title="Ações"
       crumbs={[{ label: "Ações", href: "/acoes" }, { label: "Lista" }]}
+      description={ctx.plan && lockedYearNote(member, ctx.plan)}
       tabs={
         <SectionTabs
           label="Vista"
@@ -172,7 +173,7 @@ export default async function TasksListPage({
     organizers: ctx.organizers,
     today: ctx.today,
     superSaturdays: ctx.superSaturdays,
-    canManagePlan: member.can("acoes:planejar"),
+    ...formAccess(member, plan.status),
   };
 
   const pendingCount = list.filter(
@@ -245,10 +246,7 @@ export default async function TasksListPage({
       <AppHeader current="/acoes/lista" member={member} />
       <RememberList scope="acoes" href={keep({})} />
       <PageBody>
-        {header(
-          member.can("acoes:criar") ? <NewTaskButton context={context} defaultKind={kind} /> : undefined,
-          specials,
-        )}
+        {header(<NewTaskButton key="novo" context={context} defaultKind={kind} />, specials)}
         {filtered.length === 0 ? (
           <div className="surface">
             {search.q?.trim() || mine || situation || toDefine || kind ? (
@@ -259,7 +257,7 @@ export default async function TasksListPage({
             ) : (
               <EmptyState
                 title="Nenhuma ação cadastrada neste plano."
-                description={member.can("acoes:criar") ? "Use “Novo” no alto da página para cadastrar." : undefined}
+                description={context.creates.length ? "Use “Novo” no alto da página para cadastrar." : undefined}
               />
             )}
           </div>

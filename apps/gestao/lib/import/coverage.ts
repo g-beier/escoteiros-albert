@@ -187,12 +187,12 @@ export const COVERAGE: Record<string, Coverage> = {
   "public.task_checks": { status: "exportado" },
   "public.task_spaces": { status: "exportado" },
   "public.group_indicators": { status: "exportado" },
-  "public.group_plans": { status: "exportado" },
   "public.group_plan_indicators": { status: "exportado" },
   "public.group_plan_goal_results": { status: "exportado" },
   "public.group_plan_versions": {
-    status: "fora",
-    reason: "Versões do Plano de Grupo (base da aba Alterações): fotografia interna com ids; o plano atual vai no ZIP.",
+    status: "exportado",
+    ignore: ["content"],
+    note: "O conteúdo é JSON com as áreas por id, que mudam no banco novo: vai pela sigla (testado em plan-group-plan.test.ts).",
   },
   "public.group_plan_goals": {
     status: "exportado",

@@ -22,7 +22,7 @@ import {
   type PlannedFile,
   type RowAction,
 } from "@/lib/import/plan";
-import { placesText } from "@/lib/import/plan-tasks";
+import { CLOSED, isClosedYear, placesText } from "@/lib/import/plan-tasks";
 import { OFFSITE_LABEL } from "@/lib/tasks/bookings";
 import { addDays, weekday } from "@/lib/tasks/dates";
 import { AREA_COLORS, isSaturdayPlace, type SaturdayPlace } from "@/lib/tasks/model";
@@ -171,6 +171,12 @@ export function planTaskPlan(file: ReadFile, ctx: PlanContext): PlannedFile {
     }
     const action: RowAction =
       !current || (month && !currentMonth && changes.length) ? "nova" : changes.length ? "atualiza" : "igual";
+    if (action !== "igual" && current?.status === "encerrado") {
+      plan.rows.push(errorRow(row, label, [CLOSED(year)]));
+      continue;
+    }
+    if (str(v, "status") || !ctx.planStatuses.has(year))
+      ctx.planStatuses.set(year, str(v, "status") ?? current?.status ?? "rascunho");
     if (!current && !plan.creations.some((text) => text.includes(String(year))))
       plan.creations.push(`Programa de Grupo ${year}`);
     plan.rows.push({ line: row.line, action, label, changes, errors: [], warnings: [] });
@@ -458,6 +464,11 @@ export function planTaskChecks(file: ReadFile, ctx: PlanContext): PlannedFile {
     compare("feita em", showDate(current?.doneOn), str(v, "doneOn") && showDate(merged.doneOn));
     compare("observação", current?.note ?? "", str(v, "note"));
     const action: RowAction = !current ? "nova" : changes.length ? "atualiza" : "igual";
+    const taskYear = task.current?.year ?? task.year;
+    if (action !== "igual" && taskYear !== undefined && isClosedYear(known.tasks, taskYear)) {
+      plan.rows.push(errorRow(row, label, [CLOSED(taskYear)]));
+      continue;
+    }
     plan.rows.push({ line: row.line, action, label, changes, errors: [], warnings: [] });
     if (action !== "igual")
       plan.payload.push({

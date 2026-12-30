@@ -15,7 +15,7 @@ select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
 select public.associates_create(:'gid_a', 'Assessora Formação', 'adulto', null, null, null, null, null, null) as apf \gset
 select public.associates_create(:'gid_a', 'Adulto Formação', 'adulto', null, null, null, null, null, null) as adulto \gset
 select public.associates_create(:'gid_a', 'Fora do Curso', 'adulto', null, null, null, null, null, null) as fora \gset
-select public.task_plan_save(:'gid_a', null, 2031, null, '2030-11-01', 'em_execucao', null) as plano \gset
+select public.task_plan_save(:'gid_a', null, 2031, null, '2030-11-01', null) as plano \gset
 select id as org from public.task_organizers where group_id = :'gid_a' and name = 'Cursos' \gset
 select id as geas from public.task_organizers where group_id = :'gid_a' and name = 'GEAS' \gset
 select public.task_event_save(:'gid_a', null, :'plano', :'geas', 'Acampamento', null, '2031-05-10', null,

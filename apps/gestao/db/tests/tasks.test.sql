@@ -28,9 +28,9 @@ select public.associates_add_function(:'chefe', 'escotista', null, current_date 
 select public.admin_link_member_associate(:'gid_a', '00000000-0000-0000-0000-00000000f0a4', :'chefe') \gset
 select public.admin_link_member_associate(:'gid_a', '00000000-0000-0000-0000-00000000f0a5', :'outro') \gset
 
-select public.task_plan_save(:'gid_a', null, 2027, null, '2026-11-15', 'em_execucao', null) as plano \gset
+select public.task_plan_save(:'gid_a', null, 2027, null, '2026-11-15', null) as plano \gset
 select is((select starts_on from public.task_plans where id = :'plano'), '2026-11-01'::date, 'plano começa no 1º do mês');
-select throws_like(format($$select public.task_plan_save(%L, null, 2027, null, '2026-11-01', null, null)$$, :'gid_a'),
+select throws_like(format($$select public.task_plan_save(%L, null, 2027, null, '2026-11-01', null)$$, :'gid_a'),
   '{"key": "ja_existe_o_plano_de"%', 'um plano por ano');
 select id as org_geas from public.task_organizers where group_id = :'gid_a' and name = 'GEAS' \gset
 

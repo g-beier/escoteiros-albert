@@ -1,10 +1,10 @@
 # Ações e Plano de Grupo: um ano só, do Indaba ao Indaba
 
-> Plano combinado em 30/12/2026, **ainda não implementado**. O que existe hoje está em [modelo.md](modelo.md).
+> Plano combinado em 30/12/2026. Etapa 1 implementada no mesmo dia, para teste em uso antes da seguinte. O que existe hoje está em [modelo.md](modelo.md).
 
 ## Andamento
 
-- [ ] **Etapa 1:** ano único, trava após a aprovação e comparação de todas as ações
+- [x] **Etapa 1:** ano único, trava após a aprovação e comparação de todas as ações
 - [ ] **Etapa 2:** origens em lista, cancelar e adiar
 - [ ] **Etapa 3:** duplicar evento
 - [ ] **Etapa 4:** comentários e sininho

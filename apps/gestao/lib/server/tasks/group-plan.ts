@@ -1,4 +1,4 @@
-import type { PlanSnapshot } from "@/lib/tasks/group-plan-diff";
+import { completeBaseline, type PlanSnapshot } from "@/lib/tasks/group-plan-diff";
 import type { Db } from "@/lib/server/db";
 import { rows, rpc } from "@/lib/server/pg/db";
 import {
@@ -8,12 +8,12 @@ import {
   type PlanVersion,
   type GroupIndicator,
   type GroupPlan,
-  type GroupPlanStatus,
   type PlanGoal,
   type PlanIndicator,
 } from "@/lib/tasks/group-plan";
+import type { PlanStatus } from "@/lib/tasks/model";
 
-// Plano de Grupo (Doc 02): indicadores do grupo, planos por ano, diagnóstico, metas e versões. Escritas pelas funções auditadas `group_*`.
+// Plano de Grupo (Doc 02): indicadores do grupo e, no ano das Ações (`task_plans`), diagnóstico, metas e versões. Escritas pelas funções auditadas `group_*`.
 
 /** Indicadores do grupo; os códigos unidos a outro vêm dentro dele (`merged`). */
 export async function indicators(db: Db, groupId: string): Promise<GroupIndicator[]> {
@@ -24,8 +24,8 @@ export async function indicators(db: Db, groupId: string): Promise<GroupIndicato
         coalesce(array_agg(m.code order by m.code) filter (where m.code is not null), '{}') as merged,
         (select count(distinct o.task_id)::int from public.task_origins o where o.group_id = i.group_id
           and (o.indicator_code = i.code or o.indicator_code = any(array_agg(m.code)))) as tasks,
-        coalesce((select jsonb_agg(jsonb_build_object('year', g.start_year, 'text', p.text) order by g.start_year desc)
-          from public.group_plan_indicators p join public.group_plans g on g.id = p.plan_id
+        coalesce((select jsonb_agg(jsonb_build_object('year', g.year, 'text', p.text) order by g.year desc)
+          from public.group_plan_indicators p join public.task_plans g on g.id = p.plan_id
           where p.group_id = i.group_id and p.code = i.code), '[]') as plans
       from public.group_indicators i
       left join public.group_indicators m on m.group_id = i.group_id and m.merged_into = i.code
@@ -39,7 +39,9 @@ export async function plans(db: Db, groupId: string): Promise<GroupPlan[]> {
   return rows<GroupPlan>(
     db,
     (sql) =>
-      sql`select id, start_year as "startYear", status from public.group_plans where group_id = ${groupId} order by start_year desc`,
+      sql`select p.id, p.year as "startYear", p.status,
+        (select count(*)::int from public.group_plan_indicators i where i.plan_id = p.id) as indicators
+        from public.task_plans p where p.group_id = ${groupId} order by p.year desc`,
   );
 }
 
@@ -64,7 +66,7 @@ export async function goals(db: Db, planId: string): Promise<PlanGoal[]> {
           select g.id, g.continues_id, 0 as depth
           union all select o.id, o.continues_id, l.depth + 1 from line l join public.group_plan_goals o on o.id = l.continues_id where l.depth < 20
         ) select jsonb_build_object(
-          'since', (select p.start_year from line l join public.group_plan_goals o on o.id = l.id join public.group_plans p on p.id = o.plan_id
+          'since', (select p.year from line l join public.group_plan_goals o on o.id = l.id join public.task_plans p on p.id = o.plan_id
             where l.depth > 0 order by l.depth desc limit 1),
           'results', coalesce((select jsonb_agg(jsonb_build_object('date', r.noted_on, 'result', r.result, 'comment', r.comment, 'own', l.depth = 0)
             order by r.noted_on desc, l.depth) from line l join public.group_plan_goal_results r on r.goal_id = l.id), '[]'))) as line,
@@ -79,19 +81,34 @@ export async function versions(db: Db, planId: string): Promise<PlanVersion[]> {
   return rows<PlanVersion>(
     db,
     (sql) => sql`
-      select v.id, v.number, v.label, to_char(v.created_at at time zone 'America/Sao_Paulo', 'YYYY-MM-DD') as "createdAt"
+      select v.id, v.number, v.label, v.content->>'scope' is not distinct from 'ano' as "wholeYear", to_char(v.created_at at time zone 'America/Sao_Paulo', 'YYYY-MM-DD') as "createdAt"
       from public.group_plan_versions v where v.plan_id = ${planId} order by v.number desc`,
   );
 }
-export async function versionContent(db: Db, planId: string, versionId: string): Promise<PlanSnapshot | null> {
+async function versionContent(db: Db, planId: string, versionId: string): Promise<PlanSnapshot | null> {
   const [found] = await rows<{ content: PlanSnapshot }>(
     db,
     (sql) => sql`select content from public.group_plan_versions where id = ${versionId} and plan_id = ${planId}`,
   );
   return found?.content ?? null;
 }
-export const snapshot = async (db: Db, planId: string) =>
+const snapshot = async (db: Db, planId: string) =>
   (await rpc(db, "group_plan_snapshot", { p_plan_id: planId })) as unknown as PlanSnapshot;
+/**
+ * As duas pontas de uma comparação (`to` nulo = agora). A versão de antes do ano único é completada pela primeira completa,
+ * se ela não for depois da outra ponta (`completeBaseline`).
+ */
+export async function comparison(db: Db, planId: string, versions: PlanVersion[], from: PlanVersion, to?: PlanVersion) {
+  const full = from.wholeYear
+    ? undefined
+    : versions.findLast((v) => v.wholeYear && v.number > from.number && (!to || v.number <= to.number));
+  const [before, after, whole] = await Promise.all([
+    versionContent(db, planId, from.id),
+    to ? versionContent(db, planId, to.id) : snapshot(db, planId),
+    full ? versionContent(db, planId, full.id) : null,
+  ]);
+  return before && after ? { before: whole && after.scope ? completeBaseline(before, whole) : before, after } : null;
+}
 export const saveVersion = (db: Db, planId: string, label: string) =>
   rpc(db, "group_plan_version_save", { p_plan_id: planId, p_label: label });
 
@@ -120,7 +137,7 @@ export const createPlan = (db: Db, groupId: string, startYear: number, copyFrom:
     p_copy_from: copyFrom,
     p_codes: codes,
   });
-export const setPlanStatus = (db: Db, planId: string, status: GroupPlanStatus) =>
+export const setPlanStatus = (db: Db, planId: string, status: PlanStatus) =>
   rpc(db, "group_plan_set_status", { p_plan_id: planId, p_status: status });
 export const deletePlan = (db: Db, planId: string) => rpc(db, "group_plan_delete", { p_plan_id: planId });
 export const replaceIndicators = (db: Db, planId: string, codes: string[]) =>

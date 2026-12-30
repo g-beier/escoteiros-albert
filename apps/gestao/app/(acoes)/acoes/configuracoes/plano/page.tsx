@@ -58,7 +58,7 @@ export default async function PlanSettingsPage({
             </>
           }
         />
-        <PlanForm key={plan?.id ?? "novo"} plan={plan} canManage />
+        <PlanForm key={plan?.id ?? "novo"} plan={plan} canManage={plan?.status !== "encerrado"} />
         {plan && (
           <PlanMonths
             plan={plan}
@@ -66,7 +66,7 @@ export default async function PlanSettingsPage({
             values={months}
             sections={ctx.sections}
             dayEvents={dayEvents}
-            canManage
+            canManage={plan.status !== "encerrado"}
           />
         )}
       </PageBody>

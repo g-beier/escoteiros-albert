@@ -56,7 +56,7 @@ export function SaveVersionButton({ planId }: { planId: string }) {
           open
           onOpenChange={setOpen}
           title="Guardar versão do plano"
-          description="Guarda como o plano está agora, com as ações do ano, para comparar depois."
+          description="Guarda como o ano está agora: o plano, as ações e os eventos, para comparar depois."
           action={saveVersion}
           submitLabel="Guardar"
           hidden={{ planId }}

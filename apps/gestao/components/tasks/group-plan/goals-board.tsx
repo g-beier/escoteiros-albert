@@ -91,11 +91,9 @@ export function GoalsBoard({
   changed,
   tasks,
   taskContext,
-  hasYearPlan,
   areas,
   today,
   canEdit: editable,
-  canPlan,
 }: {
   plan: GroupPlan;
   indicators: PlanIndicator[];
@@ -104,13 +102,10 @@ export function GoalsBoard({
   /** `meta:<id>`, `acao:<id>`, `indicador:<código>`: o que entrou ou mudou desde a aprovação. */
   changed: string[];
   tasks: BoardTask[];
-  /** Para "Nova ação"; nulo = não pode criar ou o ano não tem plano de ações. */
-  taskContext: TaskFormContext | null;
-  hasYearPlan: boolean;
+  taskContext: TaskFormContext;
   areas: { id: string; name: string; short: string }[];
   today: string;
   canEdit: boolean;
-  canPlan: boolean;
 }) {
   const [params, setFilters] = useUrlFilters();
   const area = params.get("area") ?? "";
@@ -132,7 +127,8 @@ export function GoalsBoard({
       return next;
     });
   const measured = goals.find((item) => item.id === measuring);
-  const started = canPlan && plan.status !== "rascunho";
+  // resultado das metas: correção do plano aprovado
+  const started = editable && plan.status === "aprovado";
   const goalsOf = (code: string) => goals.filter((item) => item.codes.includes(code));
   const labels = new Map(indicators.map((item) => [item.code, indicatorLabel(item.code, item.merged)]));
   const lacks = {
@@ -214,7 +210,7 @@ export function GoalsBoard({
       </Button>
     );
   const addTask = (item: PlanIndicator) =>
-    taskContext && (
+    taskContext.creates.some((kind) => kind !== "evento") && (
       <Button
         variant="outline"
         aria-label={`Nova ação no indicador ${labels.get(item.code)}`}
@@ -344,14 +340,7 @@ export function GoalsBoard({
     );
   const actionList = (item: PlanIndicator) => {
     const work = workOf(item);
-    if (!work.length)
-      return (
-        <p className="m-0 text-muted-foreground">
-          {hasYearPlan
-            ? "Nenhuma ação com este indicador."
-            : `Crie o Programa de Grupo de ${plan.startYear} em Configurações › Plano do ano para cadastrar ações.`}
-        </p>
-      );
+    if (!work.length) return <p className="m-0 text-muted-foreground">Nenhuma ação com este indicador.</p>;
     return (
       <ul className="m-0 grid list-none p-0">
         {work.map(({ task, first, label: month, dueRepeats }) => {
@@ -571,7 +560,7 @@ export function GoalsBoard({
         />
       )}
       {measured && <ResultDialog goal={measured} today={today} onClose={() => setMeasuring(null)} />}
-      {newTask && taskContext && (
+      {newTask && (
         <NewDialog
           open
           onOpenChange={(open) => !open && setNewTask(null)}

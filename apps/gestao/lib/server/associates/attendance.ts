@@ -87,6 +87,7 @@ export async function sessionEvents(db: Db, groupId: string, year: number): Prom
 }
 
 /** Eventos vinculados que o acesso atual pode alterar no Ações. */
+/** Os eventos destes lançamentos que a pessoa pode mudar (`canEditEvent`). */
 export async function editableSessionEvents(member: Member, sessionIds: string[]) {
   if (!member.can("acoes:criar") || !sessionIds.length) return [];
   return rows<{ session_id: string; event_id: string }>(
@@ -95,9 +96,10 @@ export async function editableSessionEvents(member: Member, sessionIds: string[]
     select s.id as session_id, e.id as event_id
     from public.attendance_sessions s
     join public.task_events e on e.id = s.event_id and e.group_id = s.group_id
-    where s.group_id = ${member.groupId} and s.id = any(${sessionIds}::uuid[])
-      and (${member.can("acoes:editar-eventos")} or e.created_by = ${member.user.id}
-        or exists (select 1 from public.tasks t where t.event_id = e.id and public.task_is_mine(t.id)))
+    join public.task_plans p on p.id = e.plan_id
+    where s.group_id = ${member.groupId} and s.id = any(${sessionIds}::uuid[]) and p.status <> 'encerrado'
+      and (${member.can("acoes:editar-eventos")} or p.status = 'rascunho' and (e.created_by = ${member.user.id}
+        or exists (select 1 from public.tasks t where t.event_id = e.id and public.task_is_mine(t.id))))
   `,
   );
 }

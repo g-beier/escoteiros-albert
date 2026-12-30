@@ -6,7 +6,7 @@ select plan(7);
 
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
 select public.task_plan_save(:'gid_a', null, extract(year from current_date)::int + 1, null,
-  (date_trunc('year', current_date) - interval '2 months')::date, 'em_execucao', null) as plano \gset
+  (date_trunc('year', current_date) - interval '2 months')::date, null) as plano \gset
 select id as org_geas from public.task_organizers where group_id = :'gid_a' and name = 'GEAS' \gset
 select public.task_event_save(:'gid_a', null, :'plano', :'org_geas', 'Acampamento colorido', null, current_date + 30,
   null, null, null, null, null, null, null, '{}') as evento \gset

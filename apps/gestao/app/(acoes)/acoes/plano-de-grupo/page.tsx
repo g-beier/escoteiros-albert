@@ -11,6 +11,7 @@ import { pageSession } from "@/lib/server/session";
 import { tasksContext } from "@/lib/server/tasks/context";
 import * as groupPlan from "@/lib/server/tasks/group-plan";
 import * as tasksData from "@/lib/server/tasks/tasks";
+import { formAccess } from "@/lib/tasks/access";
 import { actionMonth, canEditPlan, chooseGroupPlan, tasksByIndicator } from "@/lib/tasks/group-plan";
 import { diffPlans } from "@/lib/tasks/group-plan-diff";
 import { responsiblesLabel, taskDateLabel, taskFill } from "@/lib/tasks/labels";
@@ -52,31 +53,32 @@ export default async function GroupPlanPage({ searchParams }: { searchParams: Pr
     );
   }
   const ctx = base.plan?.year === plan.startYear ? base : await tasksContext(member, String(plan.startYear));
-  const yearPlan = ctx.plan?.year === plan.startYear ? ctx.plan : null;
-  const previous = plans.find((item) => item.startYear < plan.startYear);
+  const yearPlan = ctx.plan!;
+  const previous = plans.find((item) => item.startYear < plan.startYear && item.indicators > 0);
   const [indicators, goals, before, tasks, marks, versions] = await Promise.all([
     groupPlan.planIndicators(db, plan.id),
     groupPlan.goals(db, plan.id),
     previous ? groupPlan.planIndicators(db, previous.id) : [],
-    yearPlan ? tasksData.list(db, groupId, { planId: yearPlan.id }) : [],
-    yearPlan ? tasksData.checks(db, groupId, { planId: yearPlan.id }) : [],
+    tasksData.list(db, groupId, { planId: plan.id }),
+    tasksData.checks(db, groupId, { planId: plan.id }),
     groupPlan.versions(db, plan.id),
   ]);
   // desde a primeira aprovação (a do Indaba)
   const first = versions.at(-1);
-  const [approved, now] = first
-    ? await Promise.all([groupPlan.versionContent(db, plan.id, first.id), groupPlan.snapshot(db, plan.id)])
-    : [null, null];
+  const sides = first && (await groupPlan.comparison(db, plan.id, versions, first));
   const areaNames = new Map(ctx.areas.map((area) => [area.id, area.short]));
-  const changes =
-    approved && now
-      ? diffPlans(approved, now, plan.startYear, { area: (id) => areaNames.get(id), adult: () => "" })
-      : [];
+  const adultNames = new Map(ctx.adults.map((adult) => [adult.id, adult.name]));
+  const changes = sides
+    ? diffPlans(sides.before, sides.after, plan.startYear, {
+        area: (id) => areaNames.get(id),
+        adult: (id) => adultNames.get(id),
+      })
+    : [];
   const linked = new Map(
     [...tasksByIndicator(tasks, indicators).values()].flat().map((entry) => [entry.task.id, entry]),
   );
   const checks = indexChecks(marks);
-  const taskContext = yearPlan && {
+  const taskContext = {
     plan: yearPlan,
     areas: ctx.areas,
     adults: ctx.adults,
@@ -85,46 +87,40 @@ export default async function GroupPlanPage({ searchParams }: { searchParams: Pr
     organizers: ctx.organizers,
     today: ctx.today,
     superSaturdays: ctx.superSaturdays,
-    canManagePlan: member.can("acoes:planejar"),
+    ...formAccess(member, yearPlan.status),
   };
-  const goalsBoard = (
-    <GoalsBoard
-      key={plan.id}
-      plan={plan}
-      indicators={indicators}
-      goals={goals}
-      previous={
-        previous && {
-          year: previous.startYear,
-          answers: before.map(({ code, answer, situation }) => ({ code, answer, situation })),
-        }
-      }
-      changed={changes.filter((item) => item.op !== "saiu").map((item) => `${item.kind}:${item.id}`)}
-      tasks={[...linked.values()].map(({ task, codes }) => ({
-        id: task.id,
-        title: task.title,
-        responsibles: responsiblesLabel(task.responsibles),
-        fill: taskFill(task.responsibles, ctx.branchOf, ctx.scouterBranchOf),
-        month: actionMonth(task, plan.startYear),
-        due: taskDateLabel(task, plan.startYear),
-        codes,
-        state: taskState(task, checks, yearPlan!, ctx.today),
-      }))}
-      taskContext={member.can("acoes:criar") ? taskContext : null}
-      hasYearPlan={!!yearPlan}
-      areas={ctx.areas.map(({ id, name, short }) => ({ id, name, short }))}
-      today={ctx.today}
-      canEdit={canEditPlan(member.can, plan.status)}
-      canPlan={member.can("acoes:planejar")}
-    />
-  );
-  // ações só existem com o Programa de Grupo do ano
-  const board = taskContext ? (
+  const board = (
     <TrackingDialog context={taskContext} userId={member.user.id}>
-      {goalsBoard}
+      <GoalsBoard
+        key={plan.id}
+        plan={plan}
+        indicators={indicators}
+        goals={goals}
+        previous={
+          previous && {
+            year: previous.startYear,
+            answers: before.map(({ code, answer, situation }) => ({ code, answer, situation })),
+          }
+        }
+        changed={changes
+          .filter((item) => item.op !== "saiu")
+          .map((item) => (item.taskId ? `acao:${item.taskId}` : `${item.kind}:${item.id}`))}
+        tasks={[...linked.values()].map(({ task, codes }) => ({
+          id: task.id,
+          title: task.title,
+          responsibles: responsiblesLabel(task.responsibles),
+          fill: taskFill(task.responsibles, ctx.branchOf, ctx.scouterBranchOf),
+          month: actionMonth(task, plan.startYear),
+          due: taskDateLabel(task, plan.startYear),
+          codes,
+          state: taskState(task, checks, yearPlan, ctx.today),
+        }))}
+        taskContext={taskContext}
+        areas={ctx.areas.map(({ id, name, short }) => ({ id, name, short }))}
+        today={ctx.today}
+        canEdit={canEditPlan(member.can, plan.status)}
+      />
     </TrackingDialog>
-  ) : (
-    goalsBoard
   );
   return (
     <div className="shell">
@@ -136,14 +132,28 @@ export default async function GroupPlanPage({ searchParams }: { searchParams: Pr
           plans={plans}
           plan={plan}
           changes={changes.length}
-          description={`${count(indicators.length, "indicador", "indicadores")} · ${count(goals.length, "meta", "metas")}`}
+          description={
+            indicators.length > 0 &&
+            `${count(indicators.length, "indicador", "indicadores")} · ${count(goals.length, "meta", "metas")}`
+          }
         />
         {indicators.length > 0 ? (
           board
         ) : (
           <EmptyState
-            title="Nenhum indicador no plano"
-            description="Escolha os indicadores em Ajustar indicadores, no menu do plano."
+            title={`${plan.startYear} ainda não tem Plano de Grupo`}
+            description={
+              canEditPlan(member.can, plan.status)
+                ? "Escolha os indicadores do ano e depois escreva o diagnóstico e as metas. As ações já cadastradas entram pelos indicadores da origem."
+                : "As ações e os eventos do ano estão no Acompanhamento e no Calendário."
+            }
+            action={
+              canEditPlan(member.can, plan.status) ? (
+                <Link href={`/acoes/plano-de-grupo/novo?ano=${plan.startYear}`} className={buttonVariants()}>
+                  Escolher indicadores
+                </Link>
+              ) : undefined
+            }
           />
         )}
       </PageBody>

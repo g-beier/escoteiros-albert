@@ -71,6 +71,7 @@ describe("plano", () => {
     id: String(startYear),
     startYear,
     status: "rascunho",
+    indicators: 1,
   }));
   it("códigos em linhas de três", () => {
     expect(codeLines("127", ["128", "129", "131", "132", "133"])).toEqual(["127-128-129", "131-132-133"]);

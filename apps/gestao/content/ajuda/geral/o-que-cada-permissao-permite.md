@@ -119,15 +119,17 @@ Padronizar uma coluna inteira pede as duas últimas.
 | **Ver as Ações**                       | Ver o calendário, o acompanhamento e os relatórios.                                                      |                    |
 | **Marcar as próprias**                 | Marcar o andamento das ações e dos eventos pelos quais a pessoa responde.                                | Ver as Ações       |
 | **Marcar todas**                       | Marcar as de qualquer responsável e dizer se um evento aconteceu.                                        | Marcar as próprias |
-| **Criar**                              | Criar ações e eventos e mudar os que criou ou pelos quais responde.                                      | Ver as Ações       |
-| **Mudar qualquer ação**                | Mudar e excluir ações de todos.                                                                          | Criar              |
-| **Mudar qualquer evento**              | Mudar e excluir eventos de todos.                                                                        | Criar              |
-| **Revisar**                            | Conferir o que outros gravaram.                                                                          | Ver as Ações       |
+| **Criar**                              | Com o ano em rascunho, criar ações e eventos e mudar os que criou ou pelos quais responde.               | Ver as Ações       |
+| **Mudar qualquer ação**                | Mudar e excluir ações de todos. Com o ano aprovado, também criar.                                        | Criar              |
+| **Mudar qualquer evento**              | Mudar e excluir eventos de todos. Com o ano aprovado, também criar.                                      | Criar              |
+| **Revisar**                            | Conferir o que outros gravaram e aprovar, reabrir ou encerrar o ano.                                     | Ver as Ações       |
 | **Planejar o ano**                     | Cuidar do Plano de Grupo, do plano do ano, dos supersábados, do local dos sábados e da seção de serviço. | Ver as Ações       |
 | **Corrigir o Plano de Grupo aprovado** | Mudar indicadores, diagnóstico e metas depois da aprovação.                                              | Planejar o ano     |
 | **Configurar**                         | Manter áreas, órgãos, cores e ordem.                                                                     | Ver as Ações       |
 
 Para "as próprias", o Gestão usa o cadastro ligado ao acesso.
+
+Com o ano **aprovado**, só quem muda qualquer ação ou evento cria e altera. Os responsáveis continuam marcando. Com o ano **encerrado**, ninguém altera nada, nem as marcas.
 
 ## Reserva de espaços
 

@@ -56,6 +56,7 @@ import {
   groupPlansCsv,
   groupPlanGoalsCsv,
   groupPlanResultsCsv,
+  groupPlanVersionsCsv,
   forecastCsv,
   saleItemsCsv,
   trainingCoursesCsv,
@@ -287,7 +288,7 @@ export async function tasksState(db: Db, groupId: string): Promise<StateTasks> {
       select array(select code from public.group_indicators where group_id = ${groupId} order by code) as codes, jsonb_build_object(
         'indicators', coalesce((select jsonb_agg(jsonb_build_object('code', code, 'area', area, 'text', text, 'priority', priority,
           'edition', edition, 'active', active) order by code) from public.group_indicators where group_id = ${groupId} and merged_into is null), '[]'),
-        'plans', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'startYear', p.start_year, 'status', p.status,
+        'plans', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'startYear', p.year, 'status', p.status,
           'indicators', coalesce((select jsonb_agg(jsonb_build_object('code', i.code, 'area', i.area, 'text', i.text, 'answer', i.answer,
             'situation', i.situation) order by i.code) from public.group_plan_indicators i where i.plan_id = p.id), '[]'),
           'goals', coalesce((select jsonb_agg(jsonb_build_object('id', g.id, 'statement', g.statement, 'outcome', g.outcome,
@@ -296,8 +297,11 @@ export async function tasksState(db: Db, groupId: string): Promise<StateTasks> {
               from public.group_plan_goal_results r where r.goal_id = g.id), '[]'),
             'area', (select a.short from public.task_areas a where a.id = g.area_id),
             'codes', (select jsonb_agg(x.code order by x.code) from public.group_plan_goal_indicators x where x.goal_id = g.id))
-            order by g.position, g.id) from public.group_plan_goals g where g.plan_id = p.id), '[]'))
-          order by p.start_year) from public.group_plans p where p.group_id = ${groupId}), '[]')) as plan`,
+            order by g.position, g.id) from public.group_plan_goals g where g.plan_id = p.id), '[]'),
+          'versions', coalesce((select jsonb_agg(jsonb_build_object('number', v.number, 'label', v.label,
+            'createdAt', to_char(v.created_at at time zone 'America/Sao_Paulo', 'YYYY-MM-DD'), 'content', v.content) order by v.number)
+            from public.group_plan_versions v where v.plan_id = p.id), '[]'))
+          order by p.year) from public.task_plans p where p.group_id = ${groupId}), '[]')) as plan`,
     ),
     taskEvents.list(db, groupId),
     taskList.list(db, groupId),
@@ -760,6 +764,10 @@ const EXPORTERS: Record<ExportableKind, Exporter> = {
   "plano-de-grupo": async (source) => groupPlansCsv((await source.tasks()).groupPlan ?? EMPTY_GROUP_PLAN),
   "plano-metas": async (source) => groupPlanGoalsCsv((await source.tasks()).groupPlan ?? EMPTY_GROUP_PLAN),
   "plano-resultados": async (source) => groupPlanResultsCsv((await source.tasks()).groupPlan ?? EMPTY_GROUP_PLAN),
+  "plano-versoes": async (source) => {
+    const { groupPlan, areas } = await source.tasks();
+    return groupPlanVersionsCsv(groupPlan ?? EMPTY_GROUP_PLAN, areas);
+  },
   "acoes-eventos": async (source) => taskEventsCsv(await source.tasks(), (await source.state()).sections),
   acoes: async (source) => tasksCsv(await source.tasks(), (await source.state()).sections),
   "acoes-plano": async (source) => taskPlanCsv(await source.extra(), (await source.state()).sections),

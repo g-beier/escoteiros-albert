@@ -140,10 +140,10 @@ O CPF do extrato, na página do lançamento, aparece só para quem concilia ou e
 | `acoes:ver`                     | Calendário, acompanhamento e relatórios                              |                       | Consulta       |
 | `acoes:marcar-minhas`           | Marcar as ações pelas quais responde                                 | `acoes:ver`           | Colaborador    |
 | `acoes:marcar-todas`            | Marcar as de qualquer responsável e o resultado de eventos           | `acoes:marcar-minhas` | Editor         |
-| `acoes:criar`                   | Criar ações e eventos e mudar os seus                                | `acoes:ver`           | Colaborador    |
-| `acoes:editar-acoes`            | Mudar e excluir qualquer ação                                        | `acoes:criar`         | Editor         |
-| `acoes:editar-eventos`          | Mudar e excluir qualquer evento                                      | `acoes:criar`         | Editor         |
-| `acoes:revisar-acoes`           | Revisar ações, eventos e marcas                                      | `acoes:ver`           | Editor         |
+| `acoes:criar`                   | Ano em rascunho: criar ações e eventos e mudar os seus               | `acoes:ver`           | Colaborador    |
+| `acoes:editar-acoes`            | Mudar e excluir qualquer ação; com o ano aprovado, também criar      | `acoes:criar`         | Editor         |
+| `acoes:editar-eventos`          | Mudar e excluir qualquer evento; com o ano aprovado, também criar    | `acoes:criar`         | Editor         |
+| `acoes:revisar-acoes`           | Revisar ações, eventos e marcas; aprovar e encerrar o ano            | `acoes:ver`           | Editor         |
 | `acoes:planejar`                | Plano de Grupo, plano do ano, supersábados, local e seção de serviço | `acoes:ver`           | Editor         |
 | `acoes:corrigir-plano-de-grupo` | Plano de Grupo já aprovado: indicadores, diagnóstico e metas         | `acoes:planejar`      | Editor         |
 | `acoes:configurar`              | Áreas, órgãos, cores e ordem                                         | `acoes:ver`           | Editor         |

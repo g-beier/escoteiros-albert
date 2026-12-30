@@ -1,4 +1,4 @@
-import { GOAL_OUTCOME_CHOICES, GROUP_PLAN_STATUS_CHOICES, INDICATOR_PRIORITY_CHOICES } from "@/lib/import/contract";
+import { GOAL_OUTCOME_CHOICES, INDICATOR_PRIORITY_CHOICES, PLAN_STATUS_CHOICES } from "@/lib/import/contract";
 import {
   emptyPlan,
   errorRow,
@@ -10,6 +10,7 @@ import {
   type PlanContext,
   type PlannedFile,
 } from "@/lib/import/plan";
+import { CLOSED } from "@/lib/import/plan-tasks";
 import type { ReadFile } from "@/lib/import/read";
 import { EMPTY_GROUP_PLAN, type StateGroupPlan, type StateTasks } from "@/lib/import/state";
 import { nameKey } from "@/lib/import/values";
@@ -17,8 +18,8 @@ import { ANSWERS, defaultDueYear, MAX_PLAN_INDICATORS, isIndicatorArea, plainSta
 import { parseOrigins } from "@/lib/tasks/labels";
 
 /**
- * indicadores.csv, plano-de-grupo.csv, plano-metas.csv e plano-resultados.csv (Doc 02). Célula vazia = não muda. Plano aprovado ou encerrado que
- * já está no app não muda por aqui: é preciso reabrir na tela.
+ * indicadores.csv, plano-de-grupo.csv, plano-metas.csv, plano-resultados.csv e plano-versoes.csv (Doc 02). Célula vazia =
+ * não muda. O Plano de Grupo de um ano aprovado ou encerrado que já está no app não muda por aqui: é preciso reabrir na tela.
  */
 
 type Known = { tasks: StateTasks; group: StateGroupPlan };
@@ -98,7 +99,11 @@ export function planGroupIndicators(file: ReadFile, ctx: PlanContext): PlannedFi
 }
 
 const LOCKED = (year: number, status: string) =>
-  `o Plano de Grupo ${year} está ${showChoice(GROUP_PLAN_STATUS_CHOICES, status)}: reabra na tela para mudar`;
+  `o Plano de Grupo ${year} está ${showChoice(PLAN_STATUS_CHOICES, status)}: reabra na tela para mudar`;
+
+/** Arquivo antigo trazia a situação duas vezes: vale a aprovada; senão a encerrada (como na migração do banco). */
+const mergeStatus = (a: string, b: string) =>
+  ["aprovado", "encerrado", "rascunho"].find((status) => status === a || status === b)!;
 
 export function planGroupPlans(file: ReadFile, ctx: PlanContext): PlannedFile {
   const plan = emptyPlan(file);
@@ -134,9 +139,25 @@ export function planGroupPlans(file: ReadFile, ctx: PlanContext): PlannedFile {
     }
     seen.set(key, row.line);
     const texts = code ? (ctx.indicatorTexts.get(code) ?? base) : undefined;
+    // a situação do ano é a de acoes-plano.csv do envio, senão a do app; a repetida aqui só pode aprovar um rascunho
+    const typedStatus = str(v, "status");
+    const inBatch = ctx.planStatuses.get(year);
+    const shown = inBatch ?? current?.status;
+    const status =
+      !typedStatus || !shown
+        ? (typedStatus ?? null)
+        : inBatch || shown === "rascunho"
+          ? mergeStatus(typedStatus, shown)
+          : shown;
+    const warnings =
+      typedStatus && shown && typedStatus !== shown
+        ? [
+            `situação ${showChoice(PLAN_STATUS_CHOICES, typedStatus)} aqui e ${showChoice(PLAN_STATUS_CHOICES, shown)} ${inBatch ? "em acoes-plano.csv" : "no app"}: o ano fica ${showChoice(PLAN_STATUS_CHOICES, status)}`,
+          ]
+        : [];
     const merged = {
       startYear: year,
-      status: str(v, "status") ?? current?.status ?? null,
+      status,
       code,
       area: code ? (area ?? selected?.area ?? texts?.area ?? null) : null,
       text: code ? (str(v, "text") ?? selected?.text ?? texts?.text ?? null) : null,
@@ -145,12 +166,12 @@ export function planGroupPlans(file: ReadFile, ctx: PlanContext): PlannedFile {
     };
     const changes: Change[] = [];
     const compare = compareInto(changes);
-    if (current)
-      compare(
-        "situação do plano",
-        showChoice(GROUP_PLAN_STATUS_CHOICES, current.status),
-        showChoice(GROUP_PLAN_STATUS_CHOICES, merged.status),
-      );
+    if (status && shown && status !== shown)
+      changes.push({
+        field: "situação do ano",
+        before: showChoice(PLAN_STATUS_CHOICES, shown),
+        after: showChoice(PLAN_STATUS_CHOICES, status),
+      });
     if (selected) {
       compare("área", selected.area, merged.area);
       compare("indicador", selected.text, merged.text);
@@ -164,7 +185,7 @@ export function planGroupPlans(file: ReadFile, ctx: PlanContext): PlannedFile {
     }
     ctx.groupPlanCodes.add(`${year}|${code ?? ""}`);
     const action = fresh ? "nova" : changes.length ? "atualiza" : "igual";
-    plan.rows.push({ line: row.line, action, label, changes, errors: [], warnings: [] });
+    plan.rows.push({ line: row.line, action, label, changes, errors: [], warnings });
     if (action !== "igual") plan.payload.push({ line: row.line, ...merged });
   }
   return plan;
@@ -291,6 +312,47 @@ export function planGroupPlanResults(file: ReadFile, ctx: PlanContext): PlannedF
     const action = !current ? "nova" : changes.length ? "atualiza" : "igual";
     plan.rows.push({ line: row.line, action, label, changes, errors: [], warnings: [] });
     if (action !== "igual") plan.payload.push({ line: row.line, goal: goalId, date, result, comment });
+  }
+  return plan;
+}
+
+/** Uma versão guardada não muda: a que já está no app fica como está. */
+export function planGroupPlanVersions(file: ReadFile, ctx: PlanContext): PlannedFile {
+  const plan = emptyPlan(file);
+  const known = knownOrErrors(file, ctx, plan);
+  if (!known) return plan;
+  const seen = new Map<string, number>();
+  for (const row of file.rows) {
+    const v = row.values;
+    const errors = [...row.errors];
+    const year = typeof v.year === "number" ? v.year : undefined;
+    const number = typeof v.number === "number" ? v.number : undefined;
+    const label = [year, str(v, "label")].filter(Boolean).join(" ") || `linha ${row.line}`;
+    const current = known.group.plans.find((item) => item.startYear === year);
+    if (year && !current && !ctx.planStatuses.has(year))
+      errors.push(`não há o ano ${year}: envie acoes-plano.csv junto`);
+    const key = `${year}|${number}`;
+    if (seen.has(key)) errors.push(`mesma versão da linha ${seen.get(key)}`);
+    const content = str(v, "content") ? (JSON.parse(str(v, "content")!) as Record<string, unknown>) : {};
+    if (!errors.length && !["indicators", "goals", "tasks"].every((part) => Array.isArray(content[part])))
+      errors.push("conteúdo: não está no formato exportado pelo app");
+    const kept = current?.versions?.some((item) => item.number === number);
+    if (!errors.length && !kept && current?.status === "encerrado") errors.push(CLOSED(current.startYear));
+    if (errors.length) {
+      plan.rows.push(errorRow(row, label, errors));
+      continue;
+    }
+    seen.set(key, row.line);
+    plan.rows.push({ line: row.line, action: kept ? "igual" : "nova", label, changes: [], errors: [], warnings: [] });
+    if (!kept)
+      plan.payload.push({
+        line: row.line,
+        year,
+        number,
+        label: str(v, "label"),
+        createdAt: str(v, "createdAt"),
+        content,
+      });
   }
   return plan;
 }

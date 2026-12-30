@@ -18,6 +18,7 @@ import {
   type TaskPendingField,
   type TaskRow,
   type TaskStage,
+  type PlanStatus,
 } from "@/lib/tasks/model";
 
 // Ações e marcas de acompanhamento (032). Leitura pela visão `task_rows` (responsáveis já com nome curto, `mine`,
@@ -27,6 +28,7 @@ type Raw = {
   id: string;
   plan_id: string;
   plan_year: number;
+  plan_status: PlanStatus;
   kind: TaskKind;
   cadence: TaskCadence;
   title: string;
@@ -94,6 +96,7 @@ const toTask = (r: Raw): TaskRow => ({
   id: r.id,
   planId: r.plan_id,
   planYear: Number(r.plan_year),
+  planStatus: r.plan_status,
   kind: r.kind,
   cadence: r.cadence,
   title: r.title,
@@ -148,7 +151,7 @@ export async function list(
   const raw = await rows<Raw>(
     db,
     (sql) => sql`
-    select id, plan_id, plan_year, kind, cadence, title, short, event_id, event_title, event_short, event_theme, event_starts_on,
+    select id, plan_id, plan_year, plan_status, kind, cadence, title, short, event_id, event_title, event_short, event_theme, event_starts_on,
       event_ends_on, event_registration_until, event_organizer_id, starts_on, due_on, date_text, months, remind_days,
       notes, position, created_by, responsibles, origins, section_ids, unit, group_line, stages, due_kind, people, mine,
       pending_fields, event_pending_fields, event_alternatives, event_parts, review_status, event_date_label,

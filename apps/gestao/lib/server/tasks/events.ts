@@ -11,6 +11,7 @@ import {
   type EventPendingField,
   type EventRow,
   type EventOutcome,
+  type PlanStatus,
 } from "@/lib/tasks/model";
 
 // Eventos (do grupo e de outros órgãos) (032).
@@ -19,6 +20,7 @@ type Raw = {
   id: string;
   plan_id: string;
   plan_year: number;
+  plan_status: PlanStatus;
   organizer_id: string;
   organizer_name: string;
   organizer_short: string | null;
@@ -57,6 +59,7 @@ const toEvent = (e: Raw): EventRow => ({
   id: e.id,
   planId: e.plan_id,
   planYear: Number(e.plan_year),
+  planStatus: e.plan_status,
   organizerId: e.organizer_id,
   organizerName: e.organizer_name,
   organizerShort: e.organizer_short,

@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { diffPlans, wordDiff, type PlanSnapshot, type SnapshotTask } from "@/lib/tasks/group-plan-diff";
+import {
+  completeBaseline,
+  diffPlans,
+  wordDiff,
+  type PlanSnapshot,
+  type SnapshotEvent,
+  type SnapshotTask,
+} from "@/lib/tasks/group-plan-diff";
 
 const task: SnapshotTask = {
   id: "t1",
@@ -85,6 +92,87 @@ describe("diffPlans", () => {
       "indicador saiu 002",
       "meta entrou g2",
       "meta saiu g1",
+    ]);
+  });
+});
+
+describe("o ano inteiro", () => {
+  const event: SnapshotEvent = {
+    id: "e1",
+    title: "Acampamento",
+    startsOn: "2027-04-17",
+    endsOn: "2027-04-18",
+    timeText: null,
+    location: "Sítio",
+    theme: null,
+    registrationUntil: null,
+    cancelled: false,
+    pending: [],
+    organizer: "GEAS",
+    sections: ["Alcateia"],
+    alternatives: [],
+    parts: [],
+  };
+  const tracking: SnapshotTask = {
+    ...task,
+    id: "t2",
+    title: "Acampamento",
+    kind: "evento",
+    dueOn: null,
+    eventId: "e1",
+    eventStartsOn: "2027-04-17",
+    eventEndsOn: "2027-04-18",
+    codes: null,
+  };
+  const loose: SnapshotTask = { ...task, id: "t3", title: "Limpeza da sede", codes: null };
+  const year: PlanSnapshot = { ...base, scope: "ano", tasks: [task, tracking, loose], events: [event] };
+  const moved = { ...event, startsOn: "2027-04-24", endsOn: "2027-04-25" };
+  const movedTask = { ...tracking, eventStartsOn: "2027-04-24", eventEndsOn: "2027-04-25" };
+  const compare = (after: Partial<PlanSnapshot>, before = year) =>
+    diffPlans(before, { ...year, ...after }, 2027, names);
+
+  it("evento que muda de data aparece uma vez, com a ação que o acompanha", () => {
+    const items = compare({ events: [moved], tasks: [task, movedTask, loose] });
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ kind: "evento", id: "e1", op: "mudou", taskId: "t2", inPlan: false });
+    expect(items[0]!.fields.map((field) => field.label)).toEqual(["Data"]);
+  });
+  it("cancelar, deixar a definir e apagar evento e ação sem indicador", () => {
+    const [changed] = compare({ events: [{ ...event, cancelled: true, pending: ["local"] }] });
+    expect(changed!.fields.map((field) => field.label)).toEqual(["Situação", "Local"]);
+    expect(compare({ events: [], tasks: [task] }).map((item) => `${item.kind} ${item.op} ${item.id}`)).toEqual([
+      "evento saiu e1",
+      "acao saiu t3",
+    ]);
+  });
+  it("é do Plano de Grupo o que tem ou tinha indicador", () => {
+    const items = compare({ tasks: [{ ...task, codes: null }, tracking, { ...loose, dueOn: "2027-05-31" }] });
+    expect(items.map((item) => [item.id, item.inPlan])).toEqual([
+      ["t1", true],
+      ["t3", false],
+    ]);
+  });
+  it("versão antiga contra uma completa: só o que a antiga guardava", () => {
+    expect(compare({}, base)).toEqual([]);
+    expect(compare({ tasks: [{ ...task, title: "Outro" }, loose] }, base).map((item) => item.id)).toEqual(["t1"]);
+  });
+  it("ponto de partida completado: guarda a data antiga do evento e não inventa entradas", () => {
+    const coded = { ...tracking, codes: ["002"] };
+    const old: PlanSnapshot = { ...base, tasks: [task, { ...coded, eventId: undefined }] };
+    const full: PlanSnapshot = {
+      ...year,
+      events: [moved],
+      tasks: [task, { ...coded, ...movedTask, codes: ["002"] }, loose],
+    };
+    const start = completeBaseline(old, full);
+    expect(completeBaseline(year, full)).toBe(year);
+    expect(diffPlans(start, full, 2027, names).map((item) => [item.id, item.fields.map((f) => f.label)])).toEqual([
+      ["e1", ["Data"]],
+    ]);
+    const later = { ...full, tasks: [...full.tasks, { ...loose, id: "t4" }] };
+    expect(diffPlans(start, later, 2027, names).map((item) => `${item.op} ${item.id}`)).toEqual([
+      "mudou e1",
+      "entrou t4",
     ]);
   });
 });

@@ -25,6 +25,7 @@ const base = {
   eventStartsOn: null as string | null,
   eventEndsOn: null as string | null,
   planYear: 2027,
+  planStatus: "rascunho" as const,
 };
 const check = (c: Partial<TaskCheck>): TaskCheck => ({
   taskId: "t1",
@@ -342,7 +343,7 @@ describe("acompanhamento mensal", () => {
 
   it("reúne ações do plano do ano e da transição no mesmo mês civil", () => {
     const plans: TaskPlan[] = [
-      { ...plan, id: "plan", title: "Plano 2027", status: "em_execucao", notes: null },
+      { ...plan, id: "plan", title: "Plano 2027", status: "aprovado", notes: null },
       { ...plan, id: "next", year: 2028, startsOn: "2027-12-01", title: "Plano 2028", status: "rascunho", notes: null },
     ];
     const tasks: TaskRow[] = [

@@ -28,7 +28,6 @@ import {
   YOUTH_ATTENDANCE_CHOICES,
   TRAINING_LINE_CHOICES,
   INDICATOR_PRIORITY_CHOICES,
-  GROUP_PLAN_STATUS_CHOICES,
   DIAGNOSIS_CHOICES,
   GOAL_OUTCOME_CHOICES,
   TRAINING_STATUS_CHOICES,
@@ -76,7 +75,7 @@ export type PersonExport = {
 
 export type SectionExport = { branch: string; section: string; patrol: string | null; active: boolean };
 
-const header = (kind: FileKind) => fileSpec(kind).columns.map((column) => column.header);
+const header = (kind: FileKind) => fileSpec(kind).columns.flatMap((column) => (column.legacy ? [] : [column.header]));
 
 export function peopleCsv(people: PersonExport[]): string {
   return writeImportCsv(
@@ -961,19 +960,18 @@ export function groupIndicatorsCsv(group: StateGroupPlan): string {
   );
 }
 
-/** plano-de-grupo.csv: uma linha por indicador do plano; plano ainda vazio sai numa linha sem código. */
+/** plano-de-grupo.csv: uma linha por indicador do ano (o ano e a situação vão em acoes-plano.csv). */
 export function groupPlansCsv(group: StateGroupPlan): string {
   return writeImportCsv(
     header("plano-de-grupo"),
     group.plans.flatMap((plan) =>
-      (plan.indicators.length ? plan.indicators : [null]).map((i) => [
+      plan.indicators.map((i) => [
         String(plan.startYear),
-        showChoice(GROUP_PLAN_STATUS_CHOICES, plan.status),
-        i?.code,
-        i?.area,
-        i?.text,
-        showChoice(DIAGNOSIS_CHOICES, i?.answer),
-        i?.situation,
+        i.code,
+        i.area,
+        i.text,
+        showChoice(DIAGNOSIS_CHOICES, i.answer),
+        i.situation,
       ]),
     ),
   );
@@ -1003,6 +1001,31 @@ export function groupPlanResultsCsv(group: StateGroupPlan): string {
     header("plano-resultados"),
     group.plans.flatMap((plan) =>
       plan.goals.flatMap((goal) => goal.results.map((r) => [goal.id, showDate(r.date), r.result, r.comment])),
+    ),
+  );
+}
+
+/** plano-versoes.csv: as áreas vão pela sigla, porque ganham id novo em outro banco; as pessoas mantêm o id. */
+export function groupPlanVersionsCsv(group: StateGroupPlan, areas: StateTasks["areas"]): string {
+  const short = new Map(areas.map((area) => [area.id, area.short]));
+  const byShort = <T extends { areaId: string | null }>({ areaId, ...rest }: T) => ({
+    ...rest,
+    area: areaId ? (short.get(areaId) ?? null) : null,
+  });
+  return writeImportCsv(
+    header("plano-versoes"),
+    group.plans.flatMap((plan) =>
+      (plan.versions ?? []).map(({ number, label, createdAt, content }) => [
+        String(plan.startYear),
+        String(number),
+        label,
+        showDate(createdAt),
+        JSON.stringify({
+          ...content,
+          goals: content.goals.map(byShort),
+          tasks: content.tasks.map((task) => ({ ...task, responsibles: task.responsibles.map(byShort) })),
+        }),
+      ]),
     ),
   );
 }
@@ -1269,6 +1292,7 @@ export const EXPORTABLE = [
   "plano-de-grupo",
   "plano-metas",
   "plano-resultados",
+  "plano-versoes",
   "acoes-eventos",
   "acoes",
   "acoes-acompanhamento",

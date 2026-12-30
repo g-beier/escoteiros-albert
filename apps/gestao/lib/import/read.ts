@@ -142,6 +142,15 @@ export function parseCell(column: Column, raw: string): Parsed<string | number |
       return parseChoice(text, type.choices);
     case "situacao_controle":
       return { value: text };
+    case "json":
+      try {
+        // o valor segue em texto, sem `cleanText`: os espaços de dentro dos textos contam
+        const value: unknown = JSON.parse(raw);
+        if (value && typeof value === "object" && !Array.isArray(value)) return { value: raw.trim() };
+      } catch {
+        // cai no erro abaixo
+      }
+      return { error: `${column.header}: não está no formato exportado pelo app` };
   }
 }
 

@@ -6,7 +6,8 @@ import { SectionCard, SectionCount, SectionHeader } from "@geas/ui/components/se
 import type { DiffPart, ItemDiff } from "@/lib/tasks/group-plan-diff";
 
 const KINDS = [
-  { kind: "acao", title: "Ações do ano" },
+  { kind: "evento", title: "Eventos" },
+  { kind: "acao", title: "Ações" },
   { kind: "meta", title: "Metas" },
   { kind: "indicador", title: "Indicadores e diagnóstico" },
 ] as const;
@@ -36,9 +37,25 @@ function Parts({ parts }: { parts: DiffPart[] }) {
   );
 }
 
-export function PlanDiff({ items }: { items: ItemDiff[] }) {
+/** `hidden`: alterações que o filtro "Só do Plano de Grupo" escondeu. */
+export function PlanDiff({ items, year, hidden }: { items: ItemDiff[]; year: number; hidden: number }) {
   if (!items.length)
-    return <EmptyState title="Nenhuma alteração" description="O plano está igual nas duas pontas da comparação." />;
+    return hidden ? (
+      <EmptyState
+        title="Nenhuma alteração no Plano de Grupo"
+        description={`${hidden === 1 ? "Há 1 alteração" : `Há ${hidden} alterações`} em outras ações e eventos do ano: desligue o filtro para ver.`}
+      />
+    ) : (
+      <EmptyState title="Nenhuma alteração" description="O ano está igual nas duas pontas da comparação." />
+    );
+  const hrefOf = (item: ItemDiff) =>
+    item.op === "saiu"
+      ? null
+      : item.kind === "acao"
+        ? `/acoes/${item.id}`
+        : item.kind === "evento"
+          ? `/acoes/eventos?ano=${year}#evento-${item.id}`
+          : null;
   return KINDS.map(({ kind, title }) => {
     const list = items.filter((item) => item.kind === kind);
     if (!list.length) return null;
@@ -50,6 +67,7 @@ export function PlanDiff({ items }: { items: ItemDiff[] }) {
         <ul className="m-0 list-none divide-y p-0">
           {list.map((item) => {
             const { label, variant, icon: Icon } = OPS[item.op];
+            const href = hrefOf(item);
             return (
               <li key={item.id} className="grid gap-2 px-4 py-3 text-sm sm:grid-cols-[5.5rem_minmax(0,1fr)] sm:gap-4">
                 <span>
@@ -60,8 +78,8 @@ export function PlanDiff({ items }: { items: ItemDiff[] }) {
                 <div className="grid min-w-0 gap-1.5">
                   <p className="m-0 max-w-prose font-medium text-pretty">
                     <span className="num text-muted-foreground">{item.codes.join(", ")}</span>{" "}
-                    {kind === "acao" && item.op !== "saiu" ? (
-                      <Link href={`/acoes/${item.id}`} className="underline-offset-2 hover:underline">
+                    {href ? (
+                      <Link href={href} className="underline-offset-2 hover:underline">
                         {item.title}
                       </Link>
                     ) : (

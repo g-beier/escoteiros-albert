@@ -4,6 +4,7 @@ import {
   planGroupIndicators,
   planGroupPlanGoals,
   planGroupPlanResults,
+  planGroupPlanVersions,
   planGroupPlans,
 } from "@/lib/import/plan-group-plan";
 import {
@@ -198,6 +199,8 @@ export class PlanContext {
   readonly indicatorCodes = new Set<string>();
   readonly indicatorTexts = new Map<string, { area: string; text: string }>();
   readonly groupPlanCodes = new Set<string>();
+  /** Situação de cada ano em acoes-plano.csv do envio. */
+  readonly planStatuses = new Map<number, string>();
   /** Metas de plano-metas.csv do envio que têm id. */
   readonly goalIds = new Set<string>();
   /** Meses de mensalidade marcados (`pessoa|AAAA-MM-01`), do app e de mensalidades.csv. */
@@ -2083,6 +2086,7 @@ const PLANNERS: Partial<Record<FileKind, Planner>> = {
   "plano-de-grupo": planGroupPlans,
   "plano-metas": planGroupPlanGoals,
   "plano-resultados": planGroupPlanResults,
+  "plano-versoes": planGroupPlanVersions,
   "acoes-eventos": (file, ctx) => planTaskEvents(file, tasksContext(ctx)),
   acoes: (file, ctx) => planTasks(file, tasksContext(ctx)),
   "acoes-acompanhamento": planTaskChecks,

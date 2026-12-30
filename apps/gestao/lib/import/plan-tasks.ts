@@ -214,6 +214,12 @@ const EVENT_LABELS: Record<string, string> = {
   holiday: "feriado",
 };
 
+/** Ano que já estava encerrado no app: só para consulta, também para a importação (`task_year_check`). */
+export const CLOSED = (year: number) =>
+  `o ano de ${year} está encerrado: desfaça o encerramento no Plano de Grupo para mudar`;
+export const isClosedYear = (tasks: StateTasks, year: number | undefined) =>
+  !!tasks.extra?.plans.some((plan) => plan.year === year && plan.status === "encerrado");
+
 /**
  * Ano sem Programa de Grupo: a importação cria o plano (rascunho, acompanhamento desde novembro do ano anterior, como
  * `import_task_plans` no banco). Avisado uma vez por arquivo em "cria".
@@ -335,6 +341,10 @@ export function planTaskEvents(file: ReadFile, ctx: Ctx): PlannedFile {
       : null;
     const changes = diff(before, merged, EVENT_LABELS);
     const action: RowAction = !current ? "nova" : changes.length ? "atualiza" : "igual";
+    if (action !== "igual" && isClosedYear(state, year)) {
+      plan.rows.push(errorRow(row, label, [CLOSED(year)]));
+      continue;
+    }
     ctx.plannedEvents.push({
       id: current?.id ?? id,
       year,
@@ -672,6 +682,10 @@ export function planTasks(file: ReadFile, ctx: Ctx): PlannedFile {
       : null;
     const changes = diff(before, merged, TASK_LABELS);
     const action: RowAction = !current ? "nova" : changes.length ? "atualiza" : "igual";
+    if (action !== "igual" && isClosedYear(state, year)) {
+      plan.rows.push(errorRow(row, label, [CLOSED(year)]));
+      continue;
+    }
     ctx.plannedTasks?.push({ id: current?.id ?? id, year, code: merged.importCode, title });
     plan.rows.push({ line: row.line, action, label, changes, errors: [], warnings: [] });
     if (action !== "igual")

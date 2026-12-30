@@ -23,9 +23,7 @@ const TASK = "00000000-0000-4000-8000-0000000000f1";
 const SECTION = { id: "s1", branch: "lobinho", name: "Alcateia", active: true };
 
 const extra: StateTasksExtra = {
-  plans: [
-    { id: "p27", year: 2027, title: "Programa 2027", startsOn: "2026-11-01", status: "em_execucao", notes: null },
-  ],
+  plans: [{ id: "p27", year: 2027, title: "Programa 2027", startsOn: "2026-11-01", status: "aprovado", notes: null }],
   months: [
     { year: 2027, month: "2026-11-01", serviceSectionId: "s1", notes: null },
     { year: 2027, month: "2027-03-01", serviceSectionId: null, notes: "Março cheio" },

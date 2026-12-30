@@ -4915,6 +4915,10 @@ begin
   perform set_config('geas.import_inactive', '', true);
   -- Durante o envio, regras novas não barram dados antigos que voltam como estavam (control_status_check).
   perform set_config('geas.importing', 'on', true);
+  -- Ano das Ações já encerrado não muda por arquivo; o que chega encerrado neste envio, sim (task_year_check).
+  perform set_config('geas.import_closed', coalesce((select string_agg(id::text, ',') from public.task_plans
+    where group_id = p_group_id and status = 'encerrado'), ''), true);
+  perform set_config('geas.import_approved', '', true);
   for f in select value from jsonb_array_elements(p_files) loop
     kind := f->>'kind';
     rows := coalesce(f->'rows', '[]'::jsonb);
@@ -4956,6 +4960,7 @@ begin
       when 'plano-de-grupo' then public.import_group_plans(p_group_id, rows)
       when 'plano-metas' then public.import_group_plan_goals(p_group_id, rows)
       when 'plano-resultados' then public.import_group_plan_results(p_group_id, rows)
+      when 'plano-versoes' then public.import_group_plan_versions(p_group_id, rows)
       when 'acoes-eventos' then public.import_task_events(p_group_id, rows)
       when 'acoes-responsaveis' then public.import_task_responsible_aliases(p_group_id, rows)
       when 'acoes' then public.import_tasks(p_group_id, rows)
@@ -4970,6 +4975,7 @@ begin
     result := result || jsonb_build_object(kind, done);
   end loop;
   perform public.import_finish_inactive(p_group_id);
+  perform public.import_finish_plans();
   perform set_config('geas.importing', '', true);
   insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
   values (p_group_id, auth.uid(), 'import.batch', 'group', p_group_id::text, result);
@@ -6832,9 +6838,10 @@ begin
       if p.id is null or r ?| array['title', 'startsOn', 'status', 'planNotes'] then
         perform public.task_plan_save(p_group_id, p.id, (r->>'year')::int, coalesce(r->>'title', p.title),
           coalesce((r->>'startsOn')::date, p.starts_on, make_date((r->>'year')::int - 1, 11, 1)),
-          coalesce(r->>'status', p.status), case when r ? 'planNotes' then r->>'planNotes' else p.notes end);
+          case when r ? 'planNotes' then r->>'planNotes' else p.notes end);
         plans := plans + 1;
         select * into p from public.task_plans where group_id = p_group_id and year = (r->>'year')::int;
+        if r ? 'status' then perform public.group_plan_set_status(p.id, r->>'status'); end if;
       end if;
       if r ? 'month' then
         select * into m from public.task_plan_months where plan_id = p.id and month = (r->>'month')::date;
@@ -6880,7 +6887,7 @@ begin
   for y in select distinct (r->>'year')::integer from jsonb_array_elements(p_rows) r
     where nullif(r->>'year', '') is not null loop
     if not exists (select 1 from public.task_plans where group_id = p_group_id and year = y) then
-      perform public.task_plan_save(p_group_id, null, y, null, make_date(y - 1, 11, 1), 'rascunho', null);
+      perform public.task_plan_save(p_group_id, null, y, null, make_date(y - 1, 11, 1), null);
       created := created + 1;
     end if;
   end loop;
@@ -12436,6 +12443,29 @@ end;
 $$;
 
 
+-- A trava do ano. Em rascunho vale a regra de cada função; aprovado, só a coordenação cria e muda (`p_permissions`: basta uma;
+-- nulo = não depende da aprovação, como as marcas); encerrado, nada muda, a não ser restaurando na mesma importação que o
+-- criou ou encerrou.
+CREATE FUNCTION public.task_year_check(p_plan_id uuid, p_permissions text[] DEFAULT NULL::text[]) RETURNS void
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare p public.task_plans;
+begin
+  select * into p from public.task_plans where id = p_plan_id;
+  if p.status = 'encerrado' and (coalesce(current_setting('geas.importing', true), '') <> 'on'
+    or p.id::text = any(string_to_array(coalesce(current_setting('geas.import_closed', true), ''), ','))) then
+    raise exception '%', public.err('o_ano_esta_encerrado', jsonb_build_array(p.year));
+  end if;
+  if p.status = 'aprovado' and p_permissions is not null
+    and not exists (select 1 from unnest(p_permissions) code where public.has_permission(p.group_id, code)) then
+    raise exception '%', public.err('o_ano_aprovado_so_muda_pela_coordenacao', jsonb_build_array(p.year));
+  end if;
+end;
+$$;
+REVOKE ALL ON FUNCTION public.task_year_check(p_plan_id uuid, p_permissions text[]) FROM PUBLIC;
+
+
 --
 -- Name: task_check_set(uuid, date, uuid, text, date, text, uuid, uuid, boolean); Type: FUNCTION; Schema: public; Owner: -
 --
@@ -12456,6 +12486,7 @@ begin
   if not (public.has_permission(t.group_id, 'acoes:marcar-todas') or (public.has_permission(t.group_id, 'acoes:marcar-minhas') and public.task_is_mine(t.id))) then
     raise exception 'so_quem_responde_pela_acao_ou_um_editor_das_acoes_marca_o';
   end if;
+  perform public.task_year_check(t.plan_id);
   select year into plan_year from public.task_plans where id = t.plan_id;
   if p_value is not null and p_value not in ('ok', 'nao', 'na') then raise exception 'marca_invalida'; end if;
 
@@ -12536,6 +12567,7 @@ begin
   if not found or not public.has_permission(c.group_id, 'acoes:revisar-acoes') or c.review_status <> 'para_revisar' then
     raise exception 'marca_fora_da_revisao_ou_sem_permissao';
   end if;
+  perform public.task_year_check((select plan_id from public.tasks where id = c.task_id));
   if nullif(trim(p_reason), '') is null or char_length(p_reason) > 400 then raise exception 'informe_o_motivo_com_ate_400_caracteres'; end if;
   select details into change from public.audit_events
   where group_id = c.group_id and entity_id = c.task_id::text and action = 'task.checked'
@@ -12600,13 +12632,14 @@ declare
   review_fields text[] := array['review_status', 'reviewed_at', 'reviewed_by'];
 begin
   if p_event then
-    select group_id, review_status, updated_at, reviewed_at into target from public.task_events where id = p_id for update;
+    select group_id, plan_id, review_status, updated_at, reviewed_at into target from public.task_events where id = p_id for update;
   else
-    select group_id, review_status, updated_at, reviewed_at into target from public.tasks where id = p_id for update;
+    select group_id, plan_id, review_status, updated_at, reviewed_at into target from public.tasks where id = p_id for update;
   end if;
   if not found or not public.has_permission(target.group_id, 'acoes:revisar-acoes') or target.review_status <> 'para_revisar' then
     raise exception 'registro_fora_da_revisao_ou_sem_permissao';
   end if;
+  perform public.task_year_check(target.plan_id);
   if nullif(trim(p_reason), '') is null or char_length(p_reason) > 400 then raise exception 'informe_o_motivo_com_ate_400_caracteres'; end if;
   select id, action, details, created_at into change from public.audit_events
   where group_id = target.group_id and entity_type = entity and entity_id = p_id::text
@@ -12812,6 +12845,7 @@ begin
     and not exists (select 1 from public.tasks t where t.event_id = e.id and public.task_is_mine(t.id)) then
     raise exception 'so_quem_criou_o_evento_quem_responde_por_ele_ou_um_editor';
   end if;
+  perform public.task_year_check(e.plan_id, '{acoes:editar-eventos}');
   return e;
 end;
 $$;
@@ -12846,6 +12880,7 @@ begin
     or (public.has_permission(e.group_id, 'acoes:marcar-minhas') and public.task_event_is_mine(e.id))) then
     raise exception 'so_quem_responde_pelo_evento_ou_um_editor_das_acoes_confirma';
   end if;
+  perform public.task_year_check(e.plan_id);
   if p_outcome is not null and p_outcome not in ('realizado', 'cancelado') then raise exception 'situacao_invalida'; end if;
   if p_outcome = 'realizado' and e.starts_on > public.tasks_today() then
     raise exception 'o_evento_ainda_nao_comecou_para_mudar_a_data_edite_o_evento';
@@ -12916,6 +12951,7 @@ begin
   if not exists (select 1 from public.task_plans where id = p_plan_id and group_id = p_group_id) then
     raise exception 'plano_nao_encontrado';
   end if;
+  perform public.task_year_check(p_plan_id, '{acoes:editar-eventos}');
   if not exists (select 1 from public.task_organizers where id = p_organizer_id and group_id = p_group_id) then
     raise exception 'escolha_o_orgao_do_evento';
   end if;
@@ -13040,6 +13076,8 @@ begin
     and t.created_by is distinct from auth.uid() and not public.task_is_mine(t.id) then
     raise exception 'so_quem_responde_pela_acao_quem_a_criou_ou_um_editor_das';
   end if;
+  perform public.task_year_check(t.plan_id,
+    case when t.kind = 'evento' then '{acoes:editar-acoes,acoes:editar-eventos}' else '{acoes:editar-acoes}' end::text[]);
   return t;
 end;
 $$;
@@ -13264,6 +13302,7 @@ begin
   select * into p from public.task_plans where id = p_plan_id;
   if p.id is null then raise exception 'plano_nao_encontrado'; end if;
   perform public.tasks_require(p.group_id, 'acoes:planejar');
+  perform public.task_year_check(p.id);
   perform public.tasks_section_of_group(p.group_id, p_service_section_id);
   if m is null then raise exception 'informe_o_mes'; end if;
   if p_super_saturday is not null
@@ -13320,6 +13359,7 @@ begin
   select * into p from public.task_plans where id = p_plan_id;
   if p.id is null then raise exception 'plano_nao_encontrado'; end if;
   perform public.tasks_require(p.group_id, 'acoes:planejar');
+  perform public.task_year_check(p.id);
   if p_day is null or extract(isodow from p_day) <> 6 or p_day < date_trunc('month', p.starts_on)::date
     or p_day > make_date(p.year, 12, 31) then
     raise exception 'o_dia_deve_ser_um_sabado_do_plano';
@@ -13366,36 +13406,39 @@ $$;
 
 
 --
--- Name: task_plan_save(uuid, uuid, integer, text, date, text, text); Type: FUNCTION; Schema: public; Owner: -
+-- A situação muda só por group_plan_set_status, que guarda a versão da aprovação.
+-- Name: task_plan_save(uuid, uuid, integer, text, date, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
-CREATE FUNCTION public.task_plan_save(p_group_id uuid, p_plan_id uuid, p_year integer, p_title text, p_starts_on date, p_status text, p_notes text) RETURNS uuid
+CREATE FUNCTION public.task_plan_save(p_group_id uuid, p_plan_id uuid, p_year integer, p_title text, p_starts_on date, p_notes text) RETURNS uuid
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
     AS $$
-declare saved uuid; clean_title text := public.tasks_clean(p_title);
+declare saved uuid; current public.task_plans; clean_title text := public.tasks_clean(p_title);
 begin
   perform public.tasks_require(p_group_id, 'acoes:planejar');
   if p_year is null or p_year not between 2000 and 2100 then raise exception 'ano_invalido'; end if;
   clean_title := coalesce(clean_title, 'Programa de Grupo ' || p_year);
   if p_starts_on is null then raise exception 'informe_o_inicio_do_acompanhamento'; end if;
   if p_starts_on > make_date(p_year, 12, 31) then raise exception 'o_acompanhamento_deve_comecar_ate_o_fim_do_ano_do_plano'; end if;
-  if coalesce(p_status, 'rascunho') not in ('rascunho', 'em_execucao', 'encerrado') then raise exception 'situacao_invalida'; end if;
   if exists (select 1 from public.task_plans where group_id = p_group_id and year = p_year and id is distinct from p_plan_id) then
     raise exception '%', public.err('ja_existe_o_plano_de', jsonb_build_array(p_year));
   end if;
   if p_plan_id is null then
-    insert into public.task_plans(group_id, year, title, starts_on, status, notes)
-    values (p_group_id, p_year, clean_title, date_trunc('month', p_starts_on)::date, coalesce(p_status, 'rascunho'),
+    insert into public.task_plans(group_id, year, title, starts_on, notes)
+    values (p_group_id, p_year, clean_title, date_trunc('month', p_starts_on)::date,
       app_private.clean_multiline_text(p_notes))
     returning id into saved;
     perform public.tasks_audit(p_group_id, 'task_plan.created', 'task_plan', saved, jsonb_build_object('year', p_year));
   else
+    select * into current from public.task_plans where id = p_plan_id and group_id = p_group_id;
+    perform public.task_year_check(current.id);
+    if current.year <> p_year and current.status <> 'rascunho' then raise exception 'o_ano_do_plano_so_muda_em_rascunho'; end if;
     update public.task_plans set year = p_year, title = clean_title, starts_on = date_trunc('month', p_starts_on)::date,
-      status = coalesce(p_status, status), notes = app_private.clean_multiline_text(p_notes), updated_at = now()
+      notes = app_private.clean_multiline_text(p_notes), updated_at = now()
     where id = p_plan_id and group_id = p_group_id returning id into saved;
     if saved is null then raise exception 'plano_nao_encontrado'; end if;
-    perform public.tasks_audit(p_group_id, 'task_plan.updated', 'task_plan', saved, jsonb_build_object('year', p_year, 'status', p_status));
+    perform public.tasks_audit(p_group_id, 'task_plan.updated', 'task_plan', saved, jsonb_build_object('year', p_year));
   end if;
   return saved;
 end;
@@ -13446,6 +13489,8 @@ begin
   select * into plan from public.task_plans where id = p_plan_id and group_id = p_group_id;
   if plan.id is null then raise exception 'plano_nao_encontrado'; end if;
   if p_kind is null then raise exception 'escolha_o_tipo_da_acao'; end if;
+  perform public.task_year_check(plan.id,
+    case when p_kind = 'evento' then '{acoes:editar-acoes,acoes:editar-eventos}' else '{acoes:editar-acoes}' end::text[]);
   if p_cadence is null then raise exception 'escolha_como_a_acao_e_acompanhada'; end if;
   if v_unit not in ('grupo', 'secao', 'pessoa') then raise exception 'escolha_por_onde_a_acao_e_acompanhada'; end if;
   if v_due_kind not in ('dia', 'ate', 'mes') then raise exception 'prazo_invalido'; end if;
@@ -16454,7 +16499,7 @@ CREATE TABLE public.task_plans (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT task_plans_notes CHECK ((char_length(notes) <= 2000)),
-    CONSTRAINT task_plans_status CHECK ((status = ANY (ARRAY['rascunho'::text, 'em_execucao'::text, 'encerrado'::text]))),
+    CONSTRAINT task_plans_status CHECK ((status = ANY (ARRAY['rascunho'::text, 'aprovado'::text, 'encerrado'::text]))),
     CONSTRAINT task_plans_title CHECK (((char_length(title) >= 2) AND (char_length(title) <= 80))),
     CONSTRAINT task_plans_year_range CHECK (((year >= 2000) AND (year <= 2100)))
 );
@@ -16534,7 +16579,8 @@ CREATE VIEW public.task_event_rows WITH (security_invoker='true') AS
     e.review_status,
     e.outcome,
     e.color,
-    e.holiday
+    e.holiday,
+    p.status AS plan_status
    FROM ((public.task_events e
      JOIN public.task_plans p ON ((p.id = e.plan_id)))
      JOIN public.task_organizers o ON ((o.id = e.organizer_id)));
@@ -16696,7 +16742,8 @@ CREATE VIEW public.task_rows WITH (security_invoker='true') AS
     e.theme AS event_theme,
     t.event_date_label,
     e.color AS event_color,
-    t.color
+    t.color,
+    p.status AS plan_status
    FROM (((((public.tasks t
      JOIN public.task_plans p ON ((p.id = t.plan_id)))
      LEFT JOIN public.task_events e ON ((e.id = t.event_id)))
@@ -17623,6 +17670,9 @@ ALTER TABLE ONLY public.task_plans
 
 ALTER TABLE ONLY public.task_plans
     ADD CONSTRAINT task_plans_year UNIQUE (group_id, year);
+-- as tabelas do Plano de Grupo apontam para o ano e o grupo dele
+ALTER TABLE ONLY public.task_plans
+    ADD CONSTRAINT task_plans_id_group UNIQUE (id, group_id);
 
 
 --
@@ -25009,11 +25059,11 @@ GRANT ALL ON FUNCTION public.task_plan_super_saturday_set(p_plan_id uuid, p_day 
 
 
 --
--- Name: FUNCTION task_plan_save(p_group_id uuid, p_plan_id uuid, p_year integer, p_title text, p_starts_on date, p_status text, p_notes text); Type: ACL; Schema: public; Owner: -
+-- Name: FUNCTION task_plan_save(p_group_id uuid, p_plan_id uuid, p_year integer, p_title text, p_starts_on date, p_notes text); Type: ACL; Schema: public; Owner: -
 --
 
-REVOKE ALL ON FUNCTION public.task_plan_save(p_group_id uuid, p_plan_id uuid, p_year integer, p_title text, p_starts_on date, p_status text, p_notes text) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.task_plan_save(p_group_id uuid, p_plan_id uuid, p_year integer, p_title text, p_starts_on date, p_status text, p_notes text) TO authenticated;
+REVOKE ALL ON FUNCTION public.task_plan_save(p_group_id uuid, p_plan_id uuid, p_year integer, p_title text, p_starts_on date, p_notes text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.task_plan_save(p_group_id uuid, p_plan_id uuid, p_year integer, p_title text, p_starts_on date, p_notes text) TO authenticated;
 
 
 --
@@ -28314,8 +28364,8 @@ as $$
     ('Chefe de seção', 'Vê os jovens da própria seção e cuida das próprias ações.', '{}', '{}',
       '{associados:ver-minha-secao,acoes:ver,acoes:marcar-minhas,acoes:criar,inventario:ver}'),
     ('Almoxarifado', 'Todo o Inventário e os preços da Lojinha.', '{inventario,lojinha}', '{}', '{}'),
-    ('Presidência', 'Vê tudo e revisa e planeja as Ações.', '{}', '{}',
-      '{financeiro:ver-resumo,financeiro:ver-lancamentos,recibos:ver,mensalidades:ver,dividas:ver,dividas:ver-nomes,associados:ver-lista,associados:ver-fichas,controle:ver,frequencia:ver,formacao:ver,acoes:ver,acoes:revisar-acoes,acoes:planejar,acoes:corrigir-plano-de-grupo,inventario:ver,historico:ver}'),
+    ('Presidência', 'Vê tudo e planeja, muda e revisa as Ações.', '{}', '{}',
+      '{financeiro:ver-resumo,financeiro:ver-lancamentos,recibos:ver,mensalidades:ver,dividas:ver,dividas:ver-nomes,associados:ver-lista,associados:ver-fichas,controle:ver,frequencia:ver,formacao:ver,acoes:ver,acoes:criar,acoes:editar-acoes,acoes:editar-eventos,acoes:revisar-acoes,acoes:planejar,acoes:corrigir-plano-de-grupo,inventario:ver,historico:ver}'),
     ('Tudo', 'Todas as permissões, inclusive ajustar as dos outros.',
       '{financeiro,extrato,recibos,mensalidades,dividas,associados,controle,frequencia,formacao,presenca,acoes,espacos,inventario,lojinha,usuarios,historico,dados,site}',
       '{associados:ver-minha-secao}', '{}')
@@ -29169,20 +29219,6 @@ CREATE TABLE public.group_indicators (
     CONSTRAINT group_indicators_edition CHECK (char_length(edition) BETWEEN 1 AND 10)
 );
 
-CREATE TABLE public.group_plans (
-    id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
-    group_id uuid NOT NULL REFERENCES public.groups(id) ON DELETE CASCADE,
-    -- o ano planejado (as ações são deste ano); as metas novas vencem no fim do terceiro
-    start_year integer NOT NULL,
-    status text DEFAULT 'rascunho' NOT NULL,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    UNIQUE (group_id, start_year),
-    UNIQUE (id, group_id),
-    CONSTRAINT group_plans_year CHECK (start_year BETWEEN 2000 AND 2100),
-    CONSTRAINT group_plans_status CHECK (status = ANY (ARRAY['rascunho', 'aprovado', 'encerrado']))
-);
-
 CREATE TABLE public.group_plan_indicators (
     plan_id uuid NOT NULL,
     group_id uuid NOT NULL,
@@ -29192,7 +29228,7 @@ CREATE TABLE public.group_plan_indicators (
     answer text,
     situation text,
     PRIMARY KEY (plan_id, code),
-    FOREIGN KEY (plan_id, group_id) REFERENCES public.group_plans(id, group_id) ON DELETE CASCADE,
+    FOREIGN KEY (plan_id, group_id) REFERENCES public.task_plans(id, group_id) ON DELETE CASCADE,
     FOREIGN KEY (group_id, code) REFERENCES public.group_indicators(group_id, code),
     CONSTRAINT group_plan_indicators_answer CHECK (answer = ANY (ARRAY['sim', 'parcial', 'nao'])),
     CONSTRAINT group_plan_indicators_texts CHECK (char_length(situation) <= 2000)
@@ -29216,7 +29252,7 @@ CREATE TABLE public.group_plan_goals (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     UNIQUE (id, plan_id),
-    FOREIGN KEY (plan_id, group_id) REFERENCES public.group_plans(id, group_id) ON DELETE CASCADE,
+    FOREIGN KEY (plan_id, group_id) REFERENCES public.task_plans(id, group_id) ON DELETE CASCADE,
     CONSTRAINT group_plan_goals_statement CHECK (char_length(statement) BETWEEN 5 AND 1000),
     CONSTRAINT group_plan_goals_due_year CHECK (due_year BETWEEN 2000 AND 2110),
     CONSTRAINT group_plan_goals_verification CHECK (char_length(verification) <= 1000),
@@ -29262,25 +29298,23 @@ CREATE TABLE public.group_plan_versions (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     created_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
     UNIQUE (plan_id, number),
-    FOREIGN KEY (plan_id, group_id) REFERENCES public.group_plans(id, group_id) ON DELETE CASCADE,
+    FOREIGN KEY (plan_id, group_id) REFERENCES public.task_plans(id, group_id) ON DELETE CASCADE,
     CONSTRAINT group_plan_versions_label CHECK (char_length(label) BETWEEN 1 AND 80)
 );
 
 ALTER TABLE public.group_indicators ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.group_plans ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.group_plan_indicators ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.group_plan_goals ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.group_plan_goal_indicators ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.group_plan_goal_results ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.group_plan_versions ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "tasks readers read group_indicators" ON public.group_indicators FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_tasks'::text) AS my_group_ids)::uuid[])));
-CREATE POLICY "tasks readers read group_plans" ON public.group_plans FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_tasks'::text) AS my_group_ids)::uuid[])));
 CREATE POLICY "tasks readers read group_plan_indicators" ON public.group_plan_indicators FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_tasks'::text) AS my_group_ids)::uuid[])));
 CREATE POLICY "tasks readers read group_plan_goals" ON public.group_plan_goals FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_tasks'::text) AS my_group_ids)::uuid[])));
 CREATE POLICY "tasks readers read group_plan_goal_indicators" ON public.group_plan_goal_indicators FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_tasks'::text) AS my_group_ids)::uuid[])));
 CREATE POLICY "tasks readers read group_plan_goal_results" ON public.group_plan_goal_results FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_tasks'::text) AS my_group_ids)::uuid[])));
 CREATE POLICY "tasks readers read group_plan_versions" ON public.group_plan_versions FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_tasks'::text) AS my_group_ids)::uuid[])));
-GRANT SELECT ON TABLE public.group_indicators, public.group_plans, public.group_plan_indicators, public.group_plan_goals, public.group_plan_goal_indicators, public.group_plan_goal_results, public.group_plan_versions TO authenticated;
+GRANT SELECT ON TABLE public.group_indicators, public.group_plan_indicators, public.group_plan_goals, public.group_plan_goal_indicators, public.group_plan_goal_results, public.group_plan_versions TO authenticated;
 
 -- Catálogo do grupo: o global com os textos, a prioridade e o número da nova edição da lista do grupo (07/12/2026).
 CREATE FUNCTION public.group_indicators_seed(p_group_id uuid) RETURNS void
@@ -29331,7 +29365,7 @@ begin
   if found then
     -- o rascunho acompanha; o plano aprovado guarda o texto com que foi aprovado
     update public.group_plan_indicators i set area = p_area, text = clean
-    from public.group_plans p where p.id = i.plan_id and p.status = 'rascunho' and i.group_id = p_group_id and i.code = saved;
+    from public.task_plans p where p.id = i.plan_id and p.status = 'rascunho' and i.group_id = p_group_id and i.code = saved;
   else
     if p_code is not null and (p_code !~ '^G[0-9]{2}$' or coalesce(current_setting('geas.importing', true), '') <> 'on') then
       raise exception 'indicador_nao_encontrado';
@@ -29374,20 +29408,19 @@ begin
 end;
 $$;
 
--- O plano, para mudar: em rascunho, quem planeja; aprovado, quem corrige o Plano de Grupo; encerrado, ninguém (a importação
--- grava também o que já vem aprovado).
-CREATE FUNCTION public.group_plan_for_edit(p_plan_id uuid) RETURNS public.group_plans
+-- O ano, para mudar indicadores, diagnóstico e metas: em rascunho, quem planeja; aprovado, quem corrige o Plano de Grupo;
+-- encerrado, ninguém (a importação grava também o que já vem aprovado).
+CREATE FUNCTION public.group_plan_for_edit(p_plan_id uuid) RETURNS public.task_plans
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
     AS $$
-declare p public.group_plans;
+declare p public.task_plans;
 begin
-  select * into p from public.group_plans where id = p_plan_id for update;
+  select * into p from public.task_plans where id = p_plan_id for update;
   if p.id is null or not public.can_read_tasks(p.group_id) then raise exception 'plano_de_grupo_nao_encontrado'; end if;
+  perform public.task_year_check(p.id);
   if coalesce(current_setting('geas.importing', true), '') = 'on' then
     perform public.tasks_require(p.group_id, 'acoes:planejar');
-  elsif p.status = 'encerrado' then
-    raise exception 'plano_de_grupo_encerrado';
   elsif p.status = 'aprovado' then
     if not public.has_permission(p.group_id, 'acoes:corrigir-plano-de-grupo') then raise exception 'sem_permissao_para_corrigir_o_plano_de_grupo'; end if;
   else
@@ -29397,7 +29430,7 @@ begin
 end;
 $$;
 
--- Plano de um ano, com os indicadores escolhidos (nulo = os do plano de partida que não foram aposentados). A partir de outro,
+-- Plano de Grupo de um ano (o ano nasce aqui se ainda não existir), com os indicadores escolhidos (nulo = os do plano de partida que não foram aposentados). A partir de outro,
 -- as metas que ainda não venceram continuam, com o mesmo prazo e a forma de verificação; o diagnóstico é feito de novo.
 CREATE FUNCTION public.group_plan_create(p_group_id uuid, p_start_year integer, p_copy_from uuid DEFAULT NULL::uuid, p_codes text[] DEFAULT NULL::text[]) RETURNS uuid
     LANGUAGE plpgsql SECURITY DEFINER
@@ -29407,13 +29440,17 @@ declare saved uuid; g record; copied uuid; c text;
 begin
   perform public.tasks_require(p_group_id, 'acoes:planejar');
   if p_start_year is null or p_start_year not between 2000 and 2100 then raise exception 'informe_o_primeiro_ano_do_plano'; end if;
-  if p_copy_from is not null and not exists (select 1 from public.group_plans where id = p_copy_from and group_id = p_group_id) then
+  if p_copy_from is not null and not exists (select 1 from public.task_plans where id = p_copy_from and group_id = p_group_id) then
     raise exception 'plano_de_grupo_nao_encontrado';
   end if;
-  begin
-    insert into public.group_plans(group_id, start_year) values (p_group_id, p_start_year) returning id into saved;
-  exception when unique_violation then raise exception 'ja_existe_plano_de_grupo_nesse_ano';
-  end;
+  select id into saved from public.task_plans where group_id = p_group_id and year = p_start_year;
+  if saved is null then
+    saved := public.task_plan_save(p_group_id, null, p_start_year, null, make_date(p_start_year - 1, 11, 1), null);
+  elsif exists (select 1 from public.group_plan_indicators where plan_id = saved) then
+    raise exception 'ja_existe_plano_de_grupo_nesse_ano';
+  else
+    perform public.group_plan_for_edit(saved);
+  end if;
   for c in select distinct code from unnest(coalesce(p_codes, array(select o.code from public.group_plan_indicators o
     join public.group_indicators i on i.group_id = o.group_id and i.code = o.code where o.plan_id = p_copy_from and i.active))) code order by code loop
     perform public.group_plan_indicator_set(saved, c, true);
@@ -29435,23 +29472,24 @@ begin
 end;
 $$;
 
--- O plano inteiro como está agora: indicadores com o diagnóstico, metas e as ações do ano que têm indicador na origem.
-CREATE FUNCTION public.group_plan_snapshot(p_plan_id uuid) RETURNS jsonb
+-- O ano inteiro como está agora: indicadores com o diagnóstico, metas, todas as ações e todos os eventos. `scope` = 'ano'; as
+-- versões guardadas antes do ano único não o têm e só trazem as ações com indicador. Sem nome de pessoa, só o id.
+CREATE FUNCTION public.group_plan_content(p_plan_id uuid) RETURNS jsonb
     LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $$
-declare p public.group_plans;
+declare p public.task_plans;
 begin
-  select * into p from public.group_plans where id = p_plan_id;
-  if p.id is null or not public.can_read_tasks(p.group_id) then raise exception 'plano_de_grupo_nao_encontrado'; end if;
+  select * into p from public.task_plans where id = p_plan_id;
   return jsonb_build_object(
+    'scope', 'ano',
     'indicators', coalesce((select jsonb_agg(jsonb_build_object('code', i.code, 'area', i.area, 'text', i.text, 'answer', i.answer,
       'situation', i.situation) order by i.code) from public.group_plan_indicators i where i.plan_id = p.id), '[]'),
     'goals', coalesce((select jsonb_agg(jsonb_build_object('id', g.id, 'statement', g.statement, 'dueYear', g.due_year,
       'verification', g.verification, 'areaId', g.area_id, 'outcome', g.outcome,
       'codes', (select jsonb_agg(x.code order by x.code) from public.group_plan_goal_indicators x where x.goal_id = g.id))
       order by g.position, g.id) from public.group_plan_goals g where g.plan_id = p.id), '[]'),
-    'tasks', coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'title', t.title, 'kind', t.kind, 'cadence', t.cadence,
+    'tasks', coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'eventId', t.event_id, 'title', t.title, 'kind', t.kind, 'cadence', t.cadence,
       'startsOn', t.starts_on, 'dueOn', t.due_on, 'dueKind', t.due_kind, 'dateText', t.date_text, 'months', t.months,
       'eventStartsOn', e.starts_on, 'eventEndsOn', e.ends_on, 'eventRegistrationUntil', e.registration_until, 'eventDateLabel', t.event_date_label,
       'stages', coalesce((select jsonb_agg(jsonb_build_object('label', s.label, 'startsOn', s.starts_on, 'endsOn', s.ends_on) order by s.position, s.id)
@@ -29461,10 +29499,42 @@ begin
       'codes', (select jsonb_agg(distinct coalesce(i.merged_into, i.code)) from public.task_origins o
         join public.group_indicators i on i.group_id = o.group_id and i.code = o.indicator_code where o.task_id = t.id))
       order by lower(t.title), t.id)
-      from public.tasks t join public.task_plans y on y.id = t.plan_id left join public.task_events e on e.id = t.event_id
-      where t.group_id = p.group_id and y.year = p.start_year
-        and exists (select 1 from public.task_origins o where o.task_id = t.id and o.kind = 'indicador')), '[]'));
+      from public.tasks t left join public.task_events e on e.id = t.event_id where t.plan_id = p.id), '[]'),
+    'events', coalesce((select jsonb_agg(jsonb_build_object('id', e.id, 'title', e.title, 'startsOn', e.starts_on, 'endsOn', e.ends_on,
+      'timeText', e.time_text, 'location', e.location, 'theme', e.theme, 'registrationUntil', e.registration_until,
+      'cancelled', e.outcome is not distinct from 'cancelado', 'pending', to_jsonb(e.pending_fields), 'organizer', o.name,
+      'sections', coalesce((select jsonb_agg(x.name order by x.name) from public.task_event_sections s
+        join public.sections x on x.id = s.section_id where s.event_id = e.id), '[]'),
+      'alternatives', coalesce((select jsonb_agg(jsonb_build_object('startsOn', a.starts_on, 'endsOn', a.ends_on) order by a.starts_on)
+        from public.task_event_alternatives a where a.event_id = e.id), '[]'),
+      'parts', coalesce((select jsonb_agg(jsonb_build_object('mode', x.mode, 'startsOn', x.starts_on, 'endsOn', x.ends_on, 'location', x.location)
+        order by x.starts_on, x.position) from public.task_event_parts x where x.event_id = e.id), '[]'))
+      order by e.starts_on, lower(e.title), e.id)
+      from public.task_events e join public.task_organizers o on o.id = e.organizer_id where e.plan_id = p.id), '[]'));
 end;
+$$;
+
+CREATE FUNCTION public.group_plan_snapshot(p_plan_id uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+begin
+  if not exists (select 1 from public.task_plans where id = p_plan_id and public.can_read_tasks(group_id)) then
+    raise exception 'plano_de_grupo_nao_encontrado';
+  end if;
+  return public.group_plan_content(p_plan_id);
+end;
+$$;
+
+-- Guarda uma versão com o número seguinte; nulo em `p_user` = a mudança do banco ou a importação.
+CREATE FUNCTION public.group_plan_version_add(p_plan_id uuid, p_label text, p_user uuid) RETURNS void
+    LANGUAGE sql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  insert into public.group_plan_versions(plan_id, group_id, number, label, content, created_by)
+  select p.id, p.group_id, (select coalesce(max(number), 0) + 1 from public.group_plan_versions where plan_id = p.id), p_label,
+    public.group_plan_content(p.id), p_user
+  from public.task_plans p where p.id = p_plan_id;
 $$;
 
 -- Guarda a versão de agora (a aprovação guarda sozinha).
@@ -29472,15 +29542,13 @@ CREATE FUNCTION public.group_plan_version_save(p_plan_id uuid, p_label text) RET
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
     AS $$
-declare p public.group_plans; clean text := public.tasks_clean(p_label);
+declare p public.task_plans; clean text := public.tasks_clean(p_label);
 begin
   p := public.group_plan_for_edit(p_plan_id);
   if p.status = 'rascunho' then raise exception 'aprove_o_plano_de_grupo_antes'; end if;
   if clean is null or char_length(clean) > 80 then raise exception 'de_um_nome_a_versao_do_plano'; end if;
-  insert into public.group_plan_versions(plan_id, group_id, number, label, content, created_by)
-  values (p.id, p.group_id, (select coalesce(max(number), 0) + 1 from public.group_plan_versions where plan_id = p.id), clean,
-    public.group_plan_snapshot(p.id), auth.uid());
-  perform public.tasks_audit(p.group_id, 'group_plan.version_saved', 'group_plan', p.id, jsonb_build_object('start_year', p.start_year, 'label', clean));
+  perform public.group_plan_version_add(p.id, clean, auth.uid());
+  perform public.tasks_audit(p.group_id, 'group_plan.version_saved', 'group_plan', p.id, jsonb_build_object('start_year', p.year, 'label', clean));
 end;
 $$;
 
@@ -29488,43 +29556,47 @@ CREATE FUNCTION public.group_plan_set_status(p_plan_id uuid, p_status text) RETU
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
     AS $$
-declare p public.group_plans;
+declare p public.task_plans;
 begin
-  select * into p from public.group_plans where id = p_plan_id for update;
+  select * into p from public.task_plans where id = p_plan_id for update;
   if p.id is null or not public.can_read_tasks(p.group_id) then raise exception 'plano_de_grupo_nao_encontrado'; end if;
   perform public.tasks_require(p.group_id, 'acoes:revisar-acoes');
   if p_status is null or p_status <> all (array['rascunho', 'aprovado', 'encerrado']) then raise exception 'situacao_do_plano_de_grupo_invalida'; end if;
   if p_status = p.status then return; end if;
+  if coalesce(current_setting('geas.importing', true), '') = 'on' then perform public.task_year_check(p.id); end if;
   if p_status = 'encerrado' and p.status <> 'aprovado' and coalesce(current_setting('geas.importing', true), '') <> 'on' then
     raise exception 'aprove_o_plano_de_grupo_antes_de_encerrar';
-  end if;
-  if p_status <> 'rascunho' and not exists (select 1 from public.group_plan_indicators where plan_id = p.id) then
-    raise exception 'escolha_os_indicadores_antes_de_aprovar';
   end if;
   if p_status = 'rascunho' and exists (select 1 from public.group_plan_goals where plan_id = p.id and outcome is not null) then
     raise exception 'metas_com_resultado_impedem_reabrir';
   end if;
-  update public.group_plans set status = p_status, updated_at = now() where id = p.id;
+  update public.task_plans set status = p_status, updated_at = now() where id = p.id;
   if p.status = 'rascunho' then
-    insert into public.group_plan_versions(plan_id, group_id, number, label, content, created_by)
-    values (p.id, p.group_id, (select coalesce(max(number), 0) + 1 from public.group_plan_versions where plan_id = p.id), 'Plano aprovado',
-      public.group_plan_snapshot(p.id), auth.uid());
+    if coalesce(current_setting('geas.importing', true), '') = 'on' then
+      -- as ações ainda vão chegar: a versão é guardada no fim da importação (import_finish_plans)
+      perform set_config('geas.import_approved', concat_ws(',', nullif(current_setting('geas.import_approved', true), ''), p.id), true);
+    else
+      perform public.group_plan_version_add(p.id, 'Plano aprovado', auth.uid());
+    end if;
   end if;
   perform public.tasks_audit(p.group_id, 'group_plan.status_set', 'group_plan', p.id,
-    jsonb_build_object('start_year', p.start_year, 'from', p.status, 'to', p_status));
+    jsonb_build_object('start_year', p.year, 'from', p.status, 'to', p_status));
 end;
 $$;
 
+-- Apaga o diagnóstico e as metas; o ano, as ações, os eventos e as versões ficam.
 CREATE FUNCTION public.group_plan_delete(p_plan_id uuid) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
     AS $$
-declare p public.group_plans;
+declare p public.task_plans;
 begin
   p := public.group_plan_for_edit(p_plan_id);
   if p.status <> 'rascunho' then raise exception 'plano_de_grupo_nao_esta_em_rascunho'; end if;
-  delete from public.group_plans where id = p.id;
-  perform public.tasks_audit(p.group_id, 'group_plan.deleted', 'group_plan', p.id, jsonb_build_object('start_year', p.start_year));
+  delete from public.group_plan_goals where plan_id = p.id;
+  delete from public.group_plan_indicators where plan_id = p.id;
+  update public.task_plans set updated_at = now() where id = p.id;
+  perform public.tasks_audit(p.group_id, 'group_plan.deleted', 'group_plan', p.id, jsonb_build_object('start_year', p.year));
 end;
 $$;
 
@@ -29532,7 +29604,7 @@ CREATE FUNCTION public.group_plan_indicator_set(p_plan_id uuid, p_code text, p_s
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
     AS $$
-declare p public.group_plans; i public.group_indicators;
+declare p public.task_plans; i public.group_indicators;
 begin
   p := public.group_plan_for_edit(p_plan_id);
   if p_selected then
@@ -29551,9 +29623,9 @@ begin
     delete from public.group_plan_indicators where plan_id = p.id and code = p_code;
     if not found then return; end if;
   end if;
-  update public.group_plans set updated_at = now() where id = p.id;
+  update public.task_plans set updated_at = now() where id = p.id;
   perform public.tasks_audit(p.group_id, case when p_selected then 'group_plan.indicator_added' else 'group_plan.indicator_removed' end,
-    'group_plan', p.id, jsonb_build_object('start_year', p.start_year, 'code', p_code));
+    'group_plan', p.id, jsonb_build_object('start_year', p.year, 'code', p_code));
 end;
 $$;
 
@@ -29562,7 +29634,7 @@ CREATE FUNCTION public.group_plan_indicators_replace(p_plan_id uuid, p_codes tex
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
     AS $$
-declare p public.group_plans; c text;
+declare p public.task_plans; c text;
 begin
   p := public.group_plan_for_edit(p_plan_id);
   if coalesce(cardinality(p_codes), 0) = 0 then raise exception 'escolha_os_indicadores_do_plano'; end if;
@@ -29580,7 +29652,7 @@ CREATE FUNCTION public.group_plan_diagnosis_save(p_plan_id uuid, p_code text, p_
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
     AS $$
-declare p public.group_plans;
+declare p public.task_plans;
 begin
   p := public.group_plan_for_edit(p_plan_id);
   if p_answer is not null and p_answer <> all (array['sim', 'parcial', 'nao']) then raise exception 'resposta_do_diagnostico_invalida'; end if;
@@ -29591,9 +29663,9 @@ begin
     update public.group_plan_indicators o set text = i.text, area = i.area from public.group_indicators i
     where o.plan_id = p.id and o.code = p_code and i.group_id = o.group_id and i.code = o.code;
   end if;
-  update public.group_plans set updated_at = now() where id = p.id;
+  update public.task_plans set updated_at = now() where id = p.id;
   perform public.tasks_audit(p.group_id, 'group_plan.diagnosis_saved', 'group_plan', p.id,
-    jsonb_build_object('start_year', p.start_year, 'code', p_code, 'answer', p_answer, 'situation', app_private.clean_multiline_text(p_situation)));
+    jsonb_build_object('start_year', p.year, 'code', p_code, 'answer', p_answer, 'situation', app_private.clean_multiline_text(p_situation)));
 end;
 $$;
 
@@ -29601,13 +29673,13 @@ CREATE FUNCTION public.group_plan_goal_save(p_plan_id uuid, p_id uuid, p_stateme
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
     AS $$
-declare p public.group_plans; saved uuid; clean text := app_private.clean_multiline_text(p_statement);
+declare p public.task_plans; saved uuid; clean text := app_private.clean_multiline_text(p_statement);
   checking text := app_private.clean_multiline_text(p_verification); due int; old text;
 begin
   p := public.group_plan_for_edit(p_plan_id);
-  due := coalesce(p_due_year, p.start_year + 2);
+  due := coalesce(p_due_year, p.year + 2);
   if clean is null or char_length(clean) not between 5 and 1000 then raise exception 'escreva_a_meta'; end if;
-  if due not between p.start_year and p.start_year + 10 then raise exception 'prazo_da_meta_fora_do_plano'; end if;
+  if due not between p.year and p.year + 10 then raise exception 'prazo_da_meta_fora_do_plano'; end if;
   if coalesce(cardinality(p_codes), 0) = 0 then raise exception 'ligue_a_meta_a_um_indicador'; end if;
   if exists (select 1 from unnest(p_codes) c(code) where not exists (select 1 from public.group_plan_indicators i where i.plan_id = p.id and i.code = c.code)) then
     raise exception 'indicador_fora_do_plano';
@@ -29628,9 +29700,9 @@ begin
   end if;
   insert into public.group_plan_goal_indicators(goal_id, plan_id, group_id, code)
   select distinct saved, p.id, p.group_id, c.code from unnest(p_codes) c(code) on conflict do nothing;
-  update public.group_plans set updated_at = now() where id = p.id;
+  update public.task_plans set updated_at = now() where id = p.id;
   perform public.tasks_audit(p.group_id, 'group_plan_goal.saved', 'group_plan_goal', saved,
-    jsonb_build_object('start_year', p.start_year, 'statement', clean, 'codes', p_codes, 'due_year', due)
+    jsonb_build_object('start_year', p.year, 'statement', clean, 'codes', p_codes, 'due_year', due)
       || case when old <> clean then jsonb_build_object('before', old) else '{}' end);
   return saved;
 end;
@@ -29640,28 +29712,27 @@ CREATE FUNCTION public.group_plan_goal_delete(p_id uuid) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
     AS $$
-declare g public.group_plan_goals; p public.group_plans;
+declare g public.group_plan_goals; p public.task_plans;
 begin
   select * into g from public.group_plan_goals where id = p_id;
   if g.id is null then raise exception 'meta_nao_encontrada'; end if;
   p := public.group_plan_for_edit(g.plan_id);
   delete from public.group_plan_goals where id = g.id;
   perform public.tasks_audit(p.group_id, 'group_plan_goal.deleted', 'group_plan_goal', g.id,
-    jsonb_build_object('start_year', p.start_year, 'statement', g.statement));
+    jsonb_build_object('start_year', p.year, 'statement', g.statement));
 end;
 $$;
 
--- Atingida ou não: só a partir do ano em que a meta vence, com o plano aprovado ou encerrado. Nulo desfaz.
+-- Atingida ou não: só a partir do ano em que a meta vence, com o plano aprovado. Nulo desfaz.
 CREATE FUNCTION public.group_plan_goal_set_outcome(p_id uuid, p_outcome text) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
     AS $$
-declare g public.group_plan_goals; p public.group_plans;
+declare g public.group_plan_goals; p public.task_plans;
 begin
   select * into g from public.group_plan_goals where id = p_id for update;
   if g.id is null or not public.can_read_tasks(g.group_id) then raise exception 'meta_nao_encontrada'; end if;
-  perform public.tasks_require(g.group_id, 'acoes:planejar');
-  select * into p from public.group_plans where id = g.plan_id;
+  p := public.group_plan_for_edit(g.plan_id);
   if p.status = 'rascunho' then raise exception 'aprove_o_plano_de_grupo_antes'; end if;
   if g.due_year > extract(year from now() at time zone 'America/Sao_Paulo') and coalesce(current_setting('geas.importing', true), '') <> 'on' then
     raise exception 'meta_ainda_no_prazo';
@@ -29669,7 +29740,7 @@ begin
   if p_outcome is not null and p_outcome <> all (array['atingida', 'nao_atingida']) then raise exception 'resultado_da_meta_invalido'; end if;
   update public.group_plan_goals set outcome = p_outcome, updated_at = now() where id = g.id;
   perform public.tasks_audit(g.group_id, 'group_plan_goal.outcome_set', 'group_plan_goal', g.id,
-    jsonb_build_object('start_year', p.start_year, 'statement', g.statement, 'outcome', p_outcome));
+    jsonb_build_object('start_year', p.year, 'statement', g.statement, 'outcome', p_outcome));
 end;
 $$;
 
@@ -29682,8 +29753,7 @@ declare g public.group_plan_goals; clean text := public.tasks_clean(p_result);
 begin
   select * into g from public.group_plan_goals where id = p_goal_id for update;
   if g.id is null or not public.can_read_tasks(g.group_id) then raise exception 'meta_nao_encontrada'; end if;
-  perform public.tasks_require(g.group_id, 'acoes:planejar');
-  if (select status from public.group_plans where id = g.plan_id) = 'rascunho' and coalesce(current_setting('geas.importing', true), '') <> 'on' then
+  if (public.group_plan_for_edit(g.plan_id)).status = 'rascunho' and coalesce(current_setting('geas.importing', true), '') <> 'on' then
     raise exception 'aprove_o_plano_de_grupo_antes';
   end if;
   if p_noted_on is null or p_noted_on > (now() at time zone 'America/Sao_Paulo')::date then raise exception 'data_do_resultado_invalida'; end if;
@@ -29704,7 +29774,7 @@ declare g public.group_plan_goals; gone text;
 begin
   select * into g from public.group_plan_goals where id = p_goal_id;
   if g.id is null or not public.can_read_tasks(g.group_id) then raise exception 'meta_nao_encontrada'; end if;
-  perform public.tasks_require(g.group_id, 'acoes:planejar');
+  perform public.group_plan_for_edit(g.plan_id);
   delete from public.group_plan_goal_results where goal_id = g.id and noted_on = p_noted_on returning result into gone;
   if gone is null then return; end if;
   perform public.tasks_audit(g.group_id, 'group_plan_goal.result_deleted', 'group_plan_goal', g.id,
@@ -29744,7 +29814,7 @@ begin
   if not public.can_import_tasks(p_group_id) then raise exception 'so_editores_das_acoes_importam_acoes'; end if;
   for r in select value from jsonb_array_elements(p_rows) loop
     begin
-      select id into plan from public.group_plans where group_id = p_group_id and start_year = (r->>'startYear')::int;
+      select id into plan from public.task_plans where group_id = p_group_id and year = (r->>'startYear')::int;
       if plan is null then plan := public.group_plan_create(p_group_id, (r->>'startYear')::int); end if;
       if nullif(r->>'code', '') is not null then
         perform public.group_plan_indicator_set(plan, r->>'code', true);
@@ -29758,7 +29828,7 @@ begin
   end loop;
   for r in select distinct on (value->>'startYear') value from jsonb_array_elements(p_rows) where value->>'status' is not null order by value->>'startYear' loop
     begin
-      select id into plan from public.group_plans where group_id = p_group_id and start_year = (r->>'startYear')::int;
+      select id into plan from public.task_plans where group_id = p_group_id and year = (r->>'startYear')::int;
       perform public.group_plan_set_status(plan, r->>'status');
     exception when others then
       raise exception '%', public.err('plano_de_grupo_csv_linha', jsonb_build_array(r->>'line', sqlerrm));
@@ -29778,7 +29848,7 @@ begin
   for r in select value from jsonb_array_elements(p_rows) loop
     begin
       plan := null; area := null; existing := null;
-      select id into plan from public.group_plans where group_id = p_group_id and start_year = (r->>'startYear')::int;
+      select id into plan from public.task_plans where group_id = p_group_id and year = (r->>'startYear')::int;
       if plan is null then raise exception 'plano_de_grupo_nao_encontrado'; end if;
       if nullif(r->>'area', '') is not null then
         select id into area from public.task_areas where group_id = p_group_id and lower(short) = lower(trim(r->>'area'));
@@ -29826,6 +29896,63 @@ begin
 end;
 $$;
 
+-- Versões guardadas (base da aba Alterações). O conteúdo volta como saiu: ações, eventos, metas e pessoas com os ids que o ZIP
+-- preserva; a área, que ganha id novo, vem pela sigla.
+CREATE FUNCTION public.import_group_plan_versions(p_group_id uuid, p_rows jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare r jsonb; plan uuid; full_content jsonb; done int := 0;
+begin
+  if not public.can_import_tasks(p_group_id) then raise exception 'so_editores_das_acoes_importam_acoes'; end if;
+  for r in select value from jsonb_array_elements(p_rows) loop
+    begin
+      select id into plan from public.task_plans where group_id = p_group_id and year = (r->>'year')::int;
+      if plan is null then raise exception 'plano_de_grupo_nao_encontrado'; end if;
+      perform public.task_year_check(plan);
+      full_content := r->'content';
+      if jsonb_typeof(full_content) is distinct from 'object' or jsonb_typeof(full_content->'indicators') is distinct from 'array'
+        or jsonb_typeof(full_content->'goals') is distinct from 'array' or jsonb_typeof(full_content->'tasks') is distinct from 'array' then
+        raise exception 'conteudo_da_versao_invalido';
+      end if;
+      full_content := full_content || jsonb_build_object(
+        'goals', coalesce((select jsonb_agg((g - 'area') || jsonb_build_object('areaId',
+            (select a.id from public.task_areas a where a.group_id = p_group_id and lower(a.short) = lower(g->>'area'))) order by o)
+          from jsonb_array_elements(full_content->'goals') with ordinality x(g, o)), '[]'),
+        'tasks', coalesce((select jsonb_agg(t || jsonb_build_object('responsibles', coalesce((select jsonb_agg((q - 'area') || jsonb_build_object('areaId',
+              (select a.id from public.task_areas a where a.group_id = p_group_id and lower(a.short) = lower(q->>'area'))) order by i)
+            from jsonb_array_elements(t->'responsibles') with ordinality y(q, i)), '[]')) order by o)
+          from jsonb_array_elements(full_content->'tasks') with ordinality x(t, o)), '[]'));
+      insert into public.group_plan_versions(plan_id, group_id, number, label, content, created_at)
+      values (plan, p_group_id, (r->>'number')::int, public.tasks_clean(r->>'label'), full_content,
+        coalesce((r->>'createdAt')::timestamptz, now()))
+      on conflict (plan_id, number) do nothing;
+      perform set_config('geas.import_approved',
+        array_to_string(array_remove(string_to_array(current_setting('geas.import_approved', true), ','), plan::text), ','), true);
+      done := done + 1;
+    exception when others then
+      raise exception '%', public.err('plano_versoes_csv_linha', jsonb_build_array(r->>'line', sqlerrm));
+    end;
+  end loop;
+  return jsonb_build_object('versões', done);
+end;
+$$;
+
+-- Fim da importação: o ano que ela aprovou, sem trazer versões, guarda a base das Alterações com tudo o que chegou.
+CREATE FUNCTION public.import_finish_plans() RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare plan text;
+begin
+  foreach plan in array string_to_array(coalesce(current_setting('geas.import_approved', true), ''), ',') loop
+    perform public.group_plan_version_add(plan::uuid, 'Plano aprovado', auth.uid());
+  end loop;
+  perform set_config('geas.import_approved', '', true);
+  perform set_config('geas.import_closed', '', true);
+end;
+$$;
+
 REVOKE ALL ON FUNCTION public.group_indicators_seed(p_group_id uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.group_indicator_save(p_group_id uuid, p_code text, p_area text, p_text text, p_priority integer, p_edition text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.group_indicator_save(p_group_id uuid, p_code text, p_area text, p_text text, p_priority integer, p_edition text) TO authenticated;
@@ -29834,6 +29961,10 @@ GRANT ALL ON FUNCTION public.group_indicator_set_active(p_group_id uuid, p_code 
 REVOKE ALL ON FUNCTION public.group_indicator_delete(p_group_id uuid, p_code text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.group_indicator_delete(p_group_id uuid, p_code text) TO authenticated;
 REVOKE ALL ON FUNCTION public.group_plan_for_edit(p_plan_id uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.group_plan_content(p_plan_id uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.group_plan_version_add(p_plan_id uuid, p_label text, p_user uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.import_group_plan_versions(p_group_id uuid, p_rows jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.import_finish_plans() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.group_plan_create(p_group_id uuid, p_start_year integer, p_copy_from uuid, p_codes text[]) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.group_plan_create(p_group_id uuid, p_start_year integer, p_copy_from uuid, p_codes text[]) TO authenticated;
 REVOKE ALL ON FUNCTION public.group_plan_set_status(p_plan_id uuid, p_status text) FROM PUBLIC;

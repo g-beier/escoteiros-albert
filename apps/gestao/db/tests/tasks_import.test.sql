@@ -6,7 +6,7 @@ select plan(25);
 \ir _fixture.psql
 
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
-select public.task_plan_save(:'gid_a', null, 2027, null, '2026-11-01', 'em_execucao', null) as plano \gset
+select public.task_plan_save(:'gid_a', null, 2027, null, '2026-11-01', null) as plano \gset
 select id as dme from public.task_areas where group_id = :'gid_a' and short = 'DME' \gset
 
 select lives_ok(format($$select public.import_batch(%L, %L::jsonb)$$, :'gid_a', jsonb_build_array(

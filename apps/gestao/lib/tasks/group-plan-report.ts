@@ -91,7 +91,7 @@ export type GroupPlanDoc = {
 };
 
 export function buildGroupPlanDoc(input: {
-  plan: GroupPlan;
+  plan: Pick<GroupPlan, "startYear" | "status">;
   indicators: PlanIndicator[];
   goals: PlanGoal[];
   tasks: TaskRow[];

@@ -96,10 +96,22 @@ export const PERMISSION_GROUPS: { title: string; items: Partial<Record<Permissio
         help: "As ações e os eventos pelos quais a pessoa responde.",
       },
       "acoes:marcar-todas": { label: "Marcar todas", help: "De qualquer responsável, e se o evento aconteceu." },
-      "acoes:criar": { label: "Criar", help: "Criar ações e eventos e mudar os que criou ou responde." },
-      "acoes:editar-acoes": { label: "Mudar qualquer ação", help: "Mudar e excluir as de todos." },
-      "acoes:editar-eventos": { label: "Mudar qualquer evento", help: "Mudar e excluir os de todos." },
-      "acoes:revisar-acoes": { label: "Revisar", help: "Sem esta, o que a pessoa grava fica para revisar." },
+      "acoes:criar": {
+        label: "Criar",
+        help: "Com o ano em rascunho: criar ações e eventos e mudar os que criou ou responde.",
+      },
+      "acoes:editar-acoes": {
+        label: "Mudar qualquer ação",
+        help: "Mudar e excluir as de todos e, com o ano aprovado, criar.",
+      },
+      "acoes:editar-eventos": {
+        label: "Mudar qualquer evento",
+        help: "Mudar e excluir os de todos e, com o ano aprovado, criar.",
+      },
+      "acoes:revisar-acoes": {
+        label: "Revisar",
+        help: "Aprovar, reabrir e encerrar o ano. Sem esta, o que a pessoa grava fica para revisar.",
+      },
       "acoes:planejar": {
         label: "Planejar o ano",
         help: "Plano do ano, supersábados, local dos sábados, seção de serviço, indicadores e o Plano de Grupo em rascunho.",

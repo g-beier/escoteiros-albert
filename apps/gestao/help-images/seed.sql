@@ -33,7 +33,7 @@ begin
   update public.task_areas set color = 'laranja' where group_id = g and short = 'DA';
 
   insert into public.task_plans(group_id, year, title, starts_on, status)
-    values (g, 2027, 'Programa de Grupo 2027', '2027-01-01', 'em_execucao') returning id into plan;
+    values (g, 2027, 'Programa de Grupo 2027', '2027-01-01', 'aprovado') returning id into plan;
   insert into public.task_plan_months(plan_id, group_id, month, service_section_id, super_saturday) values
     (plan, g, '2027-04-01', tropa, '2027-04-17'), (plan, g, '2027-05-01', lobos, '2027-05-15')
     on conflict (plan_id, month) do update

@@ -20,7 +20,9 @@ export type ColumnType =
   | { kind: "dinheiro"; signed?: boolean }
   | { kind: "percentual" }
   | { kind: "lista"; choices: readonly Choice[] }
-  | { kind: "situacao_controle" };
+  | { kind: "situacao_controle" }
+  /** Objeto em JSON, gravado como veio: só para o que o app escreve e lê de volta. */
+  | { kind: "json" };
 
 export type Column = {
   key: string;
@@ -32,6 +34,8 @@ export type Column = {
   required?: "sempre" | "criacao" | string;
   help: string;
   example: string;
+  /** Aceita de arquivos antigos, mas não sai mais na exportação. */
+  legacy?: boolean;
 };
 
 export type FileKind =
@@ -67,6 +71,7 @@ export type FileKind =
   | "plano-de-grupo"
   | "plano-metas"
   | "plano-resultados"
+  | "plano-versoes"
   | "acoes-eventos"
   | "acoes"
   | "acoes-acompanhamento"
@@ -276,9 +281,10 @@ export const SPLIT_KIND_CHOICES: readonly Choice[] = [
   { value: "divida", label: "dívida", aliases: ["divida", "a receber", "a pagar"] },
 ];
 
+/** "em execução" era o nome de aprovado antes do ano único. */
 export const PLAN_STATUS_CHOICES: readonly Choice[] = [
   { value: "rascunho", label: "rascunho" },
-  { value: "em_execucao", label: "em execução", aliases: ["em execucao", "aprovado"] },
+  { value: "aprovado", label: "aprovado", aliases: ["em execução", "em execucao"] },
   { value: "encerrado", label: "encerrado" },
 ];
 
@@ -323,11 +329,6 @@ export const INDICATOR_PRIORITY_CHOICES: readonly Choice[] = [
   { value: "1", label: "máxima", aliases: ["maxima", "ok"] },
   { value: "2", label: "média", aliases: ["media"] },
   { value: "3", label: "sem prioridade", aliases: ["nenhuma"] },
-];
-export const GROUP_PLAN_STATUS_CHOICES: readonly Choice[] = [
-  { value: "rascunho", label: "rascunho" },
-  { value: "aprovado", label: "aprovado" },
-  { value: "encerrado", label: "encerrado" },
 ];
 export const DIAGNOSIS_CHOICES: readonly Choice[] = [
   { value: "sim", label: "Sim", aliases: ["s"] },
@@ -2916,8 +2917,8 @@ export const FILES: readonly FileSpec[] = [
         header: "situação",
         aliases: ["situacao"],
         type: list(PLAN_STATUS_CHOICES),
-        help: "Situação do plano. Padrão: rascunho.",
-        example: "em execução",
+        help: "Situação do ano, a mesma do Plano de Grupo: rascunho, aprovado ou encerrado. Padrão: rascunho. Ano encerrado no app não muda pela importação.",
+        example: "aprovado",
       },
       {
         key: "planNotes",
@@ -2985,7 +2986,7 @@ export const FILES: readonly FileSpec[] = [
           "2027",
           "Programa de Grupo 2027",
           "01/11/2026",
-          "em execução",
+          "aprovado",
           "",
           "03/2027",
           "Alcateia Seeonee",
@@ -3238,9 +3239,10 @@ export const FILES: readonly FileSpec[] = [
         key: "status",
         header: "situação do plano",
         aliases: ["situacao do plano"],
-        type: list(GROUP_PLAN_STATUS_CHOICES),
-        help: "Situação do plano. Na criação, vazio = rascunho.",
-        example: "rascunho",
+        type: list(PLAN_STATUS_CHOICES),
+        help: "Só para arquivos antigos: a situação do ano vem de acoes-plano.csv. Se as duas forem diferentes, vale a aprovada, com aviso na prévia.",
+        example: "",
+        legacy: true,
       },
       {
         key: "code",
@@ -3284,8 +3286,8 @@ export const FILES: readonly FileSpec[] = [
       },
     ],
     example: {
-      header: ["ano do plano", "situação do plano", "código", "área", "indicador", "diagnóstico", "situação atual"],
-      rows: [["2027", "rascunho", "059", "", "", "Em parte", "Há planos de segurança, mas nem todos registrados."]],
+      header: ["ano do plano", "código", "área", "indicador", "diagnóstico", "situação atual"],
+      rows: [["2027", "059", "", "", "Em parte", "Há planos de segurança, mas nem todos registrados."]],
     },
   },
   {
@@ -3441,6 +3443,75 @@ export const FILES: readonly FileSpec[] = [
       header: ["meta id", "data", "resultado", "comentário"],
       rows: [["00000000-0000-4000-8000-000000000001", "30/06/2027", "72%", "Faltam dois planos."]],
     },
+  },
+  {
+    kind: "plano-versoes",
+    file: "plano-versoes.csv",
+    title: "Ações: versões guardadas do ano (base da aba Alterações)",
+    module: "acoes",
+    row: "versão guardada de um ano",
+    key: "ano + número",
+    reimport: "Inclui as versões que faltam; uma versão guardada nunca muda.",
+    columns: [
+      {
+        key: "year",
+        header: "ano",
+        type: { kind: "inteiro", min: 2000, max: 2100 },
+        required: "sempre",
+        help: "Ano do plano.",
+        example: "2027",
+      },
+      {
+        key: "number",
+        header: "número",
+        aliases: ["numero"],
+        type: { kind: "inteiro", min: 1, max: 9999 },
+        required: "sempre",
+        help: "Ordem da versão no ano.",
+        example: "1",
+      },
+      {
+        key: "label",
+        header: "nome",
+        type: text(80, 2),
+        required: "sempre",
+        help: "Nome da versão.",
+        example: "Plano aprovado",
+      },
+      {
+        key: "createdAt",
+        header: "data",
+        type: { kind: "data" },
+        required: "sempre",
+        help: "Dia em que foi guardada.",
+        example: "10/12/2026",
+      },
+      {
+        key: "content",
+        header: "conteúdo",
+        aliases: ["conteudo"],
+        type: { kind: "json" },
+        required: "sempre",
+        help: "Como o ano estava (JSON escrito pelo app: não edite). As áreas vão pela sigla.",
+        example: '{"scope":"ano","indicators":[],"goals":[],"tasks":[],"events":[]}',
+      },
+    ],
+    example: {
+      header: ["ano", "número", "nome", "data", "conteúdo"],
+      rows: [
+        [
+          "2027",
+          "1",
+          "Plano aprovado",
+          "10/12/2026",
+          '{"scope":"ano","indicators":[],"goals":[],"tasks":[],"events":[]}',
+        ],
+      ],
+    },
+    notes: [
+      "Serve para levar o histórico de um banco a outro; ninguém escreve este arquivo à mão.",
+      "Sem este arquivo, um ano que chega aprovado ganha a versão “Plano aprovado” no fim da importação.",
+    ],
   },
   {
     kind: "acoes-eventos",

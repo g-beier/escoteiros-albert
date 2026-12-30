@@ -21,7 +21,7 @@ describe("contrato de importação", () => {
       expect(new Set(names).size).toBe(names.length);
       for (const row of spec.example.rows) expect(row).toHaveLength(spec.example.header.length);
       const fixed = spec.example.header.filter((header) => names.includes(normalizeText(header)));
-      expect(fixed).toHaveLength(spec.columns.length);
+      expect(fixed).toHaveLength(spec.columns.filter((column) => !column.legacy).length);
     },
   );
 });

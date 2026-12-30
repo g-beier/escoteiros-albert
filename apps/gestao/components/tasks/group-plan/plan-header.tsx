@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import { PageHeader, SectionTabs } from "@geas/ui";
-import { Badge } from "@geas/ui/components/badge";
+import { PlanStatusBadge } from "@/components/tasks/plan-status-badge";
 import { PlanControls } from "@/components/tasks/group-plan/plan-controls";
 import type { Member } from "@/lib/server/session";
-import { GROUP_PLAN_STATUS_LABELS, canEditPlan, type GroupPlan } from "@/lib/tasks/group-plan";
+import { canEditPlan, type GroupPlan } from "@/lib/tasks/group-plan";
 
 /** Cabeçalho das telas do Plano de Grupo: abas, o ano e o que fazer com o plano. */
 export function GroupPlanHeader({
@@ -60,9 +60,7 @@ export function GroupPlanHeader({
       description={
         plan && (
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <Badge variant={plan.status === "aprovado" ? "success" : plan.status === "encerrado" ? "muted" : "caution"}>
-              {GROUP_PLAN_STATUS_LABELS[plan.status]}
-            </Badge>
+            <PlanStatusBadge status={plan.status} />
             {description && <span>{description}</span>}
           </span>
         )

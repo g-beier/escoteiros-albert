@@ -14,7 +14,7 @@ import { eventDatesLabel, eventThemeLabel } from "@/lib/tasks/labels";
 import { TASK_CADENCE_LABELS, TASK_KIND_LABELS } from "@/lib/tasks/model";
 import { monthCard } from "@/lib/tasks/monthly";
 import { indexChecks, planEndMonth } from "@/lib/tasks/periods";
-import { canEditTask, canMarkTask } from "@/lib/tasks/access";
+import { canEditTask, canMarkTask, formAccess } from "@/lib/tasks/access";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -62,7 +62,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
     organizers: ctx.organizers,
     today: ctx.today,
     superSaturdays: ctx.superSaturdays,
-    canManagePlan: member.can("acoes:planejar"),
+    ...formAccess(member, plan.status),
   };
   return (
     <div className="shell">

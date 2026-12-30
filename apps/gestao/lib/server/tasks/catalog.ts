@@ -121,7 +121,7 @@ export async function serviceMonths(
 export async function savePlan(
   db: Db,
   groupId: string,
-  plan: { id: string | null; year: number; title: string; startsOn: string; status: PlanStatus; notes: string },
+  plan: { id: string | null; year: number; title: string; startsOn: string; notes: string },
 ) {
   return rpc(db, "task_plan_save", {
     p_group_id: groupId,
@@ -129,7 +129,6 @@ export async function savePlan(
     p_year: plan.year,
     p_title: plan.title,
     p_starts_on: plan.startsOn,
-    p_status: plan.status,
     p_notes: plan.notes,
   });
 }

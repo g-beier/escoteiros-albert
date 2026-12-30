@@ -52,7 +52,10 @@ export function reviewQueue(input: {
   /** Quem revisa as Ações vê tudo; os outros veem só o que é deles para confirmar. */
   canReview: boolean;
 }) {
-  const { tasks, events, checks, today, commemorative, sectionName, canReview } = input;
+  const { checks, today, commemorative, sectionName, canReview } = input;
+  // ano encerrado não muda mais: nada a revisar nem a confirmar nele
+  const tasks = input.tasks.filter((t) => t.planStatus !== "encerrado");
+  const events = input.events.filter((e) => e.planStatus !== "encerrado");
   const taskById = new Map(tasks.map((t) => [t.id, t]));
   const mineEvent = new Set(tasks.filter((t) => t.mine && t.kind === "evento" && t.eventId).map((t) => t.eventId!));
   const checkDetail = (c: TaskCheck, task: TaskRow) => {

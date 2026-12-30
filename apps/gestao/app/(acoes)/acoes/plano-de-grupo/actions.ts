@@ -15,11 +15,10 @@ import {
   indicatorIssues,
   isAnswer,
   isGoalOutcome,
-  isGroupPlanStatus,
   isIndicatorArea,
   type GoalOutcome,
-  type GroupPlanStatus,
 } from "@/lib/tasks/group-plan";
+import { isPlanStatus, type PlanStatus } from "@/lib/tasks/model";
 import { id, notes, optionalId, text } from "../form-data";
 
 // Plano de Grupo (Doc 02). As regras (quem muda em cada situação, limite de indicadores, prazo da meta) ficam nas funções
@@ -109,16 +108,16 @@ export async function saveVersion(_previous: ActionResult, formData: FormData): 
   });
 }
 
-const STATUS_DONE: Record<GroupPlanStatus, string> = {
-  rascunho: "Plano reaberto como rascunho.",
-  aprovado: "Plano aprovado.",
-  encerrado: "Plano encerrado.",
+const STATUS_DONE: Record<PlanStatus, string> = {
+  rascunho: "Ano reaberto como rascunho.",
+  aprovado: "Ano aprovado.",
+  encerrado: "Ano encerrado.",
 };
-export async function setPlanStatus(planId: string, status: GroupPlanStatus): Promise<ActionResult> {
+export async function setPlanStatus(planId: string, status: PlanStatus): Promise<ActionResult> {
   return runAction(
     () => permissionOrError("acoes:revisar-acoes"),
     async ({ db }) => {
-      if (!isGroupPlanStatus(status)) throw new InputError("Situação inválida.");
+      if (!isPlanStatus(status)) throw new InputError("Situação inválida.");
       await groupPlan.setPlanStatus(db, planId, status);
       revalidate();
       return STATUS_DONE[status];
@@ -130,7 +129,7 @@ export async function deletePlan(planId: string): Promise<ActionResult> {
   return runAction(planner, async ({ db }) => {
     await groupPlan.deletePlan(db, planId);
     revalidate();
-    return "Plano apagado.";
+    return "Diagnóstico e metas apagados.";
   });
 }
 

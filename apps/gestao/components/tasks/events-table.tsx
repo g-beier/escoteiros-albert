@@ -142,7 +142,10 @@ export function EventsTable({
                 const groups: RowActionGroups = [
                   [
                     { label: "Ver ações", onSelect: () => setViewingId(e.id) },
-                    canCreate && { label: "Criar ação vinculada…", onSelect: () => setCreating(e.id) },
+                    context.creates.some((kind) => kind !== "evento") && {
+                      label: "Criar ação vinculada…",
+                      onSelect: () => setCreating(e.id),
+                    },
                     e.canEdit &&
                       !e.task && {
                         label: "Iniciar acompanhamento…",
