@@ -99,5 +99,5 @@ Os mesmos cinco níveis dos outros módulos, em `memberships.tasks_role`:
 
 ## Fora por ora
 
-- Do Plano de Grupo: quadro de avaliações individuais e comparação com o plano do ano anterior.
+- Do Plano de Grupo: quadro de avaliações individuais, condução no Indaba e comparação com o plano do ano anterior (dispensados em 30/12/2026).
 - Acompanhamento (OK/NÃO) por CSV; notificações por e-mail ou push; busca global de ações.

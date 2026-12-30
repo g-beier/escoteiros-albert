@@ -17,25 +17,8 @@ várias origens aparece em cada grupo correspondente. Considerar indicadores, ca
 como o Doc 01 junto com a evolução de `task_origins`.
 
 **Feito** (`/acoes/plano-de-grupo`, `docs/acoes/modelo.md`): indicadores por grupo, um plano por ano com metas trienais
-(prazo e forma de verificação por meta, resultados registrados), diagnóstico, ações do ano por indicador, correção do
+(prazo e forma de verificação por meta, resultados registrados), diagnóstico, ações do ano por indicador com o andamento e o acompanhamento em janela, correção do
 plano aprovado com permissão própria, versões com comparação (aba Alterações), PDF do Documento 2 e CSV.
-
-Falta:
-
-1. **Avaliações (quadro de discussão)** — como o Trello de hoje: uma coluna por indicador
-   selecionado, posts dos adultos (SIM | PARCIAL | NÃO + texto) e comentários. Escotista pode marcar
-   o post como "opinião colhida" (jovens/pais da seção X). Material de trabalho: pode ser
-   arquivado (só leitura) enquanto o plano está em rascunho; ao consolidar e iniciar o plano,
-   é apagado. Não entra no PDF nem na exportação.
-2. **Condução no Indaba** — ao lado da resposta do grupo, as contagens dos posts e as respostas
-   por seção. Modo para projetar na reunião.
-3. **Rede** — andamento das ações no cartão do indicador.
-4. **Revisão anual** — comparar o diagnóstico e as metas com os do plano do ano anterior.
-
-Regras de sempre: escrita por funções SQL auditadas (`group_plan_*`), RLS por grupo, papéis do
-Ações (Colaborador posta e comenta; Editor seleciona indicadores, conduz diagnóstico e metas,
-edita indicadores e aprova o plano); regras puras em `lib/tasks/group-plan.ts`; pgTAP + e2e; atualizar
-`docs/acoes/modelo.md` ("Fora por ora") e CLAUDE.md.
 
 ## Conferência anual (módulo Inventário)
 

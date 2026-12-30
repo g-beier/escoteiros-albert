@@ -6,6 +6,7 @@ import { SetupNeeded } from "@/components/shell/setup-needed";
 import { AppHeader } from "@/components/tasks/app-header";
 import { GoalsBoard } from "@/components/tasks/group-plan/goals-board";
 import { GroupPlanHeader } from "@/components/tasks/group-plan/plan-header";
+import { TrackingDialog } from "@/components/tasks/tracking-dialog";
 import { pageSession } from "@/lib/server/session";
 import { tasksContext } from "@/lib/server/tasks/context";
 import * as groupPlan from "@/lib/server/tasks/group-plan";
@@ -13,6 +14,7 @@ import * as tasksData from "@/lib/server/tasks/tasks";
 import { actionMonth, canEditPlan, chooseGroupPlan, tasksByIndicator } from "@/lib/tasks/group-plan";
 import { diffPlans } from "@/lib/tasks/group-plan-diff";
 import { responsiblesLabel, taskDateLabel, taskFill } from "@/lib/tasks/labels";
+import { indexChecks, taskState } from "@/lib/tasks/periods";
 
 const count = (total: number, one: string, many: string) => `${total} ${total === 1 ? one : many}`;
 
@@ -52,11 +54,12 @@ export default async function GroupPlanPage({ searchParams }: { searchParams: Pr
   const ctx = base.plan?.year === plan.startYear ? base : await tasksContext(member, String(plan.startYear));
   const yearPlan = ctx.plan?.year === plan.startYear ? ctx.plan : null;
   const previous = plans.find((item) => item.startYear < plan.startYear);
-  const [indicators, goals, before, tasks, versions] = await Promise.all([
+  const [indicators, goals, before, tasks, marks, versions] = await Promise.all([
     groupPlan.planIndicators(db, plan.id),
     groupPlan.goals(db, plan.id),
     previous ? groupPlan.planIndicators(db, previous.id) : [],
     yearPlan ? tasksData.list(db, groupId, { planId: yearPlan.id }) : [],
+    yearPlan ? tasksData.checks(db, groupId, { planId: yearPlan.id }) : [],
     groupPlan.versions(db, plan.id),
   ]);
   // desde a primeira aprovação (a do Indaba)
@@ -72,6 +75,57 @@ export default async function GroupPlanPage({ searchParams }: { searchParams: Pr
   const linked = new Map(
     [...tasksByIndicator(tasks, indicators).values()].flat().map((entry) => [entry.task.id, entry]),
   );
+  const checks = indexChecks(marks);
+  const taskContext = yearPlan && {
+    plan: yearPlan,
+    areas: ctx.areas,
+    adults: ctx.adults,
+    sections: ctx.sections,
+    events: ctx.events,
+    organizers: ctx.organizers,
+    today: ctx.today,
+    superSaturdays: ctx.superSaturdays,
+    canManagePlan: member.can("acoes:planejar"),
+  };
+  const goalsBoard = (
+    <GoalsBoard
+      key={plan.id}
+      plan={plan}
+      indicators={indicators}
+      goals={goals}
+      previous={
+        previous && {
+          year: previous.startYear,
+          answers: before.map(({ code, answer, situation }) => ({ code, answer, situation })),
+        }
+      }
+      changed={changes.filter((item) => item.op !== "saiu").map((item) => `${item.kind}:${item.id}`)}
+      tasks={[...linked.values()].map(({ task, codes }) => ({
+        id: task.id,
+        title: task.title,
+        responsibles: responsiblesLabel(task.responsibles),
+        fill: taskFill(task.responsibles, ctx.branchOf, ctx.scouterBranchOf),
+        month: actionMonth(task, plan.startYear),
+        due: taskDateLabel(task, plan.startYear),
+        codes,
+        state: taskState(task, checks, yearPlan!, ctx.today),
+      }))}
+      taskContext={member.can("acoes:criar") ? taskContext : null}
+      hasYearPlan={!!yearPlan}
+      areas={ctx.areas.map(({ id, name, short }) => ({ id, name, short }))}
+      today={ctx.today}
+      canEdit={canEditPlan(member.can, plan.status)}
+      canPlan={member.can("acoes:planejar")}
+    />
+  );
+  // ações só existem com o Programa de Grupo do ano
+  const board = taskContext ? (
+    <TrackingDialog context={taskContext} userId={member.user.id}>
+      {goalsBoard}
+    </TrackingDialog>
+  ) : (
+    goalsBoard
+  );
   return (
     <div className="shell">
       <AppHeader current="/acoes/plano-de-grupo" member={member} />
@@ -85,48 +139,7 @@ export default async function GroupPlanPage({ searchParams }: { searchParams: Pr
           description={`${count(indicators.length, "indicador", "indicadores")} · ${count(goals.length, "meta", "metas")}`}
         />
         {indicators.length > 0 ? (
-          <GoalsBoard
-            key={plan.id}
-            plan={plan}
-            indicators={indicators}
-            goals={goals}
-            previous={
-              previous && {
-                year: previous.startYear,
-                answers: before.map(({ code, answer, situation }) => ({ code, answer, situation })),
-              }
-            }
-            changed={changes.filter((item) => item.op !== "saiu").map((item) => `${item.kind}:${item.id}`)}
-            tasks={[...linked.values()].map(({ task, codes }) => ({
-              id: task.id,
-              title: task.title,
-              responsibles: responsiblesLabel(task.responsibles),
-              fill: taskFill(task.responsibles, ctx.branchOf, ctx.scouterBranchOf),
-              month: actionMonth(task, plan.startYear),
-              due: taskDateLabel(task, plan.startYear),
-              codes,
-            }))}
-            taskContext={
-              yearPlan && member.can("acoes:criar")
-                ? {
-                    plan: yearPlan,
-                    areas: ctx.areas,
-                    adults: ctx.adults,
-                    sections: ctx.sections,
-                    events: ctx.events,
-                    organizers: ctx.organizers,
-                    today: ctx.today,
-                    superSaturdays: ctx.superSaturdays,
-                    canManagePlan: member.can("acoes:planejar"),
-                  }
-                : null
-            }
-            hasYearPlan={!!yearPlan}
-            areas={ctx.areas.map(({ id, name, short }) => ({ id, name, short }))}
-            today={ctx.today}
-            canEdit={canEditPlan(member.can, plan.status)}
-            canPlan={member.can("acoes:planejar")}
-          />
+          board
         ) : (
           <EmptyState
             title="Nenhum indicador no plano"

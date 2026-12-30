@@ -19,7 +19,7 @@ import { FoldAllButton, TimelineFold } from "@/components/tasks/timeline-fold";
 import { TimelineLegend } from "@/components/tasks/timeline-legend";
 import { TimelineRuler } from "@/components/tasks/timeline-ruler";
 import { TimelineScroll, TimelineTodayButton } from "@/components/tasks/timeline-scroll";
-import { TimelineTracking } from "@/components/tasks/timeline-tracking";
+import { TrackingDialog } from "@/components/tasks/tracking-dialog";
 import { Timeline } from "@/components/tasks/timeline";
 import { pageSession } from "@/lib/server/session";
 import * as catalog from "@/lib/server/tasks/catalog";
@@ -207,7 +207,7 @@ export default async function TimelinePage({
                 <EmptyState title="Nenhum evento ou ação no período." />
               </div>
             ) : (
-              <TimelineTracking context={context} userId={member.user.id}>
+              <TrackingDialog context={context} userId={member.user.id}>
                 <TimelineCards context={context} year={plan.year} editableIds={editableIds}>
                   <div className="sticky left-4 w-[calc(100cqw-2rem)] md:hidden">
                     <TimelineAgenda
@@ -245,7 +245,7 @@ export default async function TimelinePage({
                     />
                   </div>
                 </TimelineCards>
-              </TimelineTracking>
+              </TrackingDialog>
             )}
           </PageBody>
         </div>

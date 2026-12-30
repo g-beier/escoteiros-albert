@@ -1,7 +1,7 @@
 import { IconCheck } from "@tabler/icons-react";
 import { cn } from "@geas/ui/lib/utils";
 import { fadedFill } from "@/components/tasks/timeline-legend";
-import { TimelineTrackingButton } from "@/components/tasks/timeline-tracking";
+import { TrackingButton } from "@/components/tasks/tracking-dialog";
 import type { MonthNote } from "@/lib/tasks/timeline";
 
 /** Vermelho sobre as cores só se lê numa etiqueta branca, como em `EventDays`. */
@@ -64,7 +64,7 @@ function NoteCell({ note: n }: { note: MonthNote }) {
   const undecided = n.pending.includes("responsavel") && !n.struck;
   const state = n.struck ? "feita" : n.late ? "atrasada" : "a fazer";
   return (
-    <TimelineTrackingButton
+    <TrackingButton
       taskId={n.taskId}
       label={`Acompanhar ação: ${n.title}, ${state}${n.responsible ? `, responsável: ${n.responsible}` : ""}`}
       title={[n.title, n.responsible && `Resp.: ${n.responsible}`, n.origin].filter(Boolean).join(" · ")}
@@ -80,6 +80,6 @@ function NoteCell({ note: n }: { note: MonthNote }) {
         {n.late && <span className={cn(RED_LABEL, "shrink-0")}>Atrasada</span>}
         <span className={cn("min-w-0 truncate", undecided && RED_LABEL)}>{n.responsible}</span>
       </span>
-    </TimelineTrackingButton>
+    </TrackingButton>
   );
 }

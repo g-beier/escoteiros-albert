@@ -47,7 +47,10 @@ const KIND_ICONS: Record<TaskKind, Icon> = {
   sem_data: IconCircleDashedCheck,
 };
 
-const STATE_BADGE: Partial<Record<TaskState, { label: string; variant: "destructive" | "caution" | "success" }>> = {
+/** Selo da situação da ação; em dia não leva selo. */
+export const STATE_BADGE: Partial<
+  Record<TaskState, { label: string; variant: "destructive" | "caution" | "success" }>
+> = {
   atrasada: { label: "Atrasada", variant: "destructive" },
   sem_marca: { label: "Mês sem marca", variant: "caution" },
   feita: { label: "Feita", variant: "success" },

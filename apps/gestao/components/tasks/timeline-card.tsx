@@ -22,7 +22,7 @@ import { cn } from "@geas/ui/lib/utils";
 import { loadTrackingCard } from "@/app/(acoes)/acoes/actions";
 import { EventDialog } from "@/components/tasks/event-dialog";
 import type { TaskFormContext } from "@/components/tasks/task-dialog";
-import { TimelineTrackingButton } from "@/components/tasks/timeline-tracking";
+import { TrackingButton } from "@/components/tasks/tracking-dialog";
 import { dayMonth, fromToday, longDates, longDay } from "@/lib/tasks/dates";
 import { holidaySaturdays } from "@/lib/tasks/holidays";
 import { eventDatesLabel, joinPt } from "@/lib/tasks/labels";
@@ -353,14 +353,14 @@ function CardBody({
       )}
       <div className="flex flex-wrap items-center gap-2 border-t px-4 py-3">
         {item.prepTaskId && (
-          <TimelineTrackingButton
+          <TrackingButton
             taskId={item.prepTaskId}
             returnFocus={returnFocus}
             onOpen={close}
             className={buttonVariants()}
           >
             Acompanhar ação
-          </TimelineTrackingButton>
+          </TrackingButton>
         )}
         {onEdit && (
           <Button

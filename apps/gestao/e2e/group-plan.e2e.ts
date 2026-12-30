@@ -90,3 +90,47 @@ test("do plano novo às alterações depois da aprovação", async ({ page }) =>
       delete from public.group_indicators where group_id = ${group} and text = ${literal(question)};`);
   }
 });
+
+test("acompanhar a ação numa janela, sem sair do plano", async ({ page }) => {
+  const group = literal(
+    psql(`select m.group_id from public.memberships m join auth.users u on u.id = m.user_id
+      where u.email = ${literal(E2E_ADMIN_EMAIL)}`),
+  );
+  const year = 2092;
+  const title = uniqueName("Rever o material das seções");
+  const clean = `delete from public.group_plans where group_id = ${group} and start_year = ${year};
+    delete from public.task_plans where group_id = ${group} and year = ${year};`;
+  psql(`${clean}
+    with p as (insert into public.group_plans(group_id, start_year) values (${group}, ${year}) returning id, group_id)
+    insert into public.group_plan_indicators(plan_id, group_id, code, area, text)
+      select p.id, p.group_id, i.code, i.area, i.text from p join public.group_indicators i on i.group_id = p.group_id and i.code = '002';
+    insert into public.task_plans(group_id, year, title, starts_on) values (${group}, ${year}, 'E2E plano', '${year}-01-01');
+    with t as (
+      insert into public.tasks(group_id, plan_id, kind, cadence, title, due_kind, due_on)
+      select group_id, id, 'mes', 'unica', ${literal(title)}, 'mes', '${year}-03-31'
+        from public.task_plans where group_id = ${group} and year = ${year}
+      returning id, group_id)
+    insert into public.task_origins(task_id, group_id, kind, indicator_code) select id, group_id, 'indicador', '002' from t;`);
+  try {
+    const url = `/acoes/plano-de-grupo?plano=${year}`;
+    await page.goto(url);
+    const actions = page.getByRole("region", { name: "Ações do indicador 002" });
+    await actions.getByRole("button", { name: title }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog
+      .getByRole("button", { name: /: sem marca$/ })
+      .last()
+      .click();
+    await page.getByRole("button", { name: "OK", exact: true }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    // a situação muda na lista, na mesma página
+    await expect(actions.getByText("Feita", { exact: true })).toBeVisible();
+    await expect(actions.getByText("1 de 1 feita")).toBeVisible();
+    await expect(page).toHaveURL(url);
+  } finally {
+    psql(clean);
+  }
+});

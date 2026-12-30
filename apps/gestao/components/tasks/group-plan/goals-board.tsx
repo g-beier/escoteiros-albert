@@ -6,7 +6,6 @@ import { Badge } from "@geas/ui/components/badge";
 import { Button } from "@geas/ui/components/button";
 import { EmptyState } from "@geas/ui/components/empty-state";
 import { FilterBar, FilterField, FilterToggle } from "@geas/ui/components/filter-bar";
-import { Link } from "@geas/ui/components/link";
 import { OptionSelect } from "@geas/ui/components/option-controls";
 import { SectionCard } from "@geas/ui/components/section-card";
 import { cn } from "@geas/ui/lib/utils";
@@ -14,7 +13,9 @@ import { deleteGoal, setGoalOutcome } from "@/app/(acoes)/acoes/plano-de-grupo/a
 import { useCatalogCommand } from "@/components/shell/catalog-row";
 import { RowActionsButton, RowContextMenu, type RowActionGroups } from "@/components/shell/row-actions";
 import { NewDialog } from "@/components/tasks/new-task-button";
+import { STATE_BADGE } from "@/components/tasks/task-card";
 import type { TaskFormContext } from "@/components/tasks/task-dialog";
+import { TrackingButton } from "@/components/tasks/tracking-dialog";
 import { ANSWER_LOOK, AREA_ICON, AreaIndex } from "@/components/tasks/group-plan/area-index";
 import { CodeLabel } from "@/components/tasks/group-plan/code-label";
 import { ResultDialog } from "@/components/tasks/group-plan/result-dialog";
@@ -35,6 +36,7 @@ import {
   type PlanGoal,
   type PlanIndicator,
 } from "@/lib/tasks/group-plan";
+import type { TaskState } from "@/lib/tasks/periods";
 
 /** Entrou ou mudou desde a aprovação; o que mudou está na aba Alterações. */
 function Changed() {
@@ -51,6 +53,8 @@ export type BoardTask = {
   /** aaaa-mm; nulo = sem mês certo. */
   month: string | null;
   codes: string[];
+  /** Andamento, pelas marcas do acompanhamento. */
+  state: TaskState;
 };
 
 /** "mar."; na transição, com o ano ("dez. 26"), para não se confundir com o dezembro do plano. */
@@ -350,37 +354,45 @@ export function GoalsBoard({
       );
     return (
       <ul className="m-0 grid list-none p-0">
-        {work.map(({ task, first, label: month, dueRepeats }) => (
-          <li
-            key={task.id}
-            className={cn(
-              "grid grid-cols-[4rem_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1 py-1.5",
-              "md:grid-cols-[4rem_minmax(0,1fr)_14rem_8rem]",
-              first && "border-t first:border-t-0",
-            )}
-          >
-            <span className={cn("text-xs font-semibold", !first && "sr-only")}>{month}</span>
-            <span className="col-start-2 min-w-0">
-              <Link href={`/acoes/${task.id}`} className="font-medium underline-offset-2 hover:underline">
-                {task.title}
-              </Link>{" "}
-              {marks.has(`acao:${task.id}`) && <Changed />}
-            </span>
-            <span className="max-md:col-start-2">
-              <span className="sr-only">Responsáveis: </span>
-              <span
-                className="rounded-sm box-decoration-clone px-1.5 py-0.5 text-xs font-semibold"
-                style={{ background: task.fill }}
-              >
-                {task.responsibles}
+        {work.map(({ task, first, label: month, dueRepeats }) => {
+          const badge = STATE_BADGE[task.state];
+          return (
+            <li
+              key={task.id}
+              className={cn(
+                "grid grid-cols-[4rem_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1 py-1.5",
+                "md:grid-cols-[4rem_minmax(0,1fr)_14rem_8rem]",
+                first && "border-t first:border-t-0",
+              )}
+            >
+              <span className={cn("text-xs font-semibold", !first && "sr-only")}>{month}</span>
+              <span className="col-start-2 min-w-0">
+                <TrackingButton
+                  taskId={task.id}
+                  title="Acompanhar a ação"
+                  className="inline-grid cursor-pointer text-left font-medium underline-offset-2 hover:underline"
+                >
+                  {task.title}
+                </TrackingButton>{" "}
+                {badge && <Badge variant={badge.variant}>{badge.label}</Badge>}{" "}
+                {marks.has(`acao:${task.id}`) && <Changed />}
               </span>
-            </span>
-            <span className={cn("num text-xs text-muted-foreground", "max-md:col-start-2", dueRepeats && "sr-only")}>
-              <span className="sr-only">Prazo: </span>
-              {task.due}
-            </span>
-          </li>
-        ))}
+              <span className="max-md:col-start-2">
+                <span className="sr-only">Responsáveis: </span>
+                <span
+                  className="rounded-sm box-decoration-clone px-1.5 py-0.5 text-xs font-semibold"
+                  style={{ background: task.fill }}
+                >
+                  {task.responsibles}
+                </span>
+              </span>
+              <span className={cn("num text-xs text-muted-foreground", "max-md:col-start-2", dueRepeats && "sr-only")}>
+                <span className="sr-only">Prazo: </span>
+                {task.due}
+              </span>
+            </li>
+          );
+        })}
       </ul>
     );
   };
@@ -389,12 +401,20 @@ export function GoalsBoard({
       Metas <span className="num font-normal text-muted-foreground">até o fim de {usualDue}</span>
     </>
   );
-  const actionsTitle = (item: PlanIndicator) => (
-    <>
-      Ações de {plan.startYear}{" "}
-      {workOf(item).length > 0 && <span className="num font-normal text-muted-foreground">{workOf(item).length}</span>}
-    </>
-  );
+  const actionsTitle = (item: PlanIndicator) => {
+    const work = workOf(item);
+    const done = work.filter(({ task }) => task.state === "feita").length;
+    return (
+      <>
+        Ações de {plan.startYear}{" "}
+        {work.length > 0 && (
+          <span className="num font-normal text-muted-foreground">
+            {done > 0 ? `${done} de ${work.length} ${done === 1 ? "feita" : "feitas"}` : work.length}
+          </span>
+        )}
+      </>
+    );
+  };
   /** Parte do cartão com título e botão na mesma linha. */
   const part = (name: string, title: ReactNode, action: ReactNode, body: ReactNode, className?: string) => (
     <section aria-label={name} className={cn("grid content-start gap-2 text-sm", className)}>

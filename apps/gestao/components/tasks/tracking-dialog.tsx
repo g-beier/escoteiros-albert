@@ -13,11 +13,11 @@ const OpenTracking = createContext<(taskId: string, returnTo: HTMLButtonElement 
 type Loaded = { card: TaskCard; canReview: boolean } | { error: string };
 
 /**
- * Janela "Acompanhar ação" do Calendário: a página não leva os cartões; ao abrir, pede o cartão da ação clicada
+ * Janela "Acompanhar ação" (Calendário e Plano de Grupo): a página não leva os cartões; ao abrir, pede o cartão da ação clicada
  * (`loadTrackingCard`) e mostra o mesmo cartão do Acompanhamento (menu ⋯, grade, fila sem sinal). Depois de cada marca,
  * edição ou revisão, pede de novo só esse cartão.
  */
-export function TimelineTracking({
+export function TrackingDialog({
   context,
   userId,
   children,
@@ -116,7 +116,7 @@ export function TimelineTracking({
   );
 }
 
-export function TimelineTrackingButton({
+export function TrackingButton({
   taskId,
   children,
   className,
