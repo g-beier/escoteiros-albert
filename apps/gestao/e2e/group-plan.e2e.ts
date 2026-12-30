@@ -31,6 +31,11 @@ test("do plano novo às alterações depois da aprovação", async ({ page }) =>
     await page.getByRole("button", { name: "Criar plano" }).click();
     await expect(page).toHaveURL(new RegExp(`plano-de-grupo\\?plano=${year}`));
 
+    // o PDF abre pelo cabeçalho
+    const href = await page.getByRole("link", { name: "Imprimir" }).getAttribute("href");
+    const pdf = await page.request.get(href!);
+    expect(pdf.headers()["content-type"]).toContain("application/pdf");
+
     // diagnóstico
     await page.getByRole("button", { name: "Editar o diagnóstico do indicador 069-070-071" }).click();
     await dialog.getByRole("button", { name: "Em parte" }).click();

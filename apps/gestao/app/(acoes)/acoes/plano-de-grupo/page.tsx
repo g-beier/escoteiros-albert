@@ -10,7 +10,7 @@ import { pageSession } from "@/lib/server/session";
 import { tasksContext } from "@/lib/server/tasks/context";
 import * as groupPlan from "@/lib/server/tasks/group-plan";
 import * as tasksData from "@/lib/server/tasks/tasks";
-import { actionMonth, canEditPlan, chooseGroupPlan } from "@/lib/tasks/group-plan";
+import { actionMonth, canEditPlan, chooseGroupPlan, tasksByIndicator } from "@/lib/tasks/group-plan";
 import { diffPlans } from "@/lib/tasks/group-plan-diff";
 import { responsiblesLabel, taskDateLabel, taskFill } from "@/lib/tasks/labels";
 
@@ -69,8 +69,9 @@ export default async function GroupPlanPage({ searchParams }: { searchParams: Pr
     approved && now
       ? diffPlans(approved, now, plan.startYear, { area: (id) => areaNames.get(id), adult: () => "" })
       : [];
-  // códigos antigos unidos a outro (070 no 069) contam para o que os uniu
-  const main = new Map(indicators.flatMap((item) => [item.code, ...item.merged].map((code) => [code, item.code])));
+  const linked = new Map(
+    [...tasksByIndicator(tasks, indicators).values()].flat().map((entry) => [entry.task.id, entry]),
+  );
   return (
     <div className="shell">
       <AppHeader current="/acoes/plano-de-grupo" member={member} />
@@ -96,22 +97,15 @@ export default async function GroupPlanPage({ searchParams }: { searchParams: Pr
               }
             }
             changed={changes.filter((item) => item.op !== "saiu").map((item) => `${item.kind}:${item.id}`)}
-            tasks={tasks.flatMap((task) => {
-              const codes = task.origins.flatMap((o) => (o.kind === "indicador" ? (main.get(o.code) ?? []) : []));
-              return codes.length
-                ? [
-                    {
-                      id: task.id,
-                      title: task.title,
-                      responsibles: responsiblesLabel(task.responsibles),
-                      fill: taskFill(task.responsibles, ctx.branchOf, ctx.scouterBranchOf),
-                      month: actionMonth(task, plan.startYear),
-                      due: taskDateLabel(task, plan.startYear),
-                      codes: [...new Set(codes)],
-                    },
-                  ]
-                : [];
-            })}
+            tasks={[...linked.values()].map(({ task, codes }) => ({
+              id: task.id,
+              title: task.title,
+              responsibles: responsiblesLabel(task.responsibles),
+              fill: taskFill(task.responsibles, ctx.branchOf, ctx.scouterBranchOf),
+              month: actionMonth(task, plan.startYear),
+              due: taskDateLabel(task, plan.startYear),
+              codes,
+            }))}
             taskContext={
               yearPlan && member.can("acoes:criar")
                 ? {

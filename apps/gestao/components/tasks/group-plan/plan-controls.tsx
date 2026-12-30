@@ -1,7 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { IconPrinter } from "@tabler/icons-react";
+import { buttonVariants } from "@geas/ui/components/button";
 import { FilterField } from "@geas/ui/components/filter-bar";
+import { Link } from "@geas/ui/components/link";
 import { OptionSelect } from "@geas/ui/components/option-controls";
 import { deletePlan, setPlanStatus } from "@/app/(acoes)/acoes/plano-de-grupo/actions";
 import { useCatalogCommand } from "@/components/shell/catalog-row";
@@ -69,6 +72,14 @@ export function PlanControls({
           onValueChange={(year) => router.push(`${path}?plano=${year}`)}
         />
       </FilterField>
+      <Link
+        href={`/acoes/relatorios/plano-de-grupo?plano=${plan.startYear}`}
+        className={buttonVariants({ variant: "outline", size: "lg" })}
+        target="_blank"
+        title="Plano de Grupo em PDF (Documento 2)"
+      >
+        <IconPrinter data-icon="inline-start" aria-hidden /> Imprimir
+      </Link>
       {groups.flat().some(Boolean) && <RowActionsButton groups={groups} label="Mais ações do plano" />}
     </>
   );

@@ -239,3 +239,24 @@ export function actionMonth(
   if (task.cadence !== "unica" || !task.months.length || task.months.length === 12) return null;
   return `${year}-${String(Math.min(...task.months)).padStart(2, "0")}`;
 }
+
+/**
+ * Ações de cada indicador do plano, pela origem delas. Códigos antigos unidos a outro (070 no 069) contam para o que os
+ * uniu; `codes` = todos os indicadores do plano em que a ação está.
+ */
+export function tasksByIndicator<
+  T extends { origins: readonly ({ kind: "indicador"; code: string } | { kind: string })[] },
+>(
+  tasks: readonly T[],
+  indicators: readonly Pick<PlanIndicator, "code" | "merged">[],
+): Map<string, { task: T; codes: string[] }[]> {
+  const main = new Map(indicators.flatMap((item) => [item.code, ...item.merged].map((code) => [code, item.code])));
+  const result = new Map<string, { task: T; codes: string[] }[]>(indicators.map((item) => [item.code, []]));
+  for (const task of tasks) {
+    const codes = [
+      ...new Set(task.origins.flatMap((origin) => ("code" in origin ? (main.get(origin.code) ?? []) : []))),
+    ];
+    for (const code of codes) result.get(code)!.push({ task, codes });
+  }
+  return result;
+}

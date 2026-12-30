@@ -88,6 +88,7 @@ Replaces the Doc 04 spreadsheet. Model, vocabulary and screens: `apps/gestao/doc
 - A goal's outcome exists only from its due year on; before that, dated records in `group_plan_goal_results`.
 - Indicators are configuration (Configurações › Indicadores); choosing them happens when creating or correcting a plan. Priority comes from an old survey and shows only there.
 - Areas have no color: both the Doc 02 palette and one made from the brand were refused. They stand out by icon (`AREA_ICON`), title and place: the area column on the left follows the scroll with the index of its indicators; color is only for the answer. The answer opens the diagnosis, never far from it. The usual due year is said once, in "Metas até o fim de…" (`usualDueYear`): a goal shows its own only when it differs; verification opens on demand.
+- The PDF (Documento 2, `group-plan-report.ts`) is the only place with the Doc 02 area colors (`DOC_AREA_FILL`); never bring them to the screen. Each unbreakable piece of a table draws its own frame, or an empty one is left at the page end.
 - No goal ↔ action link: they meet through the indicator codes of `task_origins`. Do not add one.
 - Goal highlights are `*text*`, parsed only by `parseStatement` (a piece with a digit is the target, otherwise what is measured); never render the statement as HTML or full Markdown.
 - Catalog indicators are retired, never deleted; own codes are `G01`…, given by the database.

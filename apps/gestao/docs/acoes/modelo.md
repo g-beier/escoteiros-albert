@@ -95,8 +95,9 @@ Os mesmos cinco níveis dos outros módulos, em `memberships.tasks_role`:
 | `/espacos`                                                        | Reserva de espaços: um sábado por vez ou a programação dos próximos.                                                                                                                                                                                                                                                      |
 | `/acoes/configuracoes/plano\|indicadores\|areas\|orgaos\|espacos` | Configurações (Editor altera).                                                                                                                                                                                                                                                                                            |
 | `/acoes/relatorios/mes\|programa\|continuas`                      | PDFs (Documento 4).                                                                                                                                                                                                                                                                                                       |
+| `/acoes/relatorios/plano-de-grupo`                                | PDF do Plano de Grupo (Documento 2), `?plano=` = ano.                                                                                                                                                                                                                                                                     |
 
 ## Fora por ora
 
-- Do Plano de Grupo: quadro de avaliações individuais, PDF do Documento 2 e comparação com o plano do ano anterior.
+- Do Plano de Grupo: quadro de avaliações individuais e comparação com o plano do ano anterior.
 - Acompanhamento (OK/NÃO) por CSV; notificações por e-mail ou push; busca global de ações.

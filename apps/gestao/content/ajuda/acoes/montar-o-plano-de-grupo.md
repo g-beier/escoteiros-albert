@@ -55,6 +55,10 @@ Para marcar uma etapa, como a revisão de junho, clique em **Guardar versão**. 
 
 No menu **⋯** da meta, **Registrar resultado…** guarda a data, o resultado (72%) e um comentário. No ano em que a meta vence, o mesmo menu permite marcar como atingida ou não atingida.
 
+## Levar o plano em PDF
+
+**Imprimir**, no alto da tela, abre o Documento 2 do ano escolhido: os indicadores por área, uma tabela por indicador com diagnóstico, metas e ações, e a legenda das siglas. O PDF sai sempre com o texto atual, e o de um plano ainda não aprovado leva "Rascunho" no título.
+
 ## Cuidar dos indicadores
 
 A lista fica em [**Configurações › Indicadores**](/acoes/configuracoes/indicadores). Os do grupo recebem um código próprio (G01, G02…). Ao mudar um texto, os planos aprovados guardam o da época, e o próprio indicador mostra como estava em cada um. O que não interessa mais pode ser aposentado.

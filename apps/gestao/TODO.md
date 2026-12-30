@@ -18,7 +18,7 @@ como o Doc 01 junto com a evolução de `task_origins`.
 
 **Feito** (`/acoes/plano-de-grupo`, `docs/acoes/modelo.md`): indicadores por grupo, um plano por ano com metas trienais
 (prazo e forma de verificação por meta, resultados registrados), diagnóstico, ações do ano por indicador, correção do
-plano aprovado com permissão própria, versões com comparação (aba Alterações) e CSV.
+plano aprovado com permissão própria, versões com comparação (aba Alterações), PDF do Documento 2 e CSV.
 
 Falta:
 
@@ -31,8 +31,6 @@ Falta:
    por seção. Modo para projetar na reunião.
 3. **Rede** — andamento das ações no cartão do indicador.
 4. **Revisão anual** — comparar o diagnóstico e as metas com os do plano do ano anterior.
-5. **Documento** — PDF "Documento 2 - Plano de Grupo" (`ReportDocument`): diagnóstico por área,
-   metas e ações ligadas, sem avaliações individuais.
 
 Regras de sempre: escrita por funções SQL auditadas (`group_plan_*`), RLS por grupo, papéis do
 Ações (Colaborador posta e comenta; Editor seleciona indicadores, conduz diagnóstico e metas,
