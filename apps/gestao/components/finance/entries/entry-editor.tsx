@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState, useTransition } from "react";
+import { createContext, useContext, useEffect, useRef, useState, useTransition } from "react";
 import { Link } from "@geas/ui/components/link";
 import { clearLastList, writeLastList } from "@/components/shell/last-list";
 import { useRouter } from "next/navigation";
@@ -28,6 +28,7 @@ import { ReviewDot } from "@geas/ui/components/review-dot";
 import { cn } from "@geas/ui/lib/utils";
 import { IssueDialog } from "@/components/finance/receipts/receipts";
 import type { SplitRow } from "@/lib/finance/entry-rows";
+import { idRange } from "@/lib/id-range";
 import { receiptDefaults, type ReceiptDefaults } from "@/lib/finance/receipts";
 import { RowActionsButton, type RowActionGroups } from "@/components/shell/row-actions";
 
@@ -74,6 +75,9 @@ type ListApi = {
   /** Seleção para ações em lote (quem revisa): lançamentos em Movimentações, rateios no Detalhamento. */
   selected: Map<string, SelectedEntry>;
   setSelected: (entries: [string, SelectedEntry][], on: boolean) => void;
+  /** Marca uma linha; com `range` (Shift), todas desde a última clicada, na ordem da lista (`setListOrder`). */
+  selectRow: (id: string, entry: SelectedEntry, on: boolean, range: boolean) => void;
+  setListOrder: (entries: [string, SelectedEntry][]) => void;
   clearSelection: () => void;
   override: (entryId: string, patch: EntryOverride) => void;
   /** Sobe quando lançamentos são criados ou somem (agrupar, desagrupar): a lista recomeça da página nova do servidor. */
@@ -117,6 +121,9 @@ export function EntryListProvider({
     entries: new Map(),
   });
   const selected = selection.query === returnHref ? selection.entries : EMPTY_SELECTION;
+  // linhas carregadas, na ordem mostrada, e a última caixa clicada: de onde parte o Shift+clique
+  const listOrder = useRef<[string, SelectedEntry][]>([]);
+  const lastClicked = useRef<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [listVersion, setListVersion] = useState(0);
   const override = (entryId: string, patch: EntryOverride) =>
@@ -142,6 +149,18 @@ export function EntryListProvider({
         }
         return { query: returnHref, entries: next };
       }),
+    selectRow: (id, entry, on, range) => {
+      const rows = new Map(listOrder.current);
+      const ids = range ? idRange([...rows.keys()], lastClicked.current, id) : [id];
+      lastClicked.current = id;
+      api.setSelected(
+        ids.map((other) => [other, rows.get(other) ?? entry]),
+        on,
+      );
+    },
+    setListOrder: (entries) => {
+      listOrder.current = entries;
+    },
     clearSelection: () => setSelection({ query: returnHref, entries: new Map() }),
     override,
     listVersion,
@@ -233,8 +252,15 @@ export function useEntryOverrides() {
 }
 
 export function useEntrySelection() {
-  const { canBulk, canSelectSplits, selected, setSelected, clearSelection, override, reloadList } = useList();
-  return { canBulk, canSelectSplits, selected, setSelected, clearSelection, override, reloadList };
+  const { canBulk, canSelectSplits, selected, setSelected, selectRow, clearSelection, override, reloadList } =
+    useList();
+  return { canBulk, canSelectSplits, selected, setSelected, selectRow, clearSelection, override, reloadList };
+}
+
+/** A lista informa as linhas carregadas, na ordem mostrada, para o Shift+clique saber o que há no meio. */
+export function useEntryListOrder(entries: [string, SelectedEntry][]) {
+  const { setListOrder } = useList();
+  useEffect(() => setListOrder(entries));
 }
 
 export function useEntryListVersion() {

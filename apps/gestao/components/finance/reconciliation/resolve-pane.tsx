@@ -18,6 +18,7 @@ import type { CategoryItem } from "@/lib/finance/categories";
 import { ENTRY_NAME_LABEL } from "@/lib/finance/entry-name";
 import {
   chosenEntryName,
+  defaultResolveMode,
   entryCandidates,
   guessPaymentMethod,
   IGNORE_REASONS,
@@ -32,6 +33,7 @@ import {
   type NameChoice,
   type OpenEntry,
   type OpenLine,
+  type ResolveMode,
   type StatementUndo,
   type Suggestions,
 } from "@/lib/finance/reconciliation";
@@ -135,8 +137,6 @@ export function ResolvedPane({
   );
 }
 
-type Mode = "vincular" | "criar" | "ignorar";
-
 export type QuickEntry = { lineId: string; name: string; paymentMethodId: string; categoryId?: string };
 
 /** Uma linha aberta (ou várias marcadas): vincular a lançamentos, criar o que falta ou ignorar. */
@@ -150,6 +150,9 @@ export function ResolvePane({
   createHref,
   entryMenu,
   pending,
+  chosenMode,
+  onMode,
+  onUncheck,
   onLink,
   onReject,
   onCreate,
@@ -166,6 +169,10 @@ export function ResolvePane({
   createHref: (line: OpenLine) => string;
   entryMenu: (entry: OpenEntry) => RowActionGroups;
   pending: boolean;
+  /** Escolhido com linhas marcadas: continua valendo quando se marca mais uma. */
+  chosenMode: ResolveMode | null;
+  onMode: (mode: ResolveMode) => void;
+  onUncheck: (lineIds: string[]) => void;
   /** `names`: só os lançamentos que mudam de nome. */
   onLink: (entryIds: string[], names: Record<string, string>) => void;
   onReject: (entryId: string) => void;
@@ -178,10 +185,9 @@ export function ResolvePane({
   const suggestion = single ? lineSuggestion(single.id, suggestions) : { entryIds: [], pair: false };
   const candidates = entryCandidates(lines, entries, suggestions);
   const total = lines.reduce((sum, l) => sum + l.amountCents, 0);
-  // sem lançamento do mesmo valor, o provável é que falte lançar
-  const [mode, setMode] = useState<Mode>(
-    !single || candidates.some((e) => e.totalCents === total) ? "vincular" : "criar",
-  );
+  const [mode, setMode] = useState<ResolveMode>(() => chosenMode ?? defaultResolveMode(lines, candidates));
+  // criar a partir destas repetiria um lançamento que já existe
+  const matched = single ? [] : lines.filter((l) => lineSuggestion(l.id, suggestions).entryIds.length > 0);
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<Set<string>>(() => new Set(suggestion.pair ? suggestion.entryIds : []));
 
@@ -233,7 +239,11 @@ export function ResolvePane({
         aria-label="Como resolver"
         className="flex-wrap"
         value={[mode]}
-        onValueChange={(value) => value[0] && setMode(value[0] as Mode)}
+        onValueChange={(value) => {
+          if (!value[0]) return;
+          setMode(value[0] as ResolveMode);
+          onMode(value[0] as ResolveMode);
+        }}
       >
         <ToggleGroupItem value="vincular">Vincular a um lançamento</ToggleGroupItem>
         <ToggleGroupItem value="criar">{single ? "Criar lançamento" : "Criar lançamentos"}</ToggleGroupItem>
@@ -372,6 +382,18 @@ export function ResolvePane({
         ) : (
           <>
             <p className="m-0">Um lançamento por linha, já conciliado. Você confere nome e forma de cada um antes.</p>
+            {matched.length > 0 && (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <p className="m-0 min-w-0 flex-1 basis-60 text-warning">
+                  {matched.length === 1
+                    ? "1 das marcadas parece já ter lançamento: criar outro pode duplicar."
+                    : `${matched.length} das marcadas parecem já ter lançamento: criar outros pode duplicar.`}
+                </p>
+                <Button variant="outline" disabled={pending} onClick={() => onUncheck(matched.map((l) => l.id))}>
+                  {matched.length === 1 ? "Desmarcar essa" : `Desmarcar essas ${matched.length}`}
+                </Button>
+              </div>
+            )}
             <Footer>
               <Button data-ctrl-enter disabled={pending} onClick={onCreateMany}>
                 <IconPlus data-icon="inline-start" aria-hidden /> Conferir e criar {lines.length} lançamentos

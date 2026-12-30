@@ -4,6 +4,7 @@ import {
   closingCheck,
   entryCandidates,
   defaultPeriod,
+  defaultResolveMode,
   guessPaymentMethod,
   isWholeMonth,
   lineSuggestion,
@@ -326,6 +327,12 @@ describe("painel da linha", () => {
   it("com várias linhas, procura o valor da soma", () => {
     const parts = [line("p1", "2026-11-20", 10000), line("p2", "2026-11-21", 6000)];
     expect(ids(entryCandidates(parts, entries, suggestions))[0]).toBe("valor");
+  });
+  it("abre em vincular só com um lançamento do valor (ou da soma); senão, em criar", () => {
+    const mode = (chosen: OpenLine[]) => defaultResolveMode(chosen, entryCandidates(chosen, entries, suggestions));
+    expect(mode([lines[0]])).toBe("vincular");
+    expect(mode([line("p1", "2026-11-20", 10000), line("p2", "2026-11-21", 6000)])).toBe("vincular");
+    expect(mode([line("p1", "2026-11-20", 10000), line("p2", "2026-11-21", 6100)])).toBe("criar");
   });
   it("busca por nome sem acento e por valor", () => {
     expect(ids(searchEntries(entries, "doacao carla"))).toEqual(["valor"]);

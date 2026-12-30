@@ -1,4 +1,5 @@
 import { upperCaseName } from "@geas/ui/lib/text";
+import { RangeCheckbox } from "@/components/shell/range-checkbox";
 import { DelegatedContextMenu } from "@/components/shell/row-actions";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
 import {
@@ -293,7 +294,7 @@ const EmptyRow = ({ columns, children }: { columns: number; children: React.Reac
 
 type AnyRow = LedgerRow | SplitRow;
 /** Chave da seleção: o lançamento (Movimentações) ou o rateio (Detalhamento), com o que a barra de lote precisa. */
-const selectionOf = (row: AnyRow): [string, SelectedEntry] =>
+export const selectionOf = (row: AnyRow): [string, SelectedEntry] =>
   "split_id" in row
     ? [
         row.split_id,
@@ -326,13 +327,13 @@ function SelectAll({ rows }: { rows: AnyRow[] }) {
 }
 
 function SelectRow({ row }: { row: AnyRow }) {
-  const { selected, setSelected } = useEntrySelection();
+  const { selected, selectRow } = useEntrySelection();
   const [id, entry] = selectionOf(row);
   return (
-    <Checkbox
+    <RangeCheckbox
       aria-label={`Selecionar ${rowLabel(row)}`}
       checked={selected.has(id)}
-      onCheckedChange={(on) => setSelected([[id, entry]], on)}
+      onCheck={(on, range) => selectRow(id, entry, on, range)}
     />
   );
 }

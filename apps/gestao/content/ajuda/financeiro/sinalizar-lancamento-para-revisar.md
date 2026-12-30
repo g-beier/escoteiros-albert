@@ -35,7 +35,7 @@ Movimentações.
 
 ### Vários lançamentos de uma vez (quem edita em lote)
 
-1. Em **Movimentações**, marque os lançamentos.
+1. Em **Movimentações**, marque os lançamentos. Com Shift, um clique marca todos até ali.
 2. Na barra de ações em lote, clique em **Sinalizar para revisar…**, escreva o motivo e confirme.
 
 ## Para quem revisa
@@ -47,8 +47,8 @@ O motivo sai do aviso e fica no **Histórico** do lançamento, com quem sinalizo
 
 ## Problemas comuns
 
-| Situação                                        | O que fazer                                                                      |
-| ----------------------------------------------- | -------------------------------------------------------------------------------- |
+| Situação                                        | O que fazer                                                               |
+| ----------------------------------------------- | ------------------------------------------------------------------------- |
 | O botão **Sinalizar para revisar…** não aparece | O lançamento já está para revisar, ou você não tem a permissão de lançar. |
-| Quero apagar um lançamento que sinalizei        | Sem a permissão de revisar, não dá: peça a quem revisa.                        |
-| Sinalizei por engano                            | Peça a quem revisa para marcar como revisado.                                      |
+| Quero apagar um lançamento que sinalizei        | Sem a permissão de revisar, não dá: peça a quem revisa.                   |
+| Sinalizei por engano                            | Peça a quem revisa para marcar como revisado.                             |

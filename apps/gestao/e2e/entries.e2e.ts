@@ -290,6 +290,16 @@ test("exclusão em lote: exige confirmação e marca para revisar os que falhare
   });
   await page.goto("/financeiro/lancamentos/movimentacoes");
   await search(page, tag);
+  // Shift+clique marca (e desmarca) a faixa entre duas linhas
+  const boxes = entriesTable(page).getByRole("checkbox", { name: /^Selecionar (?!todos)/ });
+  await expect(entryRow(page, allOk2)).toBeVisible();
+  const last = (await boxes.count()) - 1;
+  expect(last).toBeGreaterThanOrEqual(2);
+  await boxes.nth(0).click();
+  await boxes.nth(last).click({ modifiers: ["Shift"] });
+  for (const box of await boxes.all()) await expect(box).toBeChecked();
+  await boxes.nth(0).click({ modifiers: ["Shift"] });
+  for (const box of await boxes.all()) await expect(box).not.toBeChecked();
   await entryRow(page, allOk1).getByRole("checkbox").check();
   await entryRow(page, allOk2).getByRole("checkbox").check();
   await bulkBar.getByRole("button", { name: "Excluir…" }).click();

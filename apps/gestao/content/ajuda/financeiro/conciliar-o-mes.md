@@ -56,8 +56,9 @@ Depois de importar, a tela abre a conciliação no período do arquivo.
      associado, use **Abrir formulário completo**.
    - **Ignorar**: quando a linha não é um movimento de verdade (transferência entre contas próprias, estorno que se
      anula, linha duplicada).
-5. Várias linhas de uma vez: marque as caixas à esquerda. O painel passa a valer para todas: vincular a um lançamento só
-   (a soma precisa bater), criar um lançamento para cada uma, ou ignorar.
+5. Várias linhas de uma vez: marque as caixas à esquerda. A do topo marca todas; com Shift, um clique marca todas até
+   ali. O painel passa a valer para todas: criar um lançamento para cada uma, vincular a um lançamento só (a soma
+   precisa bater) ou ignorar. Se alguma já parecer ter lançamento, a tela avisa antes de criar e oferece desmarcá-la.
 6. Em **Lançamentos sem linha no extrato** está o que foi lançado e não apareceu no banco. Pagou em dinheiro? **Não
    passa pelo banco**. Conta errada? No **⋯**, **Trocar conta…**.
 7. Lançamentos **Sem conta (A definir)** podem ser vinculados a qualquer conta: ao vincular, passam para ela.

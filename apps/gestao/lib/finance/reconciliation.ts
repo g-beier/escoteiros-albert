@@ -312,6 +312,14 @@ export function entryCandidates(lines: OpenLine[], entries: OpenEntry[], suggest
     .map(({ entry }) => entry);
 }
 
+export type ResolveMode = "vincular" | "criar" | "ignorar";
+
+/** Como o painel abre: "vincular" só se algum lançamento tem o valor (ou a soma) das linhas; senão, falta lançar. */
+export function defaultResolveMode(lines: Pick<OpenLine, "amountCents">[], candidates: OpenEntry[]): ResolveMode {
+  const total = lines.reduce((sum, l) => sum + l.amountCents, 0);
+  return candidates.some((e) => e.totalCents === total) ? "vincular" : "criar";
+}
+
 /** Busca do painel: todas as palavras no nome, sem acentos, ou o valor ("80,00"). */
 export function searchEntries(entries: OpenEntry[], query: string) {
   const words = normalize(query).split(/\s+/).filter(Boolean);

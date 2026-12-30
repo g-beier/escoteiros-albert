@@ -118,12 +118,37 @@ test("conciliar pelo painel: aceitar, vincular, criar, ignorar, desfazer e celul
   });
 
   await test.step("várias marcadas valem juntas", async () => {
-    await page.getByRole("button", { name: "Marcar todas" }).click();
+    const all = statement.getByRole("checkbox", { name: "Marcar todas as pendentes" });
+    const boxes = statement.getByRole("checkbox", { name: /^Selecionar linha do extrato/ });
+    // a caixa de todas fica na coluna das caixas das linhas
+    expect((await all.boundingBox())!.x).toBeCloseTo((await boxes.first().boundingBox())!.x, 0);
+    // o modo escolhido continua ao marcar mais uma
+    await boxes.nth(0).click();
+    await expect(all).toHaveAttribute("aria-checked", "mixed");
+    await pane.getByRole("button", { name: "Ignorar", exact: true }).first().click();
+    await boxes.nth(1).click();
+    await expect(pane.getByLabel("Motivo")).toBeVisible();
+    await boxes.nth(1).click();
+    await boxes.nth(0).click();
+    // Shift+clique: pela caixa marca e desmarca a faixa; pelo corpo da linha, a partir da última clicada
+    const chosen = statement.getByRole("checkbox", { name: /^Selecionar linha do extrato/, checked: true });
+    await boxes.nth(0).click();
+    await boxes.nth(2).click({ modifiers: ["Shift"] });
+    await expect(chosen).toHaveCount(3);
+    await boxes.nth(0).click({ modifiers: ["Shift"] });
+    await expect(chosen).toHaveCount(0);
+    await row(/3,12/).click();
+    await row(/1\.500,00/).click({ modifiers: ["Shift"] });
+    await expect(chosen).toHaveCount(3);
+    await all.click();
+    await expect(chosen).toHaveCount(0);
+    await all.click();
     await expect(pane.getByRole("heading", { name: "3 linhas marcadas" })).toBeVisible();
-    await pane.getByRole("button", { name: "Criar lançamentos" }).click();
+    // nenhum lançamento tem a soma: já abre em criar
     await pane.getByRole("button", { name: "Conferir e criar 3 lançamentos" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Cancelar" }).click();
-    await page.getByRole("button", { name: "Desmarcar todas" }).click();
+    await all.click();
+    await expect(all).not.toBeChecked();
   });
 
   await test.step("lançamento que não passa pelo banco sai das sobras", async () => {
