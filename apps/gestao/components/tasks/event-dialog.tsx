@@ -22,6 +22,7 @@ import {
 import type { TaskFormContext } from "@/components/tasks/task-dialog";
 import { ColorSwatches } from "@geas/ui/components/color-swatches";
 import { addMonths, monthName, monthOf, weekday } from "@/lib/tasks/dates";
+import { TaskTitleField } from "@/components/tasks/task-title-field";
 import { isKnownHoliday } from "@/lib/tasks/holidays";
 import { originsInput, scouterBranches, sectionFill, taskFill } from "@/lib/tasks/labels";
 import {
@@ -34,7 +35,6 @@ import {
   type Organizer,
   type TaskRow,
   responsibleRef,
-  TASK_TITLE_MAX,
 } from "@/lib/tasks/model";
 import { eventIssues, SHORT_MAX, shortNameTip } from "@/lib/tasks/validation";
 
@@ -357,13 +357,11 @@ export function EventFields({
             hint="Este nome aparece na lista de ações."
             className="sm:col-span-2"
           >
-            <Input
+            <TaskTitleField
               id={id("followTitle")}
               name="followTitle"
               defaultValue={task?.title ?? (external ? event?.title : "")}
               placeholder={external ? "Acompanhamento das inscrições" : "Preparação do evento"}
-              maxLength={TASK_TITLE_MAX}
-              required
             />
           </Field>
           <Field

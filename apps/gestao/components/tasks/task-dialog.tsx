@@ -11,6 +11,7 @@ import { saveTask } from "@/app/(acoes)/acoes/actions";
 import { ActionDialog } from "@/components/shell/action-dialog";
 import { KindChoice } from "@/components/tasks/kind-choice";
 import { StagesEditor } from "@/components/tasks/stages-editor";
+import { TaskTitleField } from "@/components/tasks/task-title-field";
 import {
   adultOption,
   CheckList,
@@ -50,7 +51,6 @@ import {
   type TaskRow,
   type TaskUnit,
   responsibleRef,
-  TASK_TITLE_MAX,
 } from "@/lib/tasks/model";
 import { SHORT_MAX, taskIssues } from "@/lib/tasks/validation";
 
@@ -153,22 +153,13 @@ export function TaskFields({
       {kind === "mes" && <input type="hidden" name="color" value={color} />}
 
       <Field id={id("title")} name="title" label="Descrição da ação" required className="sm:col-span-2">
-        {/* cresce com o texto; é uma frase só, então Enter salva como nos outros campos */}
-        <Textarea
+        <TaskTitleField
           id={id("title")}
           name="title"
-          rows={1}
           data-autofocus
           defaultValue={task?.title}
-          className="min-h-0 py-1 placeholder:text-muted-foreground/85"
+          className="placeholder:text-muted-foreground/85"
           placeholder={TITLE_EXAMPLE[kind]}
-          maxLength={TASK_TITLE_MAX}
-          required
-          onKeyDown={(event) => {
-            if (event.key !== "Enter" || event.nativeEvent.isComposing || event.ctrlKey || event.metaKey) return;
-            event.preventDefault();
-            event.currentTarget.form?.requestSubmit();
-          }}
         />
       </Field>
 
