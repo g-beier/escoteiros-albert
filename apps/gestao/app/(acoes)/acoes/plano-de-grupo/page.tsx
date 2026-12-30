@@ -10,9 +10,9 @@ import { pageSession } from "@/lib/server/session";
 import { tasksContext } from "@/lib/server/tasks/context";
 import * as groupPlan from "@/lib/server/tasks/group-plan";
 import * as tasksData from "@/lib/server/tasks/tasks";
-import { canEditPlan, chooseGroupPlan } from "@/lib/tasks/group-plan";
+import { actionMonth, canEditPlan, chooseGroupPlan } from "@/lib/tasks/group-plan";
 import { diffPlans } from "@/lib/tasks/group-plan-diff";
-import { responsiblesLabel, taskDateLabel } from "@/lib/tasks/labels";
+import { responsiblesLabel, taskDateLabel, taskFill } from "@/lib/tasks/labels";
 
 const count = (total: number, one: string, many: string) => `${total} ${total === 1 ? one : many}`;
 
@@ -104,6 +104,8 @@ export default async function GroupPlanPage({ searchParams }: { searchParams: Pr
                       id: task.id,
                       title: task.title,
                       responsibles: responsiblesLabel(task.responsibles),
+                      fill: taskFill(task.responsibles, ctx.branchOf, ctx.scouterBranchOf),
+                      month: actionMonth(task, plan.startYear),
                       due: taskDateLabel(task, plan.startYear),
                       codes: [...new Set(codes)],
                     },

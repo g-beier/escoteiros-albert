@@ -11,6 +11,7 @@ export const INDICATOR_AREAS = [
   "Crescimento",
 ] as const;
 export type IndicatorArea = (typeof INDICATOR_AREAS)[number];
+
 export const isIndicatorArea = (value: string): value is IndicatorArea =>
   (INDICATOR_AREAS as readonly string[]).includes(value);
 
@@ -209,4 +210,32 @@ export function indicatorIssues(data: FormData): Issue[] {
   return value(data, "text").length < 5
     ? [{ field: "text", message: "Escreva o indicador, em forma de pergunta.", missing: true }]
     : [];
+}
+
+/** O prazo da maioria das metas do plano: aparece uma vez no título, e só as que fogem dele mostram o seu. */
+export function usualDueYear(goals: readonly Pick<PlanGoal, "dueYear">[], planYear: number): number {
+  const count = new Map<number, number>();
+  for (const goal of goals) count.set(goal.dueYear, (count.get(goal.dueYear) ?? 0) + 1);
+  return [...count].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0]?.[0] ?? defaultDueYear(planYear);
+}
+
+/**
+ * Mês em que a ação aparece na lista do indicador (aaaa-mm), pelo prazo, pelo evento ou pelo primeiro mês marcado; nulo
+ * = sem mês certo (contínua, etapas, sem data).
+ */
+export function actionMonth(
+  task: {
+    kind: string;
+    cadence: string;
+    dueOn: string | null;
+    eventStartsOn: string | null;
+    months: readonly number[];
+  },
+  year: number,
+): string | null {
+  if (task.kind === "continua") return null;
+  const date = task.kind === "evento" ? (task.eventStartsOn ?? task.dueOn) : task.dueOn;
+  if (date) return date.slice(0, 7);
+  if (task.cadence !== "unica" || !task.months.length || task.months.length === 12) return null;
+  return `${year}-${String(Math.min(...task.months)).padStart(2, "0")}`;
 }

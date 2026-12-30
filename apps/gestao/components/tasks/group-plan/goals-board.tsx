@@ -1,7 +1,18 @@
 "use client";
 
-import { useState } from "react";
-import { IconPencil, IconPlus } from "@tabler/icons-react";
+import { useState, type ReactNode } from "react";
+import {
+  IconClipboardCheck,
+  IconCoins,
+  IconHeartHandshake,
+  IconPencil,
+  IconTrendingUp,
+  IconPlus,
+  IconSitemap,
+  IconTent,
+  IconUsersGroup,
+  type Icon,
+} from "@tabler/icons-react";
 import { Badge } from "@geas/ui/components/badge";
 import { Button } from "@geas/ui/components/button";
 import { EmptyState } from "@geas/ui/components/empty-state";
@@ -9,14 +20,16 @@ import { FilterBar, FilterField, FilterToggle } from "@geas/ui/components/filter
 import { Link } from "@geas/ui/components/link";
 import { OptionSelect } from "@geas/ui/components/option-controls";
 import { SectionCard } from "@geas/ui/components/section-card";
+import { cn } from "@geas/ui/lib/utils";
 import { deleteGoal, setGoalOutcome } from "@/app/(acoes)/acoes/plano-de-grupo/actions";
 import { useCatalogCommand } from "@/components/shell/catalog-row";
 import { RowActionsButton, RowContextMenu, type RowActionGroups } from "@/components/shell/row-actions";
 import { NewDialog } from "@/components/tasks/new-task-button";
 import type { TaskFormContext } from "@/components/tasks/task-dialog";
+import { ANSWER_LOOK, AreaIndex } from "@/components/tasks/group-plan/area-index";
 import { CodeLabel } from "@/components/tasks/group-plan/code-label";
 import { ResultDialog } from "@/components/tasks/group-plan/result-dialog";
-import { dateBR } from "@/lib/format";
+import { MONTHS_SHORT, dateBR } from "@/lib/format";
 import { DiagnosisDialog } from "@/components/tasks/group-plan/diagnosis-dialog";
 import { GoalDialog } from "@/components/tasks/group-plan/goal-dialog";
 import { Statement } from "@/components/tasks/group-plan/statement";
@@ -27,16 +40,22 @@ import {
   answerLabel,
   indicatorLabel,
   plainStatement,
+  usualDueYear,
   type Answer,
   type GroupPlan,
+  type IndicatorArea,
   type PlanGoal,
   type PlanIndicator,
 } from "@/lib/tasks/group-plan";
 
-const ANSWER_BADGE: Record<Answer, "success" | "caution" | "destructive"> = {
-  sim: "success",
-  parcial: "caution",
-  nao: "destructive",
+/** A área se reconhece pelo ícone, pelo nome e pelo lugar; cor fica só para a resposta. */
+const AREA_ICON: Record<IndicatorArea, Icon> = {
+  Valores: IconHeartHandshake,
+  "Programa de Jovens": IconTent,
+  "Recursos Humanos": IconUsersGroup,
+  Gestão: IconSitemap,
+  Finanças: IconCoins,
+  Crescimento: IconTrendingUp,
 };
 
 /** Entrou ou mudou desde a aprovação; o que mudou está na aba Alterações. */
@@ -44,7 +63,39 @@ function Changed() {
   return <Badge variant="info">Alterado</Badge>;
 }
 
-export type BoardTask = { id: string; title: string; responsibles: string; due: string; codes: string[] };
+export type BoardTask = {
+  id: string;
+  title: string;
+  responsibles: string;
+  /** Cor do primeiro responsável, a mesma da lista e do Calendário. */
+  fill: string;
+  due: string;
+  /** aaaa-mm; nulo = sem mês certo. */
+  month: string | null;
+  codes: string[];
+};
+
+/** "mar."; na transição, com o ano ("dez. 26"), para não se confundir com o dezembro do plano. */
+function monthLabel(month: string | null, year: number) {
+  if (!month) return "Sem mês";
+  const name = MONTHS_SHORT[Number(month.slice(5)) - 1]!;
+  return month.startsWith(String(year)) ? name : `${name} ${month.slice(2, 4)}`;
+}
+
+const isMonthOnly = (due: string, month: string) =>
+  /^\p{L}+$/u.test(due) && due.toLowerCase().startsWith(MONTHS_SHORT[Number(month.slice(5)) - 1]!.slice(0, 3));
+
+/** Linhas da lista de ações, por mês; as sem mês certo no fim. O nome do mês só na primeira de cada. */
+function byMonth(tasks: BoardTask[], year: number) {
+  const sorted = [...tasks].sort((a, b) => (a.month ?? "9999").localeCompare(b.month ?? "9999"));
+  return sorted.map((task, index) => ({
+    task,
+    first: index === 0 || sorted[index - 1]!.month !== task.month,
+    label: monthLabel(task.month, year),
+    // "Março" na coluna do prazo repetiria o mês da linha
+    dueRepeats: !!task.month && isMonthOnly(task.due, task.month),
+  }));
+}
 
 /**
  * Um cartão por indicador do plano, como no Doc 02: diagnóstico, metas e as ações do ano que o têm na origem.
@@ -88,6 +139,16 @@ export function GoalsBoard({
   const [measuring, setMeasuring] = useState<string | null>(null);
   const [newTask, setNewTask] = useState<string | null>(null);
   const marks = new Set(changed);
+  const usualDue = usualDueYear(goals, plan.startYear);
+  const [checks, setChecks] = useState<ReadonlySet<string>>(new Set());
+  const verifiable = goals.filter((item) => item.verification);
+  const allChecks = verifiable.length > 0 && verifiable.every((item) => checks.has(item.id));
+  const toggleCheck = (id: string) =>
+    setChecks((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
   const measured = goals.find((item) => item.id === measuring);
   const started = canPlan && plan.status !== "rascunho";
   const goalsOf = (code: string) => goals.filter((item) => item.codes.includes(code));
@@ -148,6 +209,296 @@ export function GoalsBoard({
     ];
   };
 
+  const changedMark = (item: PlanIndicator) => marks.has(`indicador:${item.code}`) && <Changed />;
+  const editDiagnosis = (item: PlanIndicator) =>
+    editable && (
+      <Button
+        variant="ghost"
+        className="ml-auto"
+        aria-label={`Editar o diagnóstico do indicador ${labels.get(item.code)}`}
+        onClick={() => setDiagnosing(item)}
+      >
+        <IconPencil data-icon="inline-start" /> Diagnóstico
+      </Button>
+    );
+  const addGoal = (item: PlanIndicator) =>
+    editable && (
+      <Button
+        variant="outline"
+        aria-label={`Nova meta no indicador ${labels.get(item.code)}`}
+        onClick={() => setGoal({ goal: null, codes: [item.code] })}
+      >
+        <IconPlus data-icon="inline-start" /> Nova meta
+      </Button>
+    );
+  const addTask = (item: PlanIndicator) =>
+    taskContext && (
+      <Button
+        variant="outline"
+        aria-label={`Nova ação no indicador ${labels.get(item.code)}`}
+        onClick={() => setNewTask(item.code)}
+      >
+        <IconPlus data-icon="inline-start" /> Nova ação
+      </Button>
+    );
+  const answerLine = (item: PlanIndicator, className?: string) => {
+    const { icon: AnswerIcon, text } = ANSWER_LOOK[item.answer ?? "vazia"];
+    return (
+      <span className={cn("inline-flex items-center gap-2 text-lg font-semibold", text, className)}>
+        <AnswerIcon size={22} aria-hidden className="shrink-0" />
+        {answerLabel(item.answer)}
+      </span>
+    );
+  };
+  const situation = (item: PlanIndicator) => (
+    <p className="m-0 max-w-prose leading-relaxed break-words whitespace-pre-line">
+      {item.situation ?? "Situação ainda não descrita."}
+    </p>
+  );
+  const goalList = (item: PlanIndicator) => {
+    const own = goalsOf(item.code);
+    if (!own.length) return <p className="m-0 text-muted-foreground">Nenhuma meta.</p>;
+    return (
+      <ul className="m-0 grid list-none divide-y p-0">
+        {own.map((entry) => {
+          const actions = goalActions(entry);
+          const others = entry.codes.filter((code) => code !== item.code);
+          const checking = checks.has(entry.id);
+          const checkId = `verificacao-${item.code}-${entry.id}`;
+          const [latest] = entry.results;
+          const notes =
+            entry.outcome ||
+            latest ||
+            marks.has(`meta:${entry.id}`) ||
+            entry.dueYear !== usualDue ||
+            entry.since ||
+            entry.area ||
+            others.length > 0;
+          return (
+            <RowContextMenu
+              key={entry.id}
+              groups={actions}
+              render={<li className="flex items-start justify-between gap-3 py-2 first:pt-0 last:pb-0" />}
+            >
+              <div className="grid min-w-0 gap-1">
+                <p className="m-0 max-w-prose leading-relaxed">
+                  <Statement text={entry.statement} />
+                </p>
+                {notes && (
+                  <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                    {entry.outcome && (
+                      <Badge variant={entry.outcome === "atingida" ? "success" : "muted"}>
+                        {GOAL_OUTCOME_LABELS[entry.outcome]}
+                      </Badge>
+                    )}
+                    {marks.has(`meta:${entry.id}`) && <Changed />}
+                    {latest && (
+                      <span className="num">
+                        <strong className="font-semibold text-foreground">{latest.result}</strong> em{" "}
+                        {dateBR(latest.date)}
+                      </span>
+                    )}
+                    {entry.dueYear !== usualDue && (
+                      <span className="num font-medium text-foreground">Prazo: fim de {entry.dueYear}</span>
+                    )}
+                    {entry.since && <span className="num">Desde o plano {entry.since}</span>}
+                    {entry.area && <span>Responsável: {entry.area}</span>}
+                    {others.length > 0 && (
+                      <span>
+                        Também em{" "}
+                        {others.map((code, position) => (
+                          <span key={code}>
+                            {position > 0 && ", "}
+                            <a href={`#indicador-${code}`} className="num underline underline-offset-2">
+                              {labels.get(code) ?? code}
+                            </a>
+                          </span>
+                        ))}
+                      </span>
+                    )}
+                  </p>
+                )}
+                {entry.verification && checking && (
+                  <p
+                    id={checkId}
+                    className="m-0 max-w-prose rounded-md bg-muted px-3 py-2 text-xs leading-relaxed whitespace-pre-line"
+                  >
+                    <span className="font-semibold">Verificação:</span> {entry.verification}
+                  </p>
+                )}
+              </div>
+              <span className="-mt-1 flex shrink-0 items-center gap-1 max-sm:flex-col max-sm:gap-2 [&_.dots-button]:size-8 [&_.dots-button_svg]:size-5">
+                {entry.verification && (
+                  <Button
+                    variant="ghost"
+                    size="icon-lg"
+                    className={cn("touch-target", checking ? "bg-muted" : "text-muted-foreground")}
+                    title="Forma de verificação"
+                    aria-label={`Forma de verificação da meta ${plainStatement(entry.statement).slice(0, 60)}`}
+                    aria-expanded={checking}
+                    aria-controls={checking ? checkId : undefined}
+                    onClick={() => toggleCheck(entry.id)}
+                  >
+                    <IconClipboardCheck aria-hidden className="size-5" />
+                  </Button>
+                )}
+                {actions.flat().some(Boolean) && (
+                  <RowActionsButton
+                    groups={actions}
+                    label={`Mais ações da meta ${plainStatement(entry.statement).slice(0, 60)}`}
+                  />
+                )}
+              </span>
+            </RowContextMenu>
+          );
+        })}
+      </ul>
+    );
+  };
+  const workOf = (item: PlanIndicator) =>
+    byMonth(
+      tasks.filter((task) => task.codes.includes(item.code)),
+      plan.startYear,
+    );
+  const actionList = (item: PlanIndicator) => {
+    const work = workOf(item);
+    if (!work.length)
+      return (
+        <p className="m-0 text-muted-foreground">
+          {hasYearPlan
+            ? "Nenhuma ação com este indicador."
+            : `Crie o Programa de Grupo de ${plan.startYear} em Configurações › Plano do ano para cadastrar ações.`}
+        </p>
+      );
+    return (
+      <ul className="m-0 grid list-none p-0">
+        {work.map(({ task, first, label: month, dueRepeats }) => (
+          <li
+            key={task.id}
+            className={cn(
+              "grid grid-cols-[4rem_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1 py-1.5",
+              "md:grid-cols-[4rem_minmax(0,1fr)_14rem_8rem]",
+              first && "border-t first:border-t-0",
+            )}
+          >
+            <span className={cn("text-xs font-semibold", !first && "sr-only")}>{month}</span>
+            <span className="col-start-2 min-w-0">
+              <Link href={`/acoes/${task.id}`} className="font-medium underline-offset-2 hover:underline">
+                {task.title}
+              </Link>{" "}
+              {marks.has(`acao:${task.id}`) && <Changed />}
+            </span>
+            <span className="max-md:col-start-2">
+              <span className="sr-only">Responsáveis: </span>
+              <span
+                className="rounded-sm box-decoration-clone px-1.5 py-0.5 text-xs font-semibold"
+                style={{ background: task.fill }}
+              >
+                {task.responsibles}
+              </span>
+            </span>
+            <span className={cn("num text-xs text-muted-foreground", "max-md:col-start-2", dueRepeats && "sr-only")}>
+              <span className="sr-only">Prazo: </span>
+              {task.due}
+            </span>
+          </li>
+        ))}
+      </ul>
+    );
+  };
+  const goalsTitle = (
+    <>
+      Metas <span className="num font-normal text-muted-foreground">até o fim de {usualDue}</span>
+    </>
+  );
+  const actionsTitle = (item: PlanIndicator) => (
+    <>
+      Ações de {plan.startYear}{" "}
+      {workOf(item).length > 0 && <span className="num font-normal text-muted-foreground">{workOf(item).length}</span>}
+    </>
+  );
+  /** Parte do cartão com título e botão na mesma linha. */
+  const part = (name: string, title: ReactNode, action: ReactNode, body: ReactNode, className?: string) => (
+    <section aria-label={name} className={cn("grid content-start gap-2 text-sm", className)}>
+      <div className="flex min-h-8 items-center justify-between gap-2">
+        <h4 className="m-0 font-semibold">{title}</h4>
+        {action}
+      </div>
+      {body}
+    </section>
+  );
+  const groups = INDICATOR_AREAS.map((name) => ({ name, items: visible.filter((item) => item.area === name) })).filter(
+    (group) => group.items.length > 0,
+  );
+  /** A área fica na coluna da esquerda e acompanha a rolagem, com o índice dela. */
+  const codes = groups.flatMap((group) => group.items.map((item) => item.code));
+  const areaSections = groups.map(({ name, items }) => {
+    const AreaIcon = AREA_ICON[name];
+    return (
+      <section
+        key={name}
+        aria-label={name}
+        className="mt-6 grid gap-4 border-t border-foreground pt-5 first:mt-0 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8"
+      >
+        <div className="grid content-start gap-3 self-start lg:sticky lg:top-28">
+          <h2 className="m-0 flex items-center gap-2.5 text-xl leading-tight font-semibold text-balance">
+            <AreaIcon size={28} stroke={1.75} aria-hidden className="shrink-0" />
+            {name}
+          </h2>
+          <AreaIndex items={items} all={codes} />
+        </div>
+        <div className="grid gap-4">
+          {items.map((item) => (
+            <SectionCard
+              key={item.code}
+              id={`indicador-${item.code}`}
+              aria-labelledby={`indicador-${item.code}-titulo`}
+              className="scroll-mt-28"
+            >
+              <header className="border-b px-4 py-3">
+                <h3
+                  id={`indicador-${item.code}-titulo`}
+                  className="m-0 grid gap-x-4 gap-y-1 text-base leading-snug font-semibold sm:grid-cols-[auto_minmax(0,1fr)]"
+                >
+                  <span className="font-medium text-muted-foreground">
+                    <CodeLabel code={item.code} merged={item.merged} />
+                  </span>
+                  <span className="max-w-[72ch] text-pretty">{item.text}</span>
+                </h3>
+              </header>
+              <div className="grid lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+                {part(
+                  `Diagnóstico do indicador ${labels.get(item.code)}`,
+                  <span className="flex flex-wrap items-center gap-2">
+                    {answerLine(item, cn("rounded-md px-2.5 py-1", ANSWER_LOOK[item.answer ?? "vazia"].panel))}
+                    {changedMark(item)}
+                  </span>,
+                  editDiagnosis(item),
+                  situation(item),
+                  "px-4 pt-3 pb-4",
+                )}
+                {part(
+                  `Metas do indicador ${labels.get(item.code)}`,
+                  goalsTitle,
+                  addGoal(item),
+                  goalList(item),
+                  "px-4 pt-3 pb-4 max-lg:border-t lg:border-l",
+                )}
+              </div>
+              {part(
+                `Ações do indicador ${labels.get(item.code)}`,
+                actionsTitle(item),
+                addTask(item),
+                actionList(item),
+                "border-t px-4 pt-3 pb-4",
+              )}
+            </SectionCard>
+          ))}
+        </div>
+      </section>
+    );
+  });
+
   return (
     <>
       <FilterBar>
@@ -182,6 +533,14 @@ export function GoalsBoard({
         >
           Sem ações
         </FilterToggle>
+        {verifiable.length > 0 && (
+          <FilterToggle
+            pressed={allChecks}
+            onPressedChange={() => setChecks(new Set(allChecks ? [] : verifiable.map((item) => item.id)))}
+          >
+            Mostrar verificação
+          </FilterToggle>
+        )}
       </FilterBar>
       {visible.length === 0 && (
         <SectionCard>
@@ -195,189 +554,7 @@ export function GoalsBoard({
           />
         </SectionCard>
       )}
-      {visible.map((item, index) => {
-        const label = labels.get(item.code)!;
-        const own = goalsOf(item.code);
-        const work = tasks.filter((task) => task.codes.includes(item.code));
-        return (
-          <div key={item.code} className="grid gap-2">
-            {item.area !== visible[index - 1]?.area && (
-              <h2 className="m-0 mt-2 text-sm font-semibold text-muted-foreground">{item.area}</h2>
-            )}
-            <SectionCard id={`indicador-${item.code}`} aria-labelledby={`indicador-${item.code}-titulo`}>
-              <header className="grid gap-2 border-b px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-6">
-                <h3
-                  id={`indicador-${item.code}-titulo`}
-                  className="m-0 grid gap-x-4 gap-y-0.5 text-sm font-semibold sm:grid-cols-[6.5rem_minmax(0,1fr)]"
-                >
-                  <span className="text-muted-foreground">
-                    <CodeLabel code={item.code} merged={item.merged} />
-                  </span>
-                  <span className="max-w-prose text-pretty">{item.text}</span>
-                </h3>
-                <div className="flex items-start gap-2">
-                  {marks.has(`indicador:${item.code}`) && <Changed />}
-                  <Badge size="md" variant={item.answer ? ANSWER_BADGE[item.answer] : "muted"}>
-                    {answerLabel(item.answer)}
-                  </Badge>
-                </div>
-              </header>
-              <div className="grid lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-                <section
-                  aria-label={`Diagnóstico do indicador ${label}`}
-                  className="grid content-start gap-3 border-b p-4 text-sm lg:border-r lg:border-b-0"
-                >
-                  <div className="flex min-h-7 items-center justify-between gap-2">
-                    <h4 className="m-0 text-xs font-semibold text-muted-foreground">Situação atual</h4>
-                    {editable && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        aria-label={`Editar o diagnóstico do indicador ${label}`}
-                        onClick={() => setDiagnosing(item)}
-                      >
-                        <IconPencil data-icon="inline-start" /> Diagnóstico
-                      </Button>
-                    )}
-                  </div>
-                  <p
-                    className={
-                      item.situation ? "m-0 max-w-prose break-words whitespace-pre-line" : "m-0 text-muted-foreground"
-                    }
-                  >
-                    {item.situation ?? "Ainda não descrita."}
-                  </p>
-                </section>
-                <section aria-label={`Metas do indicador ${label}`} className="grid content-start gap-3 p-4 text-sm">
-                  <div className="flex min-h-7 items-center justify-between gap-2">
-                    <h4 className="m-0 text-xs font-semibold text-muted-foreground">Metas</h4>
-                    {editable && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        aria-label={`Nova meta no indicador ${label}`}
-                        onClick={() => setGoal({ goal: null, codes: [item.code] })}
-                      >
-                        <IconPlus data-icon="inline-start" /> Nova meta
-                      </Button>
-                    )}
-                  </div>
-                  {own.length === 0 ? (
-                    <p className="m-0 text-muted-foreground">Nenhuma meta.</p>
-                  ) : (
-                    <ul className="m-0 grid list-none divide-y p-0">
-                      {own.map((entry) => {
-                        const actions = goalActions(entry);
-                        const others = entry.codes.filter((code) => code !== item.code);
-                        return (
-                          <RowContextMenu
-                            key={entry.id}
-                            groups={actions}
-                            render={<li className="flex items-start justify-between gap-3 py-2 first:pt-0 last:pb-0" />}
-                          >
-                            <div className="grid min-w-0 gap-1">
-                              <p className="m-0 max-w-prose leading-relaxed">
-                                <Statement text={entry.statement} />
-                              </p>
-                              {entry.results[0] && (
-                                <p className="m-0 max-w-prose">
-                                  <span className="font-medium">{entry.results[0].result}</span>{" "}
-                                  <span className="num text-muted-foreground">em {dateBR(entry.results[0].date)}</span>
-                                </p>
-                              )}
-                              {entry.verification && (
-                                <p className="m-0 max-w-prose text-xs whitespace-pre-line text-muted-foreground">
-                                  <span className="font-medium">Verificação:</span> {entry.verification}
-                                </p>
-                              )}
-                              <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                                {entry.outcome && (
-                                  <Badge variant={entry.outcome === "atingida" ? "success" : "muted"}>
-                                    {GOAL_OUTCOME_LABELS[entry.outcome]}
-                                  </Badge>
-                                )}
-                                {marks.has(`meta:${entry.id}`) && <Changed />}
-                                <span className="num">Prazo: fim de {entry.dueYear}</span>
-                                {entry.since && <span className="num">Desde o plano {entry.since}</span>}
-                                {entry.area && <span>Responsável: {entry.area}</span>}
-                                {others.length > 0 && (
-                                  <span>
-                                    Também em{" "}
-                                    {others.map((code, position) => (
-                                      <span key={code}>
-                                        {position > 0 && ", "}
-                                        <a href={`#indicador-${code}`} className="num underline underline-offset-2">
-                                          {labels.get(code) ?? code}
-                                        </a>
-                                      </span>
-                                    ))}
-                                  </span>
-                                )}
-                              </p>
-                            </div>
-                            {actions.flat().some(Boolean) && (
-                              <RowActionsButton
-                                groups={actions}
-                                label={`Mais ações da meta ${plainStatement(entry.statement).slice(0, 60)}`}
-                              />
-                            )}
-                          </RowContextMenu>
-                        );
-                      })}
-                    </ul>
-                  )}
-                </section>
-              </div>
-              <section aria-label={`Ações do indicador ${label}`} className="grid gap-2 border-t p-4 text-sm">
-                <div className="flex min-h-7 items-center justify-between gap-2">
-                  <h4 className="m-0 text-xs font-semibold text-muted-foreground">Ações para {plan.startYear}</h4>
-                  {taskContext && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      aria-label={`Nova ação no indicador ${label}`}
-                      onClick={() => setNewTask(item.code)}
-                    >
-                      <IconPlus data-icon="inline-start" /> Nova ação
-                    </Button>
-                  )}
-                </div>
-                {work.length === 0 ? (
-                  <p className="m-0 text-muted-foreground">
-                    {hasYearPlan
-                      ? "Nenhuma ação com este indicador."
-                      : `Crie o Programa de Grupo de ${plan.startYear} em Configurações › Plano do ano para cadastrar ações.`}
-                  </p>
-                ) : (
-                  <ul className="m-0 grid list-none divide-y p-0">
-                    {work.map((task) => (
-                      <li
-                        key={task.id}
-                        className="grid gap-x-4 gap-y-0.5 py-1.5 md:grid-cols-[minmax(0,1fr)_14rem_12rem]"
-                      >
-                        <span className="min-w-0">
-                          <Link href={`/acoes/${task.id}`} className="underline-offset-2 hover:underline">
-                            {task.title}
-                          </Link>{" "}
-                          {marks.has(`acao:${task.id}`) && <Changed />}
-                        </span>
-                        <span className="text-muted-foreground">
-                          <span className="sr-only">Responsáveis: </span>
-                          {task.responsibles}
-                        </span>
-                        <span className="num text-muted-foreground">
-                          <span className="sr-only">Prazo: </span>
-                          {task.due}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
-            </SectionCard>
-          </div>
-        );
-      })}
+      {areaSections}
       {diagnosing && (
         <DiagnosisDialog
           planId={plan.id}

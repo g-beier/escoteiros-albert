@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  actionMonth,
+  usualDueYear,
   chooseGroupPlan,
   compareIndicators,
   goalIssues,
@@ -11,6 +13,21 @@ import {
   type GroupPlan,
 } from "@/lib/tasks/group-plan";
 import { originsInput, parseOrigins } from "@/lib/tasks/labels";
+
+describe("quadro do plano", () => {
+  it("o prazo da maioria vai para o título", () => {
+    expect(usualDueYear([{ dueYear: 2029 }, { dueYear: 2028 }, { dueYear: 2029 }], 2028)).toBe(2029);
+    expect(usualDueYear([], 2027)).toBe(2029);
+  });
+  it("mês da ação: prazo, evento ou primeiro mês marcado", () => {
+    const task = { kind: "mes", cadence: "unica", dueOn: null, eventStartsOn: null, months: [] };
+    expect(actionMonth({ ...task, dueOn: "2027-03-31" }, 2027)).toBe("2027-03");
+    expect(actionMonth({ ...task, kind: "evento", eventStartsOn: "2026-12-12" }, 2027)).toBe("2026-12");
+    expect(actionMonth({ ...task, kind: "sem_data", months: [6, 3] }, 2027)).toBe("2027-03");
+    expect(actionMonth({ ...task, kind: "sem_data" }, 2027)).toBeNull();
+    expect(actionMonth({ ...task, kind: "continua", cadence: "continua", months: [3] }, 2027)).toBeNull();
+  });
+});
 
 describe("parseStatement", () => {
   it("separa quanto e o que se mede", () => {
