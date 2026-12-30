@@ -1,18 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import {
-  IconClipboardCheck,
-  IconCoins,
-  IconHeartHandshake,
-  IconPencil,
-  IconTrendingUp,
-  IconPlus,
-  IconSitemap,
-  IconTent,
-  IconUsersGroup,
-  type Icon,
-} from "@tabler/icons-react";
+import { IconClipboardCheck, IconPencil, IconPlus } from "@tabler/icons-react";
 import { Badge } from "@geas/ui/components/badge";
 import { Button } from "@geas/ui/components/button";
 import { EmptyState } from "@geas/ui/components/empty-state";
@@ -26,7 +15,7 @@ import { useCatalogCommand } from "@/components/shell/catalog-row";
 import { RowActionsButton, RowContextMenu, type RowActionGroups } from "@/components/shell/row-actions";
 import { NewDialog } from "@/components/tasks/new-task-button";
 import type { TaskFormContext } from "@/components/tasks/task-dialog";
-import { ANSWER_LOOK, AreaIndex } from "@/components/tasks/group-plan/area-index";
+import { ANSWER_LOOK, AREA_ICON, AreaIndex } from "@/components/tasks/group-plan/area-index";
 import { CodeLabel } from "@/components/tasks/group-plan/code-label";
 import { ResultDialog } from "@/components/tasks/group-plan/result-dialog";
 import { MONTHS_SHORT, dateBR } from "@/lib/format";
@@ -43,20 +32,9 @@ import {
   usualDueYear,
   type Answer,
   type GroupPlan,
-  type IndicatorArea,
   type PlanGoal,
   type PlanIndicator,
 } from "@/lib/tasks/group-plan";
-
-/** A área se reconhece pelo ícone, pelo nome e pelo lugar; cor fica só para a resposta. */
-const AREA_ICON: Record<IndicatorArea, Icon> = {
-  Valores: IconHeartHandshake,
-  "Programa de Jovens": IconTent,
-  "Recursos Humanos": IconUsersGroup,
-  Gestão: IconSitemap,
-  Finanças: IconCoins,
-  Crescimento: IconTrendingUp,
-};
 
 /** Entrou ou mudou desde a aprovação; o que mudou está na aba Alterações. */
 function Changed() {

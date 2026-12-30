@@ -46,9 +46,9 @@ test("do plano novo às alterações depois da aprovação", async ({ page }) =>
     await statement.evaluate((field: HTMLTextAreaElement) => field.setSelectionRange(4, 7));
     await dialog.getByRole("button", { name: "Destacar" }).click();
     await expect(statement).toHaveValue("Ter *80%* dos adultos com plano pessoal em dia");
-    await dialog.getByRole("combobox", { name: "Indicadores" }).fill(question.slice(0, 40));
-    await page.getByRole("option").filter({ hasText: question }).click();
-    await page.keyboard.press("Escape");
+    await dialog.getByRole("searchbox", { name: "Buscar indicador do plano" }).fill(question.slice(0, 40));
+    await dialog.getByRole("checkbox", { name: question }).click();
+    await expect(dialog.getByText("2 escolhidos")).toBeVisible();
     await expect(dialog.getByLabel("Prazo")).toHaveValue(String(year + 2));
     await dialog.getByRole("button", { name: "Salvar meta" }).click();
     await saved();

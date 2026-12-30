@@ -8,14 +8,14 @@ import { OptionSelect } from "@geas/ui/components/option-controls";
 import { Textarea } from "@geas/ui/components/textarea";
 import { saveGoal } from "@/app/(acoes)/acoes/plano-de-grupo/actions";
 import { ActionDialog } from "@/components/shell/action-dialog";
-import { Field, MultiPicker } from "@/components/tasks/fields";
+import { Field } from "@/components/tasks/fields";
+import { IndicatorChecklist } from "@/components/tasks/group-plan/indicator-checklist";
 import { Statement } from "@/components/tasks/group-plan/statement";
 import {
   STATEMENT_MAX,
   VERIFICATION_MAX,
   defaultDueYear,
   goalIssues,
-  indicatorLabel,
   parseStatement,
   toggleMark,
   type PlanGoal,
@@ -77,101 +77,102 @@ export function GoalDialog({
       title={goal ? "Editar meta" : "Nova meta"}
       action={saveGoal}
       submitLabel="Salvar meta"
+      wide
       validate={goalIssues}
       hidden={{ planId, goalId: goal?.id ?? "", areaId }}
     >
-      <Field
-        id="goal-statement"
-        name="statement"
-        label="Meta"
-        hint="Selecione um trecho e clique em Destacar: o quanto (100%) e o que será medido."
-        aside={
-          <Button type="button" variant="ghost" size="sm" onClick={highlight} aria-keyshortcuts="Control+B Meta+B">
-            <IconHighlight data-icon="inline-start" /> Destacar
-          </Button>
-        }
-        className="sm:col-span-2"
-      >
-        <Textarea
-          ref={field}
-          id="goal-statement"
-          name="statement"
-          value={statement}
-          onChange={(event) => setStatement(event.target.value)}
-          onKeyDown={(event) => {
-            if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "b") {
-              event.preventDefault();
-              highlight();
+      <div className="grid gap-x-6 gap-y-4 sm:col-span-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)]">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-4">
+          <Field
+            id="goal-statement"
+            name="statement"
+            label="Meta"
+            hint="Selecione um trecho e clique em Destacar: o quanto (100%) e o que será medido."
+            aside={
+              <Button
+                type="button"
+                variant="ghost"
+                className="-my-1"
+                onClick={highlight}
+                aria-keyshortcuts="Control+B Meta+B"
+              >
+                <IconHighlight data-icon="inline-start" /> Destacar
+              </Button>
             }
-          }}
-          placeholder="Ter *100%* dos jovens *demonstrando por meio de ações* a sua valorização da vida."
-          maxLength={STATEMENT_MAX}
-          rows={4}
-          autoFocus
-          required
-        />
-      </Field>
-      {statement.trim() && (
-        <div className="grid gap-1 rounded-md bg-muted px-3 py-2 sm:col-span-2" data-testid="goal-preview">
-          <p className="m-0 text-sm leading-relaxed">
-            <Statement text={statement} />
-          </p>
-          {tip && <p className="m-0 text-xs text-muted-foreground">{tip}</p>}
+          >
+            <Textarea
+              ref={field}
+              id="goal-statement"
+              name="statement"
+              value={statement}
+              onChange={(event) => setStatement(event.target.value)}
+              onKeyDown={(event) => {
+                if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "b") {
+                  event.preventDefault();
+                  highlight();
+                }
+              }}
+              placeholder="Ter *100%* dos jovens *demonstrando por meio de ações* a sua valorização da vida."
+              maxLength={STATEMENT_MAX}
+              rows={4}
+              autoFocus
+              required
+            />
+          </Field>
+          {statement.trim() && (
+            <div className="grid gap-1 rounded-md bg-muted px-3 py-2" data-testid="goal-preview">
+              <p className="m-0 text-sm leading-relaxed">
+                <Statement text={statement} />
+              </p>
+              {tip && <p className="m-0 text-xs text-muted-foreground">{tip}</p>}
+            </div>
+          )}
+          <Field
+            id="goal-verification"
+            name="verification"
+            label="Forma de verificação (opcional)"
+            hint="De onde sai o número: registros, listas, autoavaliações."
+          >
+            <Textarea
+              id="goal-verification"
+              name="verification"
+              defaultValue={goal?.verification ?? ""}
+              maxLength={VERIFICATION_MAX}
+              rows={3}
+            />
+          </Field>
+          <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-start gap-3">
+            <Field id="goal-due" name="dueYear" label="Prazo" hint="Vence no fim do ano.">
+              <Input
+                id="goal-due"
+                name="dueYear"
+                type="number"
+                min={planYear}
+                max={planYear + 10}
+                defaultValue={goal?.dueYear ?? defaultDueYear(planYear)}
+                required
+              />
+            </Field>
+            <Field id="goal-area" label="Área responsável (opcional)" className="min-w-0 grid-cols-[minmax(0,1fr)]">
+              <OptionSelect
+                id="goal-area"
+                className="max-sm:min-w-0!"
+                value={areaId}
+                emptyLabel="Sem responsável"
+                options={areas.map((item) => ({ value: item.id, label: item.name, detail: item.short }))}
+                onValueChange={setAreaId}
+              />
+            </Field>
+          </div>
         </div>
-      )}
-      <Field
-        id="goal-codes"
-        name="code"
-        label="Indicadores"
-        className="min-w-0 grid-cols-[minmax(0,1fr)] sm:col-span-2"
-      >
-        <MultiPicker
+        <IndicatorChecklist
           id="goal-codes"
           name="code"
-          stacked
-          options={indicators.map((item) => ({
-            value: item.code,
-            label: `${indicatorLabel(item.code, item.merged)} ${item.text}`,
-          }))}
+          indicators={indicators}
           defaultValue={codes}
-          placeholder="Buscar indicador do plano…"
+          className="lg:grid-rows-[auto_minmax(0,1fr)]"
         />
-      </Field>
-      <Field
-        id="goal-verification"
-        name="verification"
-        label="Forma de verificação (opcional)"
-        hint="De onde sai o número: registros, listas, autoavaliações."
-        className="sm:col-span-2"
-      >
-        <Textarea
-          id="goal-verification"
-          name="verification"
-          defaultValue={goal?.verification ?? ""}
-          maxLength={VERIFICATION_MAX}
-          rows={3}
-        />
-      </Field>
-      <Field id="goal-due" name="dueYear" label="Prazo" hint="A meta vence no fim deste ano.">
-        <Input
-          id="goal-due"
-          name="dueYear"
-          type="number"
-          min={planYear}
-          max={planYear + 10}
-          defaultValue={goal?.dueYear ?? defaultDueYear(planYear)}
-          required
-        />
-      </Field>
-      <Field id="goal-area" label="Área responsável (opcional)">
-        <OptionSelect
-          id="goal-area"
-          value={areaId}
-          emptyLabel="Sem responsável"
-          options={areas.map((item) => ({ value: item.id, label: item.name, detail: item.short }))}
-          onValueChange={setAreaId}
-        />
-      </Field>
+      </div>
     </ActionDialog>
   );
 }

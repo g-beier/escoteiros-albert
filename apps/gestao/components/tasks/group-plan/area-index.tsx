@@ -5,12 +5,28 @@ import {
   IconCircleCheckFilled,
   IconCircleDashed,
   IconContrastFilled,
+  IconHeartHandshake,
+  IconSitemap,
+  IconTent,
+  IconTrendingUp,
+  IconUsersGroup,
   IconCircleXFilled,
+  IconCoins,
   type Icon,
 } from "@tabler/icons-react";
 import { cn } from "@geas/ui/lib/utils";
 import { CodeLabel } from "@/components/tasks/group-plan/code-label";
-import { answerLabel, type Answer, type PlanIndicator } from "@/lib/tasks/group-plan";
+import { answerLabel, type Answer, type IndicatorArea, type PlanIndicator } from "@/lib/tasks/group-plan";
+
+/** A área se reconhece pelo ícone, pelo nome e pelo lugar; cor fica só para a resposta. */
+export const AREA_ICON: Record<IndicatorArea, Icon> = {
+  Valores: IconHeartHandshake,
+  "Programa de Jovens": IconTent,
+  "Recursos Humanos": IconUsersGroup,
+  Gestão: IconSitemap,
+  Finanças: IconCoins,
+  Crescimento: IconTrendingUp,
+};
 
 /** Aparência de cada resposta, no cartão e no índice: fundo claro e o tom escuro só no texto, como nas badges. */
 export const ANSWER_LOOK: Record<Answer | "vazia", { icon: Icon; panel: string; text: string }> = {
