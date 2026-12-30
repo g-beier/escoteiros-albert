@@ -10,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@geas/ui/components/dialog";
+import { cn } from "@geas/ui/lib/utils";
 import { RequiredNote } from "@geas/ui/components/label";
 import type { Validate } from "@geas/ui/lib/live-validation";
 import { toast } from "sonner";
@@ -44,6 +45,7 @@ export function ActionDialog({
   submitDisabled,
   validate,
   marksRequired,
+  wide,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -61,6 +63,8 @@ export function ActionDialog({
   validate?: Validate;
   /** Os obrigatórios levam asterisco (formulário com muitos opcionais): mostra a legenda. */
   marksRequired?: boolean;
+  /** Formulário longo em duas colunas: janela larga e rodapé sempre à vista, também no celular. */
+  wide?: boolean;
 }) {
   const succeeded = useContext(ActionSuccessContext);
   const [state, formAction, pending] = useActionState(async (previous: ActionResult, formData: FormData) => {
@@ -76,7 +80,9 @@ export function ActionDialog({
   }, {});
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[min(36rem,calc(100%-2rem))]">
+      <DialogContent
+        className={wide ? "w-[min(64rem,calc(100%-2rem))] lg:max-w-none" : "w-[min(36rem,calc(100%-2rem))]"}
+      >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           {description && <DialogDescription>{description}</DialogDescription>}
@@ -87,9 +93,14 @@ export function ActionDialog({
             <input key={name} type="hidden" name={name} value={value} />
           ))}
           <div className="grid items-start gap-3 sm:grid-cols-2">{children}</div>
-          <DialogFooter className={footerStart ? "sm:justify-between" : undefined}>
+          <DialogFooter
+            className={cn(
+              footerStart && "sm:justify-between",
+              wide && "sticky -bottom-4 z-10 -mx-4 -mb-4 border-t bg-popover px-4 py-3",
+            )}
+          >
             {footerStart && <div className="flex flex-col-reverse gap-2 sm:flex-row">{footerStart}</div>}
-            <div className="flex flex-col-reverse gap-2 sm:flex-row">
+            <div className={cn("flex gap-2", wide ? "max-sm:*:flex-1" : "flex-col-reverse sm:flex-row")}>
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
                 Cancelar
               </Button>
