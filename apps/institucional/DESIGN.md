@@ -22,7 +22,7 @@ colors:
   text-heading: "hsl(240, 3%, 17%)"
   text-page: "hsl(240, 2%, 25%)"
   muted: "hsl(252, 3%, 31%)"
-  link: "hsl(15, 85%, 57%)"
+  link: "hsl(15, 87%, 35%)"
 typography:
   display:
     fontFamily: "Agency, Poppins, ui-sans-serif, system-ui, sans-serif"

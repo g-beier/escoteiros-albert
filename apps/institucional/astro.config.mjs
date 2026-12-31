@@ -31,8 +31,6 @@ import {
 
 import { fileURLToPath } from 'url';
 
-import partytown from '@astrojs/partytown';
-
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const SITE_URL = 'https://escoteirosalbert.com.br';
@@ -97,7 +95,6 @@ export default defineConfig({
       },
     }),
     mdx(),
-    partytown({ config: { forward: ['dataLayer.push'] } }),
   ],
   markdown: {
     processor: unified({

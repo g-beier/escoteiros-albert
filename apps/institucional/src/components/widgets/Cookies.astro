@@ -1,104 +1,89 @@
 ---
 import Button from '../ui/Button.astro';
+import { getPermalink } from '~/utils/permalinks';
 
+/**
+ * Aviso de cookies: uma finalidade só (contar visitas), duas respostas com o mesmo peso. O Google Analytics só é
+ * carregado depois do aceite (components/common/Analytics.astro). Um botão com `data-rever-cookies` em qualquer página
+ * reabre o aviso, para mudar de ideia.
+ */
 export interface Props {
-  position?: 'bottom' | 'top';
-  policyUrl?: string;
   storageKey?: string;
 }
 
-const { position = 'bottom', policyUrl = '/politica-de-privacidade', storageKey = 'geas-consent' } = Astro.props;
+const { storageKey = 'geas-consent' } = Astro.props;
 ---
 
 <!-- Barra fina na borda da tela: não cobre o título nem os botões do topo. -->
 <div
   id="cookie-consent"
-  class={`fixed inset-x-0 ${position === 'top' ? 'top-0 border-b' : 'bottom-0 border-t'} z-[70] border-gray-200 bg-white/95 backdrop-blur-md`}
-  role="dialog"
-  aria-live="polite"
-  aria-label="Preferências de privacidade"
+  data-storage-key={storageKey}
+  class="fixed inset-x-0 bottom-0 z-[70] border-t border-gray-200 bg-white/95 backdrop-blur-md"
+  role="region"
+  aria-label="Aviso de cookies"
   hidden
 >
   <div
     class="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-2.5 sm:px-6 md:flex-row md:items-center md:justify-between md:gap-6"
   >
     <p class="text-muted text-xs leading-snug sm:text-sm">
-      Usamos cookies só para <span class="text-default font-semibold">métricas anônimas</span>.<span
-        hidden={!!policyUrl}
-      >
-        <a class="hover:text-link underline" href={policyUrl} target="_blank" rel="noopener">Política de privacidade</a
-        >.</span
+      Podemos usar cookies para <span class="text-default font-semibold">contar as visitas</span> ao site? Nada de anúncios.{
+        ' '
+      }
+      <a class="hover:text-link underline underline-offset-2" href={getPermalink('/politica-de-privacidade')}
+        >Política de privacidade</a
       >
     </p>
     <div class="flex shrink-0 flex-wrap gap-2">
-      <Button type="button" size="small" variant="primary" id="cc-accept-all">Aceitar todos</Button>
-      <Button type="button" size="small" id="cc-accept-metrics">Só métricas</Button>
-      <Button type="button" size="small" id="cc-reject">Recusar</Button>
+      <Button type="button" size="small" class="min-h-10" data-consent="metrics">Aceitar métricas</Button>
+      <Button type="button" size="small" class="min-h-10" data-consent="denied">Recusar</Button>
     </div>
   </div>
 </div>
 
-<script is:inline data-storageKey={storageKey}>
-  // Escopo próprio: scripts inline compartilham o escopo global da página.
-  (() => {
-    // Fallback se gtag ainda não existir
-    window.dataLayer = window.dataLayer || [];
-    window.gtag =
-      window.gtag ||
-      function (...args) {
-        window.dataLayer.push(args);
-      };
+<script>
+  const accepted = (saved: string | null) => saved === 'metrics' || saved === 'all'; // 'all': botão antigo
 
+  /** Cookies do Google Analytics, apagados quando a pessoa volta atrás. */
+  function clearAnalyticsCookies() {
+    const host = location.hostname;
+    const domains = ['', host, `.${host}`, `.${host.split('.').slice(1).join('.')}`];
+    for (const cookie of document.cookie.split('; ')) {
+      const name = cookie.split('=')[0];
+      if (!name.startsWith('_ga')) continue;
+      for (const domain of domains)
+        document.cookie = `${name}=; path=/; max-age=0${domain ? `; domain=${domain}` : ''}`;
+    }
+  }
+
+  // a cada navegação o corpo é trocado (ClientRouter): o aviso volta enquanto não houver resposta
+  document.addEventListener('astro:page-load', () => {
     const banner = document.getElementById('cookie-consent');
-    const KEY = document.currentScript.dataset.storagekey;
+    if (!banner) return;
+    const key = banner.dataset.storageKey!;
+    const saved = localStorage.getItem(key);
+    banner.hidden = saved !== null;
+    if (accepted(saved)) window.geasLoadAnalytics?.();
 
-    // Exibe se ainda não houver decisão
-    const saved = localStorage.getItem(KEY);
-    if (!saved) {
-      banner.hidden = false;
-    } else {
-      applyConsent(saved);
-    }
-
-    document.getElementById('cc-accept-metrics')?.addEventListener('click', () => {
-      setConsent('metrics');
-    });
-    document.getElementById('cc-accept-all')?.addEventListener('click', () => {
-      setConsent('all');
-    });
-    document.getElementById('cc-reject')?.addEventListener('click', () => {
-      setConsent('denied');
-    });
-
-    function setConsent(mode) {
-      localStorage.setItem(KEY, mode);
-      applyConsent(mode);
-      banner.hidden = true;
-    }
-
-    function applyConsent(mode) {
-      if (mode === 'all') {
-        gtag('consent', 'update', {
-          ad_storage: 'granted',
-          analytics_storage: 'granted',
-          ad_user_data: 'granted',
-          ad_personalization: 'granted',
-        });
-      } else if (mode === 'metrics') {
-        gtag('consent', 'update', {
-          ad_storage: 'denied',
-          ad_user_data: 'denied',
-          ad_personalization: 'denied',
-          analytics_storage: 'granted',
-        });
-      } else {
-        gtag('consent', 'update', {
-          ad_storage: 'denied',
-          analytics_storage: 'denied',
-          ad_user_data: 'denied',
-          ad_personalization: 'denied',
-        });
-      }
-    }
-  })();
+    banner.querySelectorAll<HTMLButtonElement>('[data-consent]').forEach((button) =>
+      button.addEventListener('click', () => {
+        const wasOn = accepted(localStorage.getItem(key));
+        const mode = button.dataset.consent!;
+        localStorage.setItem(key, mode);
+        banner.hidden = true;
+        if (mode === 'metrics') window.geasLoadAnalytics?.();
+        else if (wasOn) {
+          clearAnalyticsCookies();
+          // só recarregando o script já carregado sai da página
+          location.reload();
+        }
+      })
+    );
+    document.querySelectorAll('[data-rever-cookies]').forEach((button) =>
+      button.addEventListener('click', () => {
+        banner.hidden = false;
+        banner.querySelector<HTMLButtonElement>('[data-consent]')?.focus();
+      })
+    );
+  });
 </script>

@@ -85,6 +85,7 @@ export const footerData = {
     { text: 'Calendário', href: getAsset('documents/geas03-calendario.pdf') },
     { text: 'Estatuto', href: getAsset('documents/geas-estatuto.pdf') },
     { text: 'Regulamento', href: getAsset('documents/geas05-regulamento.pdf') },
+    { text: 'Privacidade', href: getPermalink('/politica-de-privacidade') },
   ],
   socialLinks: [
     { ariaLabel: 'WhatsApp', icon: 'tabler:brand-whatsapp', href: WHATSAPP_CONVITE },
