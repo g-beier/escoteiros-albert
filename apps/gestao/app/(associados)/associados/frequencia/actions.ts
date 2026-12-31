@@ -22,6 +22,7 @@ import { tasksContext } from "@/lib/server/tasks/context";
 import * as tasksData from "@/lib/server/tasks/tasks";
 import * as eventsData from "@/lib/server/tasks/events";
 import type { TaskFormContext } from "@/components/tasks/task-dialog";
+import { formAccess } from "@/lib/tasks/access";
 import type { EventRow, TaskRow } from "@/lib/tasks/model";
 
 // Frequência (071): a grade grava na hora, célula ou seleção inteira. As marcas não revalidam a página (a grade
@@ -243,7 +244,8 @@ export async function loadSessionEventEditor(sessionId: string) {
           organizers: ctx.organizers,
           today: ctx.today,
           superSaturdays: ctx.superSaturdays,
-          canManagePlan: member.can("acoes:planejar"),
+          origins: ctx.origins,
+          ...formAccess(member, ctx.plan.status),
         },
       };
     },

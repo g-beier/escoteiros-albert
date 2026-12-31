@@ -4,6 +4,9 @@ import { shortPersonName } from "@geas/ui/lib/text";
 // Ações (Programa de Grupo, Doc 04): tipos e vocabulário compartilhados pela tela, pelo servidor e pelos PDFs.
 // Modelo em apps/gestao/docs/acoes/modelo.md; banco em db/init/schema.sql.
 
+/** Descrição da ação: cabe uma frase inteira do Doc 02 (check `tasks_title`). */
+export const TASK_TITLE_MAX = 300;
+
 /**
  * Tipo da ação: define o bloco da página do mês e as combinações de acompanhamento e prazo que valem (`KIND_RULES`;
  * o banco recusa as outras, 041). Ordem do "Tipo de cadastro".
@@ -140,18 +143,44 @@ export type CheckValue = (typeof CHECK_VALUES)[number];
 export const CHECK_LABELS: Record<CheckValue, string> = { ok: "OK", nao: "NÃO", na: "-----" };
 export const CHECK_HELP: Record<CheckValue, string> = { ok: "Feito", nao: "Não feito", na: "Não se aplica" };
 
-export const PLAN_STATUSES = ["rascunho", "em_execucao", "encerrado"] as const;
+/** O ano das Ações e do Plano de Grupo: aprovado, só a coordenação cria e muda; encerrado, nada muda. */
+export const PLAN_STATUSES = ["rascunho", "aprovado", "encerrado"] as const;
 export type PlanStatus = (typeof PLAN_STATUSES)[number];
 export const PLAN_STATUS_LABELS: Record<PlanStatus, string> = {
   rascunho: "Rascunho",
-  em_execucao: "Em execução",
+  aprovado: "Aprovado",
   encerrado: "Encerrado",
 };
+export const isPlanStatus = (value: string): value is PlanStatus => Object.hasOwn(PLAN_STATUS_LABELS, value);
 
-export const ORIGIN_KINDS = ["indicador", "calendario", "documento"] as const;
-export type OriginKind = (typeof ORIGIN_KINDS)[number];
+/** De onde a ação surgiu: um indicador do Plano de Grupo ou um nome qualquer (Calendário, Doc01…). */
 export type TaskOrigin =
-  { kind: "indicador"; code: string } | { kind: "calendario" } | { kind: "documento"; label: string };
+  | {
+      kind: "indicador";
+      code: string;
+      /** Códigos antigos unidos a este (128 e 129 no 127): um indicador só. */
+      merged?: string[];
+    }
+  | { kind: "outra"; name: string };
+
+/** Origem → valor do campo: `i:<código>` ou `n:<nome>`. */
+export const originRef = (o: TaskOrigin) => (o.kind === "indicador" ? `i:${o.code}` : `n:${o.name}`);
+
+/** Valor do campo → origem para gravar; `null` se não for um valor válido. */
+export function parseOriginRef(value: string): TaskOrigin | null {
+  const ref = value.slice(2).trim();
+  if (value.startsWith("i:") && /^(\d{3}|G\d{2})$/.test(ref)) return { kind: "indicador", code: ref };
+  return value.startsWith("n:") && ref ? { kind: "outra", name: ref } : null;
+}
+
+export const ORIGIN_NAME_MAX = 40;
+
+/** Fora do acompanhamento (`task_outcome_set`). Mudar de mês é só editar o prazo. */
+export const TASK_OUTCOMES = ["cancelada"] as const;
+export type TaskOutcome = (typeof TASK_OUTCOMES)[number];
+export const isTaskOutcome = (value: unknown): value is TaskOutcome =>
+  (TASK_OUTCOMES as readonly unknown[]).includes(value);
+export const OUTCOME_NOTE_MAX = 300;
 
 /** Nome curto de um adulto nas Ações: o apelido, senão o primeiro nome (como `task_responsibles_json`, 057). */
 export const personShortName = shortPersonName;
@@ -168,7 +197,10 @@ export {
   isFillColor as isAreaColor,
   type FillColor as AreaColor,
 } from "@geas/ui/lib/fill-colors";
-import type { FillColor as AreaColor } from "@geas/ui/lib/fill-colors";
+import { FILL_COLORS, type FillColor as AreaColor } from "@geas/ui/lib/fill-colors";
+
+/** Cores de um evento no Calendário: cinza não se escolhe, é o cancelado. */
+export const EVENT_COLORS: readonly AreaColor[] = FILL_COLORS.filter((color) => color !== "cinza");
 
 export const ALERT_SCOPES = ["minhas", "area", "todas"] as const;
 export type AlertScope = (typeof ALERT_SCOPES)[number];
@@ -216,6 +248,8 @@ export type TaskRow = {
   id: string;
   planId: string;
   planYear: number;
+  /** Situação do ano: decide quem cria, muda e marca (`lib/tasks/access.ts`). */
+  planStatus: PlanStatus;
   kind: TaskKind;
   cadence: TaskCadence;
   title: string;
@@ -263,6 +297,14 @@ export type TaskRow = {
   eventParts: EventPart[];
   /** Gravada ou alterada por quem não revisa, esperando revisão (050). */
   toReview: boolean;
+  /** Cancelada; a ação de um evento segue `eventOutcome`. */
+  outcome?: TaskOutcome | null;
+  outcomeNote?: string | null;
+  /** Dia em que foi cancelada. */
+  outcomeOn?: string | null;
+  eventOutcome?: EventOutcome | null;
+  /** Comentários da conversa (a do evento, na ação que o acompanha). */
+  comments?: number;
 };
 
 export type TaskCheck = {
@@ -357,6 +399,8 @@ export type EventRow = {
   id: string;
   planId: string;
   planYear: number;
+  /** Situação do ano: decide quem cria, muda e marca (`lib/tasks/access.ts`). */
+  planStatus: PlanStatus;
   organizerId: string;
   organizerName: string;
   organizerShort: string | null;
@@ -390,6 +434,7 @@ export type EventRow = {
   color: AreaColor | null;
   /** Data especial que é feriado: pinta de cinza o sábado próximo no Calendário. */
   holiday: boolean;
+  comments?: number;
 };
 
 export type EventOutcome = "realizado" | "cancelado";

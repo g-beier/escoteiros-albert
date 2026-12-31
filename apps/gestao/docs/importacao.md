@@ -24,8 +24,10 @@ Ordem em que o app grava (um arquivo pode citar o que outro do mesmo envio cria:
 dívidas, eventos, ações, áreas): `secoes` → `itens-controle` → `pessoas` → `funcoes` → `responsaveis` → `controle` →
 `vida-escoteira` → `inventario-familias` → `inventario-divisoes` → `inventario-lotes` → `inventario-pecas` → `rubricas`
 → `contas` → `formas-pagamento` → `mensalidades-config` → `mensalidades-associados` → `mensalidades` → `dividas` →
-`lancamentos` → `acoes-plano` → `acoes-orgaos` → `acoes-areas` → `acoes-espacos` → `acoes-eventos` → `acoes` →
-`acoes-acompanhamento` → `acoes-reservas`. Tudo numa transação só: um erro inesperado no banco
+`lancamentos` → `lojinha-vendas` → `acoes-plano` → `acoes-orgaos` → `acoes-areas` → `acoes-espacos` → `indicadores` →
+`plano-de-grupo` → `plano-metas` → `acoes-eventos` → `acoes` →
+`acoes-acompanhamento` → `acoes-reservas` → `frequencia-previsao` → `formacao` → `formacao-necessidades` →
+`formacao-cursos`. Tudo numa transação só: um erro inesperado no banco
 desfaz o envio inteiro.
 
 Na mesma tela dá para baixar o **modelo vazio** de cada arquivo e os **dados atuais** no mesmo formato (com a coluna
@@ -39,10 +41,13 @@ ZIP inteiro, sem descompactar), recria os dados num banco novo com os mesmos ids
 Financeiro).
 
 - Ficam de fora: usuários e acessos (cadastre de novo em Usuários), histórico de alterações, situação "para revisar"
-  (tudo entra revisado), extrato OFX e conciliação, itens vendidos da Lojinha nos lançamentos, recibos e anexos,
+  (tudo entra revisado), extrato OFX e conciliação, recibos e anexos,
   preferências de cada usuário, histórico de movimentações do inventário e os apelidos escolhidos na conversão do Doc 04.
   A lista completa, tabela por tabela, está em `lib/import/coverage.ts`.
-- O inventário continua substituindo tudo (só sem movimentações feitas no app).
+- O inventário continua substituindo tudo (só sem movimentações feitas no app nem itens vendidos ligados aos lotes).
+- Além das permissões do módulo, a formação pede ver (baixar) e editar (importar) o plano de formação; a previsão de
+  presença, responder por outros (importar); os itens vendidos, ver o inventário.
+- Os itens vendidos (`lojinha-vendas.csv`) entram sem dar baixa: o saldo exportado já está sem eles.
 - Vão também: entradas e saídas de cada pessoa com as datas (`movimentacoes.csv`, a frequência usa), o período das
   atividades e o destaque dos adultos (`frequencia-config.csv`), o registro na UEB (`mensalidades-config.csv`), a
   origem dos períodos da vida escoteira e o controle completo: quem já saiu, data e validade de cada situação
@@ -796,6 +801,34 @@ id;lançamento;data;histórico;conta;forma de pagamento;documento;pasta;valor;ru
 ;feira-1;12/03/2026;Compras da feira;Caixa;Dinheiro;NF 123;sim;12,50;2.6.4;Copos;;;;;;;
 ```
 
+### `lojinha-vendas.csv`: Itens vendidos da Lojinha
+
+- **Uma linha por:** item vendido num lançamento ou numa dívida.
+- **Identificação:** lançamento (ou dívida) + rateio + item.
+- **Reimportar:** Só cria os itens de lançamentos e dívidas que ainda não têm nenhum; nunca muda nem apaga, e não dá baixa no estoque.
+- O saldo do inventário exportado já está sem os itens vendidos: por isso a importação não dá baixa.
+
+| Coluna | Obrigatória | Valores | O que é | Exemplo |
+|---|---|---|---|---|
+| `lançamento id` (ou `lancamento_id`) | se venda recebida | id do app | Id do lançamento da venda (coluna id de lancamentos.csv). |  |
+| `rateio` |  | inteiro 1–500 | Qual rateio do lançamento, na ordem de lancamentos.csv (1 = primeiro, sem contar as linhas de dívida). Vazio = 1. | 1 |
+| `dívida id` (ou `divida_id`) | se venda a pagar | id do app | Id da dívida, na venda anotada sem lançamento. | 3f0c1a52-8f0e-4c55-9a57-6d2f1f4c0a11 |
+| `material` | sim | texto (até 120) | Material do inventário, controlado por quantidade. | Camiseta do grupo |
+| `divisão` (ou `divisao`, `local`) | sim | texto (até 400) | Divisão do lote vendido, com o caminho inteiro. | Sede › Lojinha |
+| `variação` (ou `variacao`, `tamanho`) |  | texto (até 80) | Variação do lote (tamanho, cor). | M |
+| `condição` |  | `novo`, `bom`, `regular`, `ruim`, `em manutenção`, `inservível` | Condição do lote. Vazio = qualquer uma. | novo |
+| `validade` |  | data dd/mm/aaaa | Validade do lote. Vazio = qualquer uma. |  |
+| `valor unitário` (ou `valor unitario`, `custo`) |  | valor 1.234,56 | Valor unitário do lote no inventário (não é o preço de venda). Vazio = qualquer um. | 35,00 |
+| `quantidade` | sim | inteiro 1–100000 | Quantidade vendida. | 2 |
+| `preço` (ou `preco`, `preço unitário`, `preco unitario`) | sim | valor 1.234,56 | Preço de venda de cada um. Os itens de uma rubrica somam o recebido e o a pagar nela. | 50,00 |
+
+Exemplo:
+
+```csv
+lançamento id;rateio;dívida id;material;divisão;variação;condição;validade;valor unitário;quantidade;preço
+;;3f0c1a52-8f0e-4c55-9a57-6d2f1f4c0a11;Camiseta do grupo;Sede › Lojinha;M;novo;;35,00;2;50,00
+```
+
 ### `acoes-plano.csv`: Ações: Programa de Grupo do ano, seção de serviço e supersábado de cada mês
 
 - **Uma linha por:** mês do plano (as colunas do plano vão em qualquer linha do ano).
@@ -807,7 +840,7 @@ id;lançamento;data;histórico;conta;forma de pagamento;documento;pasta;valor;ru
 | `ano` | sim | inteiro 2020–2100 | Ano do plano. | 2027 |
 | `título` (ou `titulo`, `plano`) |  | texto (até 120) | Título do plano. Padrão: Programa de Grupo AAAA. | Programa de Grupo 2027 |
 | `início do plano` (ou `inicio do plano`, `transicao`) |  | data dd/mm/aaaa | Quando o plano começa (pode ser no ano anterior: transição). Padrão: 1º de novembro do ano anterior. | 01/11/2026 |
-| `situação` (ou `situacao`) |  | `rascunho`, `em execução`, `encerrado` | Situação do plano. Padrão: rascunho. | em execução |
+| `situação` (ou `situacao`) |  | `rascunho`, `aprovado`, `encerrado` | Situação do ano, a mesma do Plano de Grupo: rascunho, aprovado ou encerrado. Padrão: rascunho. Ano encerrado no app não muda pela importação. | aprovado |
 | `observação do plano` (ou `observacao do plano`) |  | texto (até 2000) | Observação do plano. |  |
 | `mês` (ou `mes`) |  | mês mm/aaaa ou data | Mês (mm/aaaa). Vazio = a linha só traz as colunas do plano. | 03/2027 |
 | `seção de serviço` (ou `secao de servico`, `servico`) |  | texto (até 60) | Seção de serviço do mês (nome da seção). | Alcateia Seeonee |
@@ -819,7 +852,7 @@ Exemplo:
 
 ```csv
 ano;título;início do plano;situação;observação do plano;mês;seção de serviço;supersábado;observação do mês;locais dos sábados
-2027;Programa de Grupo 2027;01/11/2026;em execução;;03/2027;Alcateia Seeonee;13/03/2027;;"06:sede; 13:extrassede"
+2027;Programa de Grupo 2027;01/11/2026;aprovado;;03/2027;Alcateia Seeonee;13/03/2027;;"06:sede; 13:extrassede"
 2027;;;;;04/2027;Tropa Escoteira Gaivota;;Mês do aniversário;
 ```
 
@@ -856,7 +889,7 @@ Região SC;Região;sim;não;não
 | `área` (ou `area`, `nome`) |  | texto (até 80) | Nome da área. Na criação, vazio = a sigla. | Diretoria de Métodos Educativos |
 | `cor` |  | texto (até 20) | Cor: amarelo, verde, grena, vermelho, azul, lilas, areia, laranja ou cinza (vazio = do ramo, nas áreas de seção). | azul |
 | `seção` (ou `secao`) |  | texto (até 60) | Área de uma seção (criada pelo app com a seção): casa por ela. |  |
-| `membros` |  | texto (até 2000) | Adultos da área, separados por `;` (apelido ou nome). Nas áreas de seção, os membros são os escotistas dela; na Diretoria e em Escotistas, quem tem função ativa de dirigente ou de escotista: nelas esta coluna é ignorada. | Giba; Manu |
+| `membros` |  | texto (até 2000) | Adultos da área, separados por `;` (apelido ou nome). Nas áreas de seção, os membros são os escotistas dela; na Diretoria e em Escotistas, quem tem função ativa de dirigente ou de escotista: nelas a coluna só dá a ordem deles. | Giba; Manu |
 | `diretorias do controle` (ou `diretorias`) |  | texto (até 400) | Diretorias do Controle que a área acompanha, separadas por `;`. | métodos educativos |
 | `avisos no início` (ou `avisos`) |  | texto (até 200) | Avisos que os membros veem no Início, separados por `;`: associados, financeiro, inventario, educativos. | associados |
 
@@ -886,12 +919,103 @@ espaço;precisa pedido;formulário do pedido
 Salão;sim;https://forms.gle/exemplo
 ```
 
+### `indicadores.csv`: Ações: indicadores do Plano de Grupo
+
+- **Uma linha por:** indicador.
+- **Identificação:** código.
+- **Reimportar:** Atualiza as colunas preenchidas e cria os indicadores próprios (G01…) que faltam; nunca apaga.
+
+| Coluna | Obrigatória | Valores | O que é | Exemplo |
+|---|---|---|---|---|
+| `código` (ou `codigo`, `indicador nº`) | sim | texto (até 10) | Três números no catálogo (069) ou G e dois números nos do grupo (G01). | G01 |
+| `área` (ou `area`) |  | texto (até 40) | Valores, Programa de Jovens, Recursos Humanos, Gestão, Finanças ou Crescimento. | Valores |
+| `indicador` (ou `pergunta`, `texto`) |  | texto (até 600) | O indicador, em forma de pergunta. Na criação, obrigatório. | As seções cuidam do material comum? |
+| `prioridade` |  | `máxima`, `média`, `mínima` | Prioridade para o grupo; vazio = não classificado. | máxima |
+| `nova edição` (ou `nova edicao`, `n.e.`) |  | texto (até 10) | Número na nova edição do Façamos um Plano de Grupo. | 15 |
+| `ativo` |  | sim/não | Não = aposentado: sai das escolhas e continua nos planos antigos. | sim |
+
+Exemplo:
+
+```csv
+código;área;indicador;prioridade;nova edição;ativo
+G01;Valores;As seções cuidam do material comum?;máxima;;sim
+```
+
+### `plano-de-grupo.csv`: Ações: Plano de Grupo (indicadores escolhidos e diagnóstico)
+
+- **Uma linha por:** indicador do plano (ou só o plano, sem código).
+- **Identificação:** primeiro ano + código.
+- **Reimportar:** Cria o plano que falta e grava o que vier preenchido, só em rascunho; nunca tira indicador do plano.
+
+| Coluna | Obrigatória | Valores | O que é | Exemplo |
+|---|---|---|---|---|
+| `ano do plano` (ou `ano`, `plano`) | sim | inteiro 2000–2100 | Ano do plano. | 2027 |
+| `situação do plano` (ou `situacao do plano`) |  | `rascunho`, `aprovado`, `encerrado` | Só para arquivos antigos: a situação do ano vem de acoes-plano.csv. Se as duas forem diferentes, vale a aprovada, com aviso na prévia. |  |
+| `código` (ou `codigo`) |  | texto (até 10) | Código do indicador. | 059 |
+| `área` (ou `area`) |  | texto (até 40) | Área do indicador quando foi escolhido. Vazio = a do cadastro. | Programa de Jovens |
+| `indicador` (ou `pergunta`, `texto`) |  | texto (até 600) | Texto do indicador quando foi escolhido. Vazio = o do cadastro. | As atividades se desenvolvem sob rigorosas condições de segurança? |
+| `diagnóstico` (ou `diagnostico`, `resposta`) |  | `Sim`, `Em parte`, `Não` | Resposta do grupo ao indicador. | Em parte |
+| `situação atual` (ou `situacao atual`) |  | texto (até 2000) | Por que essa resposta. | Há planos de segurança, mas nem todos registrados. |
+
+Exemplo:
+
+```csv
+ano do plano;código;área;indicador;diagnóstico;situação atual
+2027;059;;;Em parte;Há planos de segurança, mas nem todos registrados.
+```
+
+### `plano-metas.csv`: Ações: metas do Plano de Grupo
+
+- **Uma linha por:** meta.
+- **Identificação:** meta id; sem ele, ano do plano + texto da meta.
+- **Reimportar:** Atualiza as metas do plano em rascunho e cria as que faltam; nunca apaga.
+
+| Coluna | Obrigatória | Valores | O que é | Exemplo |
+|---|---|---|---|---|
+| `meta id` |  | id do app | Id da meta no app. Vazio em meta nova. |  |
+| `ano do plano` (ou `ano`, `plano`) | sim | inteiro 2000–2100 | Ano do plano da meta. | 2027 |
+| `meta` (ou `enunciado`) | sim | texto (até 1000) | A meta. Entre asteriscos, o percentual ou a quantidade e o que será medido. | Ter *100%* das atividades com *plano de segurança registrado*. |
+| `indicadores` |  | texto (até 200) | Códigos dos indicadores da meta, separados por `;`. Precisam estar no plano. Na criação, obrigatório. | 059 |
+| `responsável` (ou `responsavel`, `área responsável`) |  | texto (até 24) | Sigla da área responsável (acoes-areas.csv). | DME |
+| `verificação` (ou `verificacao`, `forma de verificação`) |  | texto (até 1000) | Como a meta será conferida. | Conferência dos planos de segurança. |
+| `continua a meta` |  | id do app | Id da mesma meta no plano anterior. |  |
+
+Exemplo:
+
+```csv
+meta id;ano do plano;meta;indicadores;responsável;verificação;continua a meta
+;2027;Ter *100%* das atividades com *plano de segurança registrado*.;059;DME;Conferência dos planos de segurança.;
+```
+
+### `plano-versoes.csv`: Ações: versões guardadas do ano (base da aba Alterações)
+
+- **Uma linha por:** versão guardada de um ano.
+- **Identificação:** ano + número.
+- **Reimportar:** Inclui as versões que faltam; uma versão guardada nunca muda.
+- Serve para levar o histórico de um banco a outro; ninguém escreve este arquivo à mão.
+- Sem este arquivo, um ano que chega aprovado ganha a versão “Plano aprovado” no fim da importação.
+
+| Coluna | Obrigatória | Valores | O que é | Exemplo |
+|---|---|---|---|---|
+| `ano` | sim | inteiro 2000–2100 | Ano do plano. | 2027 |
+| `número` (ou `numero`) | sim | inteiro 1–9999 | Ordem da versão no ano. | 1 |
+| `nome` | sim | texto (até 80) | Nome da versão. | Plano aprovado |
+| `data` | sim | data dd/mm/aaaa | Dia em que foi guardada. | 10/12/2026 |
+| `conteúdo` (ou `conteudo`) | sim | JSON escrito pelo app | Como o ano estava (JSON escrito pelo app: não edite). As áreas vão pela sigla. | {"scope":"ano","indicators":[],"goals":[],"tasks":[],"events":[]} |
+
+Exemplo:
+
+```csv
+ano;número;nome;data;conteúdo
+2027;1;Plano aprovado;10/12/2026;"{""scope"":""ano"",""indicators"":[],""goals"":[],""tasks"":[],""events"":[]}"
+```
+
 ### `acoes-eventos.csv`: Ações: eventos do Programa de Grupo (aba Datas do Doc 04)
 
 - **Uma linha por:** evento (do grupo ou de outro órgão).
 - **Identificação:** `id` do evento; sem ele, o `código`; sem ele, ano + nome do evento + início.
 - **Reimportar:** Cria os eventos que não existem e atualiza os que mudaram; nunca apaga.
-- Apagar um evento é só na tela (apaga também a ação dele).
+- Excluir um evento é só na tela (exclui também a ação dele).
 
 | Coluna | Obrigatória | Valores | O que é | Exemplo |
 |---|---|---|---|---|
@@ -906,7 +1030,7 @@ Salão;sim;https://forms.gle/exemplo
 | `local` |  | texto (até 120) | Onde. | Sítio |
 | `tema` |  | texto (até 120) | Tema (CDE, atividade). |  |
 | `seções` (ou `secoes`, `seção`, `secao`) |  | texto (até 300) | Seções envolvidas (cor no Calendário), separadas por `;`, pelo nome cadastrado. | Alcateia; Tropa Escoteira |
-| `supersábado` (ou `supersabado`, `destaque`) |  | sim/não | O evento começa no supersábado do mês (o mesmo de `acoes-plano.csv`): `sim` faz da data do evento, que precisa ser um sábado, o supersábado do mês; `não` tira, se for ele. Vazio = mantém. | sim |
+| `supersábado` (ou `supersabado`, `destaque`) |  | sim/não | O evento começa no supersábado do mês (o mesmo de `acoes-plano.csv`): `sim` faz da data do evento, que precisa ser um sábado, o supersábado do mês; `não` tira, se o evento já cadastrado for do supersábado. Vazio = mantém. | sim |
 | `inscrições até` (ou `inscricoes ate`, `inscrição`, `inscricao`) |  | data dd/mm/aaaa | Fim das inscrições (eventos de fora). |  |
 | `link` |  | texto (até 500) | Endereço da inscrição ou do evento (http…). |  |
 | `observação` (ou `observacao`, `obs`) |  | texto (até 2000) | Texto livre. |  |
@@ -915,15 +1039,16 @@ Salão;sim;https://forms.gle/exemplo
 | `datas alternativas` (ou `data alternativa`) |  | texto (até 400) | Outras datas possíveis, separadas por `;` (`17/04/2027; 24/04/2027-25/04/2027`). Com elas, a data fica a definir. |  |
 | `a definir` |  | texto (até 100) | Campos ainda a definir, separados por `;`: data, horário, local, tema. Vazio = não muda; `nada` limpa. |  |
 | `resultado` |  | `realizado`, `cancelado` | Evento do grupo que já passou: realizado ou cancelado. |  |
-| `cor` |  | `amarelo`, `verde`, `grena`, `vermelho`, `azul`, `lilas`, `areia`, `laranja`, `cinza` | Cor no Calendário: amarelo, verde, grena, vermelho, azul, lilas, areia, laranja ou cinza. Vazio = não muda; sem cor escolhida, vale a do responsável pela ação do evento. |  |
+| `cor` |  | `amarelo`, `verde`, `grena`, `vermelho`, `azul`, `lilas`, `areia`, `laranja` | Cor no Calendário: amarelo, verde, grena, vermelho, azul, lilas, areia ou laranja. Vazio = não muda; sem cor escolhida, vale a do responsável pela ação do evento. |  |
 | `feriado` |  | sim/não | Data especial que é feriado: o sábado próximo fica em cinza no Calendário. Vazio = não muda; num evento novo das Datas especiais, vale `sim` nos feriados nacionais, do RS e de Porto Alegre. |  |
+| `continua o evento` |  | id do app | Id do mesmo evento no ano anterior. |  |
 
 Exemplo:
 
 ```csv
-id;ano;órgão;evento;nome curto;início;fim;horário;local;tema;seções;supersábado;inscrições até;link;observação;código;partes;datas alternativas;a definir;resultado;cor;feriado
-;2027;GEAS;Acampamento Geral de Grupo;AGG;01/05/2027;02/05/2027;;Sítio;;;sim;;;;;;;;;;
-;2027;Cursos;Curso Preliminar (EaD);CP EaD;25/03/2027;30/04/2027;;;;;não;08/02/2027;;;;;;;;;
+id;ano;órgão;evento;nome curto;início;fim;horário;local;tema;seções;supersábado;inscrições até;link;observação;código;partes;datas alternativas;a definir;resultado;cor;feriado;continua o evento
+;2027;GEAS;Acampamento Geral de Grupo;AGG;01/05/2027;02/05/2027;;Sítio;;;sim;;;;;;;;;;;
+;2027;Cursos;Curso Preliminar (EaD);CP EaD;25/03/2027;30/04/2027;;;;;não;08/02/2027;;;;;;;;;;
 ```
 
 ### `acoes.csv`: Ações: ações do Programa de Grupo
@@ -937,10 +1062,10 @@ id;ano;órgão;evento;nome curto;início;fim;horário;local;tema;seções;supers
 | `id` |  | id do app | Id da ação no app (vem da exportação). |  |
 | `ano` (ou `plano`) | sim | inteiro 2000–2100 | Ano do Programa de Grupo. | 2027 |
 | `tipo` | sim | `evento`, `contínua`, `sem data fixa`, `ação do mês` | Define o bloco da página do mês e o que vale para acompanhamento e prazo. Evento = a ação do evento, mês a mês da preparação (ou das inscrições) até ele; `preparação` e `inscrição` também são lidos como evento. Ação do mês = feita dentro de um mês (`prazo` = o mês); `pontual` também é lido assim. Sem data fixa = uma vez (nos `meses` marcados, que fazem o papel do prazo), por etapas ou todo mês do ano. Contínua = todo mês do ano (os meses escolhidos), sem prazo. | evento |
-| `ação` (ou `acao`, `o que`, `título`, `titulo`) | sim | texto (até 160) | O que é a ação. | Acampamento Geral de Grupo |
+| `ação` (ou `acao`, `o que`, `título`, `titulo`) | sim | texto (até 300) | O que é a ação. | Acampamento Geral de Grupo |
 | `nome curto` (ou `sigla`) |  | texto (até 24) | No Calendário e nos PDFs. |  |
 | `evento` | se evento | texto (até 120) | Nome (ou nome curto) do evento do mesmo ano que a ação acompanha (pode vir em acoes-eventos.csv do mesmo envio). | AGG |
-| `responsáveis` (ou `responsaveis`, `responsável`, `responsavel`) | ao criar | texto (até 300) | Siglas das áreas e apelidos (ou nomes) dos adultos, separados por `;`: `Presidente; DME; chefias`. `seção de serviço` (ou `{SERVIÇO}`) = a seção de serviço de cada mês (Plano do ano); `a definir` (ou `a confirmar`) = responsável a definir. Texto que o app não reconhece (como na planilha: `DME e chefias de seção`) aparece na prévia para vincular a áreas e pessoas; o vínculo fica guardado para as próximas importações. | Presidente; DME; chefias |
+| `responsáveis` (ou `responsaveis`, `responsável`, `responsavel`) | ao criar | texto (até 300) | Siglas das áreas e apelidos (ou nomes) dos adultos, separados por `;`: `Presidente; DME; Chefias`. `seção de serviço` (ou `{SERVIÇO}`) = a seção de serviço de cada mês (Plano do ano); `a definir` (ou `a confirmar`) = responsável a definir. Texto que o app não reconhece (como na planilha: `DME e chefias de seção`) aparece na prévia para vincular a áreas e pessoas; o vínculo fica guardado para as próximas importações. | Presidente; DME; Chefias |
 | `acompanhamento` |  | `mensal`, `todo mês do ano`, `por etapas`, `uma vez` | Colunas da grade. Vazio = o padrão do tipo (mensal para evento; uma vez para ação do mês e sem data fixa; todo mês do ano para contínua). `mensal` só vale para evento; `por etapas` e `todo mês do ano` em sem data fixa. |  |
 | `início` (ou `inicio`, `a partir de`) |  | data dd/mm/aaaa | Início do acompanhamento (mensal: uma linha por mês daqui até a data). Vazio na sem data fixa. | 01/02/2027 |
 | `data` (ou `data do prazo`) |  | data dd/mm/aaaa | Prazo (veja `prazo`: na data, até ou no mês); vazio = a data do evento (ou o fim das inscrições). Vazio na sem data fixa: os `meses` fazem o papel do prazo. |  |
@@ -948,7 +1073,7 @@ id;ano;órgão;evento;nome curto;início;fim;horário;local;tema;seções;supers
 | `data como na planilha` (ou `data do evento em texto`) |  | texto (até 40) | Só na ação de um evento: texto mostrado no lugar da data do evento (`Primeira semana de janeiro`). Vazio = mantém. |  |
 | `meses` | se contínua | texto (até 60) | Meses acompanhados: `3;4;5` ou `mar;abr;mai`. Contínua: os meses da obrigação. Sem data fixa feita uma vez: os meses em que deve ser feita (vazio = todos); se passar um deles sem ser feita, segue nos meses seguintes e fica atrasada depois do último. |  |
 | `seções` (ou `secoes`) | se sem data fixa | texto (até 300) | Seções acompanhadas, separadas por `;`; `todas` = as seções ativas de jovens. |  |
-| `origem` (ou `indicador`, `indicadores`) |  | texto (até 200) | Códigos de indicador (`069-070`), `calendário` ou outro documento (`Doc01`), separados por `;`. | calendário |
+| `origem` (ou `indicador`, `indicadores`) |  | texto (até 200) | Códigos de indicador (`069-070`) ou outros nomes, com até 40 letras (`Calendário`), separados por `;`. Nos arquivos antigos, `outros` sai e o que vem depois de `Doc01` vai para a observação. | calendário |
 | `avisar` (ou `avisar dias`) |  | inteiro 0–120 | Dias antes da data para o aviso no Início. Vazio = padrão do tipo. |  |
 | `observação` (ou `observacao`, `obs`) |  | texto (até 2000) | Texto livre. |  |
 | `por` (ou `unidade`, `linhas`) |  | `grupo`, `seção`, `pessoa` | Linhas da grade: grupo (uma), seção (uma por seção de `seções`) ou pessoa (uma por pessoa de `pessoas`). Vazio = o padrão do tipo. |  |
@@ -960,15 +1085,19 @@ id;ano;órgão;evento;nome curto;início;fim;horário;local;tema;seções;supers
 | `código` (ou `codigo`, `cod`) |  | texto (até 40) | Código fixo da linha na planilha de origem (coluna Código do CADASTRO do Doc 04). Reimportar acha a ação pelo código mesmo com o nome mudado. |  |
 | `data a definir` |  | sim/não | A data da ação ainda está a definir (fica em vermelho). |  |
 | `cor` |  | `amarelo`, `verde`, `grena`, `vermelho`, `azul`, `lilas`, `areia`, `laranja`, `cinza` | Ação do mês: cor no Calendário (amarelo, verde, grena, vermelho, azul, lilas, areia, laranja ou cinza). Vazio = não muda; sem cor escolhida, vale a do primeiro responsável. |  |
+| `situação` (ou `situacao`) |  | `cancelada` | cancelada. Vazio = não muda. A de um evento segue o evento (acoes-eventos.csv). |  |
+| `observação da situação` (ou `observacao da situacao`, `motivo`) |  | texto (até 300) | Por que foi cancelada. |  |
+| `situação em` (ou `situacao em`) |  | data dd/mm/aaaa | Dia em que foi cancelada. Vazio = hoje. |  |
+| `continua a ação` |  | id do app | Id da mesma ação no ano anterior. |  |
 
 Exemplo:
 
 ```csv
-id;ano;tipo;ação;nome curto;evento;responsáveis;acompanhamento;início;data;data em texto;data como na planilha;meses;seções;origem;avisar;observação;por;linha do grupo;etapas;pessoas;prazo;data do evento;código;data a definir;cor
-;2027;evento;Acampamento Geral de Grupo;;AGG;"Presidente; DME; chefias";;01/02/2027;;;;;;calendário;;;;;;;;;;;
-;2027;contínua;Organização digital dos comprovantes;;;DF;;;;Sempre;;"1;2;3;4;5;6;7;8;9;10;11;12";;118-120;;;;;;;;;;;
-;2027;sem data fixa;Avaliação da Pastelada;;;Diretoria;;;10/05/2027;Até 10.5;;;;124;;;;;;;até;;;;
-;2027;ação do mês;Revisão do plano;;;Diretoria;;;01/09/2027;;;;;;;;;;;;no mês;;;;
+id;ano;tipo;ação;nome curto;evento;responsáveis;acompanhamento;início;data;data em texto;data como na planilha;meses;seções;origem;avisar;observação;por;linha do grupo;etapas;pessoas;prazo;data do evento;código;data a definir;cor;situação;observação da situação;situação em;continua a ação
+;2027;evento;Acampamento Geral de Grupo;;AGG;"Presidente; DME; Chefias";;01/02/2027;;;;;;calendário;;;;;;;;;;;;;;;
+;2027;contínua;Organização digital dos comprovantes;;;DF;;;;Sempre;;"1;2;3;4;5;6;7;8;9;10;11;12";;118-120;;;;;;;;;;;;;;;
+;2027;sem data fixa;Avaliação da Pastelada;;;Diretoria;;;10/05/2027;Até 10.5;;;;124;;;;;;;até;;;;;;;;
+;2027;ação do mês;Revisão do plano;;;Diretoria;;;01/09/2027;;;;;;;;;;;;no mês;;;;;;;;
 ```
 
 ### `acoes-acompanhamento.csv`: Ações: acompanhamento (as marcas da grade de cada ação)
@@ -1025,6 +1154,149 @@ Exemplo:
 ```csv
 espaço;data;início;fim;evento id;evento;seção;área;situação;observação
 Salão;20/03/2027;14:00;17:30;;;Alcateia Seeonee;;confirmado;
+```
+
+### `acoes-comentarios.csv`: Ações: comentários de ações e eventos
+
+- **Uma linha por:** comentário ou resposta.
+- **Identificação:** `id` do comentário.
+- **Reimportar:** Cria os comentários que faltam; um que já existe nunca muda. Não avisa ninguém.
+- Texto livre: pode citar jovens. Trate o arquivo como dado pessoal.
+- O autor sem associado ligado ao acesso, ou fora do cadastro, vai vazio e aparece “Sem nome”.
+- O que cada pessoa já leu (sininho) não vai: é de cada usuário.
+
+| Coluna | Obrigatória | Valores | O que é | Exemplo |
+|---|---|---|---|---|
+| `id` | sim | id do app | Id do comentário (vem da exportação). | 0b8f2a52-6f0d-4d0e-9c55-1f1d9d1b0c11 |
+| `ação id` (ou `acao_id`) | se sem evento id | id do app | Id da ação comentada (a que acompanha um evento usa o evento). | 5c2f7b8e-3c4e-4a7e-8a53-2f7d5a1e9b22 |
+| `evento id` (ou `evento_id`) | se sem ação id | id do app | Id do evento comentado. |  |
+| `ação ou evento` |  | texto (até 200) | Nome da ação ou do evento (só para conferir). | Reunião de pais |
+| `resposta a` |  | id do app | Id do comentário respondido. Vazio = começa uma conversa. |  |
+| `autor id` (ou `autor_id`) |  | id do app | Id do associado no app (vem da exportação). Com ele, o nome não precisa bater. |  |
+| `autor` (ou `nome do autor`) |  | texto (até 120) | Nome do associado, como em pessoas.csv. | Bruno Lima |
+| `nascimento do autor` |  | data dd/mm/aaaa | Desempata nomes iguais. | 02/09/2012 |
+| `data` | sim | texto (até 19) | Dia e hora do comentário (dd/mm/aaaa hh:mm:ss), no horário de Brasília. | 15/03/2027 20:14:05 |
+| `editado em` |  | texto (até 19) | Dia e hora da última mudança do texto. Vazio = nunca editado. |  |
+| `apagado` |  | sim/não | sim = apagado que ficou por causa das respostas (sem texto nem autor). Padrão: não. |  |
+| `texto` | se se não apagado | texto (até 4000) | O comentário. Menção = @[id do associado]. | Falta confirmar o salão. |
+
+Exemplo:
+
+```csv
+id;ação id;evento id;ação ou evento;resposta a;autor id;autor;nascimento do autor;data;editado em;apagado;texto
+0b8f2a52-6f0d-4d0e-9c55-1f1d9d1b0c11;5c2f7b8e-3c4e-4a7e-8a53-2f7d5a1e9b22;;Reunião de pais;;;Bruno Lima;;15/03/2027 20:14:05;;;Falta confirmar o salão.
+```
+
+### `frequencia-previsao.csv`: Previsão de presença dos adultos
+
+- **Uma linha por:** resposta de um adulto num lançamento, ou só a ligação do lançamento com um evento (sem pessoa).
+- **Identificação:** evento (ou data + lançamento) + pessoa.
+- **Reimportar:** Cria e liga ao evento os lançamentos que faltam e grava as respostas; nunca apaga.
+- A previsão nunca vira frequência: a presença de fato vai em frequencia-adultos.csv.
+
+| Coluna | Obrigatória | Valores | O que é | Exemplo |
+|---|---|---|---|---|
+| `data` | se sem evento | data dd/mm/aaaa | Data do lançamento, como em frequencia-adultos.csv. Vazia só com evento de data a definir. | 20/03/2027 |
+| `lançamento` (ou `lancamento`, `rótulo`, `rotulo`) |  | texto (até 40) | Rótulo do lançamento (vazio = atividade do sábado). | CDE |
+| `evento id` (ou `evento_id`) |  | id do app | Id do evento das Ações ligado ao lançamento (vem da exportação). |  |
+| `evento` |  | texto (até 200) | Nome do evento (só para conferir). |  |
+| `pessoa id` (ou `id`, `pessoa_id`) |  | id do app | Id do associado no app (vem da exportação). Com ele, o nome não precisa bater. |  |
+| `pessoa` (ou `nome`, `associado`) | se com resposta | texto (até 120) | Nome do associado, como em pessoas.csv. | Ana Souza |
+| `nascimento` |  | data dd/mm/aaaa | Desempata nomes iguais. | 14/05/2015 |
+| `resposta` (ou `previsão`, `previsao`) | se com pessoa | `SIM`, `NÃO`, `-` | SIM (vem), NÃO (não vem) ou - (não se espera). | SIM |
+| `observação` (ou `observacao`, `obs`) |  | texto (até 500) | Observação da resposta. Vazio não muda. | Chego às 15h |
+| `rever` |  | sim/não | sim = a data mudou depois da resposta e a pessoa ainda não confirmou. | não |
+
+Exemplo:
+
+```csv
+data;lançamento;evento id;evento;pessoa id;pessoa;nascimento;resposta;observação;rever
+20/03/2027;CDE;;;;Carla Dias;21/11/1985;SIM;Chego às 15h;não
+20/03/2027;CDE;;;;Bruno Lima;;NÃO;;não
+```
+
+### `formacao.csv`: Formação: APF e situação dos adultos
+
+- **Uma linha por:** linha de formação de um adulto (ou só o APF e a observação, sem linha).
+- **Identificação:** pessoa + linha + ramo.
+- **Reimportar:** As linhas de formação de uma pessoa substituem as que ela tem; sem nenhuma no arquivo, ficam como estão. APF e observação vazios não mudam.
+
+| Coluna | Obrigatória | Valores | O que é | Exemplo |
+|---|---|---|---|---|
+| `pessoa id` (ou `id`, `pessoa_id`) |  | id do app | Id do associado no app (vem da exportação). Com ele, o nome não precisa bater. |  |
+| `pessoa` (ou `nome`, `associado`) | sim | texto (até 120) | Nome do associado, como em pessoas.csv. | Ana Souza |
+| `nascimento` |  | data dd/mm/aaaa | Desempata nomes iguais. | 14/05/2015 |
+| `APF id` (ou `apf_id`) |  | id do app | Id do assessor pessoal de formação no app (vem da exportação). |  |
+| `APF` |  | texto (até 120) | Nome do assessor pessoal de formação, como em pessoas.csv. Basta na primeira linha da pessoa. | Bruno Lima |
+| `nascimento do APF` |  | data dd/mm/aaaa | Desempata nomes iguais. |  |
+| `observação` (ou `observacao`, `obs`) |  | texto (até 500) | Observação do plano da pessoa. Basta na primeira linha dela, como o APF. | Prefere cursos à distância |
+| `linha` |  | `escotista`, `dirigente`, `gestor de adultos`, `gestor de programa`, `gestor institucional` | Linha de formação. | escotista |
+| `ramo` | se linha escotista | `filhote`, `lobinho`, `escoteiro`, `sênior`, `pioneiro` | Ramo, só na linha de escotista. | lobinho |
+| `nível concluído` (ou `nivel concluido`, `nível`, `nivel`) |  | inteiro 0–3 | Nível concluído: 0 nenhum, 1 Preliminar, 2 Intermediário, 3 Avançado. Gestor de adultos: 1 ECF, 2 CNGA-1, 3 CNGA-2. Gestor de programa e institucional: até 2. Vazio = 0. | 1 |
+| `curso feito` |  | inteiro 0–3 | Curso feito acima do nível concluído, com o mesmo número. Vazio ou 0 = nenhum. | 2 |
+
+Exemplo:
+
+```csv
+pessoa id;pessoa;nascimento;APF id;APF;nascimento do APF;observação;linha;ramo;nível concluído;curso feito
+;Carla Dias;21/11/1985;;Bruno Lima;;Prefere cursos à distância;escotista;lobinho;1;2
+;Carla Dias;21/11/1985;;;;;dirigente;;1;
+```
+
+### `formacao-necessidades.csv`: Formação: necessidades dos adultos
+
+- **Uma linha por:** necessidade de formação de um adulto.
+- **Identificação:** id (senão, linha + ramo + nível ou título da pessoa).
+- **Reimportar:** As necessidades de uma pessoa substituem as que ela tem, na ordem do arquivo: envie todas as dela.
+
+| Coluna | Obrigatória | Valores | O que é | Exemplo |
+|---|---|---|---|---|
+| `necessidade id` (ou `necessidade_id`) |  | id do app | Id da necessidade (vem da exportação). |  |
+| `pessoa id` (ou `id`, `pessoa_id`) |  | id do app | Id do associado no app (vem da exportação). Com ele, o nome não precisa bater. |  |
+| `pessoa` (ou `nome`, `associado`) | sim | texto (até 120) | Nome do associado, como em pessoas.csv. | Ana Souza |
+| `nascimento` |  | data dd/mm/aaaa | Desempata nomes iguais. | 14/05/2015 |
+| `linha` |  | `escotista`, `dirigente`, `gestor de adultos`, `gestor de programa`, `gestor institucional` | Linha de formação. Vazia no curso Preliminar (é um só para todas) e na necessidade com título. | escotista |
+| `ramo` |  | `filhote`, `lobinho`, `escoteiro`, `sênior`, `pioneiro` | Ramo, só na linha de escotista. Vazio = a definir. | lobinho |
+| `nível` (ou `nivel`) | se sem título | inteiro 1–3 | Nível do curso, com os números de formacao.csv. | 2 |
+| `título` (ou `titulo`) | se sem nível | texto (até 80) | Outra necessidade, em texto (ex.: primeiros socorros). Sem linha, ramo nem nível. |  |
+| `mês` (ou `mes`) |  | mês mm/aaaa ou data | Mês em que se quer atender (mm/aaaa). | 05/2027 |
+| `realizada` (ou `realizado`, `feita`) |  | sim/não | Já atendida. Vazio = não. | não |
+| `realizada em` |  | data dd/mm/aaaa | Quando foi atendida. |  |
+| `cursos id` (ou `cursos_id`) |  | texto (até 400) | Ids dos eventos (cursos) que a atendem, separados por ; em ordem de preferência. Até 10. |  |
+| `cursos` |  | texto (até 2000) | Nome dos cursos (só para conferir). |  |
+| `cursos id conferidos` |  | texto (até 400) | Ids dos cursos marcados "está certo assim" no aviso de inscrição, separados por ;. |  |
+
+Exemplo:
+
+```csv
+necessidade id;pessoa id;pessoa;nascimento;linha;ramo;nível;título;mês;realizada;realizada em;cursos id;cursos;cursos id conferidos
+;;Carla Dias;21/11/1985;escotista;lobinho;2;;05/2027;não;;;;
+;;Carla Dias;21/11/1985;;;;Primeiros socorros;;sim;14/08/2026;;;
+```
+
+### `formacao-cursos.csv`: Formação: valor e participantes dos cursos
+
+- **Uma linha por:** pessoa num curso, ou só o valor do curso (sem pessoa).
+- **Identificação:** evento + pessoa.
+- **Reimportar:** Grava o valor e a situação de cada linha; célula vazia não muda e nada é apagado.
+
+| Coluna | Obrigatória | Valores | O que é | Exemplo |
+|---|---|---|---|---|
+| `evento id` (ou `evento_id`, `curso id`) | sim | id do app | Id do evento das Ações (de um órgão marcado como de cursos). | 8d1f0a77-1c55-4b0e-9a3a-2f5b7c9d0e21 |
+| `curso` (ou `evento`) |  | texto (até 200) | Nome do curso (só para conferir). | Curso Intermediário Lobinho |
+| `valor` |  | valor 1.234,56 | Valor da inscrição. Basta na primeira linha do curso. | 180,00 |
+| `pessoa id` (ou `id`, `pessoa_id`) |  | id do app | Id do associado no app (vem da exportação). Com ele, o nome não precisa bater. |  |
+| `pessoa` (ou `nome`, `associado`) | se com situação | texto (até 120) | Nome do associado, como em pessoas.csv. | Ana Souza |
+| `nascimento` |  | data dd/mm/aaaa | Desempata nomes iguais. | 14/05/2015 |
+| `situação` (ou `situacao`) | se com pessoa | `previsto`, `inscrito`, `realizado`, `não realizado` | Situação da pessoa no curso. | inscrito |
+| `motivo` | se não realizado | texto (até 300) | Por que não realizou. |  |
+| `custeado` |  | sim/não | O grupo custeia a inscrição. Na criação, vazio = não. | sim |
+
+Exemplo:
+
+```csv
+evento id;curso;valor;pessoa id;pessoa;nascimento;situação;motivo;custeado
+8d1f0a77-1c55-4b0e-9a3a-2f5b7c9d0e21;Curso Intermediário Lobinho;180,00;;Carla Dias;21/11/1985;inscrito;;sim
 ```
 
 Situações aceitas nas células de `controle.csv` (e como valor inicial em `itens-controle.csv`):

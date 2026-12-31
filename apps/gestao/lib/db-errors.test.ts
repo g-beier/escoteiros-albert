@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { dbErrorText } from "./db-errors";
+import { dbErrorText, isUnknownDbError, savedErrorText } from "./db-errors";
 import messages from "./db-errors.json";
 
 // Sem as linhas de comentário (os exemplos de uso em public.err não são chaves).
@@ -57,10 +57,25 @@ describe("dbErrorText", () => {
     );
   });
 
-  it("devolve como veio o que não é do catálogo (erros do próprio Postgres)", () => {
-    expect(dbErrorText('duplicate key value violates unique constraint "x"')).toBe(
-      'duplicate key value violates unique constraint "x"',
+  it("o texto do próprio Postgres nunca aparece", () => {
+    const raw = 'duplicate key value violates unique constraint "x"';
+    expect(dbErrorText(raw, "23505")).toBe("Já existe um registro igual a este.");
+    expect(dbErrorText("permission denied for function x", "42501")).toBe("Você não tem permissão para fazer isso.");
+    expect(dbErrorText("{não é json")).toMatch(/^Não foi possível concluir/);
+    expect(dbErrorText('{"key": "chave_que_nao_existe", "args": ["x"]}')).toMatch(/^Não foi possível concluir/);
+    expect(isUnknownDbError(raw)).toBe(true);
+    expect(isUnknownDbError("informe_a_data")).toBe(false);
+  });
+
+  it("nem dentro da linha de uma importação ou do histórico; nomes e frases nossas ficam", () => {
+    const line = dbErrorText(
+      JSON.stringify({
+        key: "contas_csv_linha",
+        args: ["3", 'null value in column "name" violates not-null constraint'],
+      }),
     );
-    expect(dbErrorText("{não é json")).toBe("{não é json");
+    expect(line).toMatch(/^contas\.csv, linha 3: Não foi possível concluir/);
+    expect(savedErrorText("Lançamento conciliado")).toBe("Lançamento conciliado");
+    expect(savedErrorText("Maria Fictícia")).toBe("Maria Fictícia");
   });
 });

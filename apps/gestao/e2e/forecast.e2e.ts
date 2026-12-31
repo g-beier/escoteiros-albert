@@ -258,7 +258,7 @@ test("clique direito na data muda o dia; marcas, respostas e o evento vão junto
     select set_config('request.jwt.claims', json_build_object('sub', u.id, 'role', 'authenticated')::text, true)
       from auth.users u where u.email = ${literal(E2E_ADMIN_EMAIL)};
     set local role authenticated;
-    select public.task_plan_save(${literal(gid)}, null, ${year}, null, make_date(${year}, 1, 1), 'em_execucao', null)
+    select public.task_plan_save(${literal(gid)}, null, ${year}, null, make_date(${year}, 1, 1), null)
       where not exists (select 1 from public.task_plans where group_id = ${literal(gid)} and year = ${year});
     select public.attendance_session_link(${literal(gid)}, public.task_event_save(${literal(gid)}, null,
       (select id from public.task_plans where group_id = ${literal(gid)} and year = ${year}),

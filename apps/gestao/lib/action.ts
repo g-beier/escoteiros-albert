@@ -1,7 +1,9 @@
 import type { ActionResult } from "@geas/ui/lib/use-action-toast";
+import { unstable_rethrow } from "next/navigation";
 import type { z } from "zod";
-import { DataError } from "@/lib/server/db";
+import { errorText } from "@/lib/server/db";
 import type { Member } from "@/lib/server/session";
+import { firstIssue } from "@/lib/zod-messages";
 
 /**
  * Entrada inválida (validação na action): a mensagem vai para o usuário. Com `field` (o `name` do campo no
@@ -16,25 +18,30 @@ export class InputError extends Error {
   }
 }
 
+/** `{ error }` de uma exceção numa Server Action, sem o texto dela quando não é nosso (`errorText`). */
+export function actionError(error: unknown): { error: string; field?: string } {
+  unstable_rethrow(error);
+  if (error instanceof InputError)
+    return error.field ? { error: error.message, field: error.field } : { error: error.message };
+  return { error: errorText(error) };
+}
+
 /**
  * Server Action padrão: confere a permissão (`guard`), executa e converte `InputError`/`DataError` em
  * `{ error }` para o `use-action-toast`. `work` devolve a mensagem de sucesso ou um `ActionResult` pronto.
- * Outros erros (inclusive o `redirect()` do Next) seguem adiante.
+ * O `redirect()` do Next segue adiante; qualquer outro erro vira uma frase geral, e a tela fica com o que foi digitado.
  */
 export async function runAction(
   guard: () => Promise<Member | { error: string }>,
   work: (member: Member) => Promise<string | ActionResult | void>,
 ): Promise<ActionResult> {
-  const member = await guard();
-  if ("error" in member) return member;
   try {
+    const member = await guard();
+    if ("error" in member) return member;
     const result = await work(member);
     return typeof result === "string" ? { success: result } : (result ?? {});
   } catch (error) {
-    if (error instanceof InputError)
-      return error.field ? { error: error.message, field: error.field } : { error: error.message };
-    if (error instanceof DataError) return { error: error.message };
-    throw error;
+    return actionError(error);
   }
 }
 
@@ -43,13 +50,11 @@ const issueField = (error: z.ZodError) => error.issues[0]?.path.map(String).join
 
 /** Primeira mensagem de uma validação zod como InputError, com o campo (o formulário a mostra nele). */
 export function zodInputError(error: z.ZodError, fallback = "Dados inválidos.") {
-  return new InputError(error.issues[0]?.message ?? fallback, issueField(error));
+  return new InputError(firstIssue(error, fallback), issueField(error));
 }
 
 /** O mesmo, como resultado de action (para quem devolve `{ error }` em vez de lançar). */
 export function zodFailure(error: z.ZodError, fallback = "Dados inválidos."): ActionResult {
   const field = issueField(error);
-  return field
-    ? { error: error.issues[0]?.message ?? fallback, field }
-    : { error: error.issues[0]?.message ?? fallback };
+  return field ? { error: firstIssue(error, fallback), field } : { error: firstIssue(error, fallback) };
 }

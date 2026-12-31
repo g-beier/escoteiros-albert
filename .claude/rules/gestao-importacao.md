@@ -21,5 +21,7 @@ Contract: `apps/gestao/docs/importacao.md`. Its column tables are generated from
 - Empty cell = no change. People match by `id`, else name + birth, else unique name. `lancamentos` only creates, never updates. Inventory files replace the whole inventory; `movimentacoes` and each kind of `vida-escoteira` replace per person.
 - **Round trip**: exporting and reimporting gives everything "igual"; export → import into an empty database gives the same CSVs, ids included (`presetId`, GUC `geas.import_id.<table>`). `geas.importing` lets old data through newer rules. Export order never depends on `created_at` or on ids that are not preserved.
 - **A new table** must be classified in `lib/import/coverage.ts` (`exportado | fora | pendente`) or `full-export.test.ts` fails. `npm run export:check` runs the round trip on the local database; use `--tabela`/`--detalhes` only when needed, since they print personal data.
-- Left out on purpose: users, OFX/reconciliation, sold items, receipts, attachments, review status, history.
+- A file may need more than its module (`FileSpec.needs`, `canImportFile`/`canExportFile`): training, forecast, sold items. The SQL checks the same.
+- `lojinha-vendas` never writes off stock (the exported balance is already without the sold items) and recreates a sold-out lot with balance 0; `formacao` and `formacao-necessidades` replace per person.
+- Left out on purpose: users, OFX/reconciliation, receipts, attachments, review status, history.
 - Spreadsheet converters: `associates:csv`, `attendance:csv`, `inventory:csv`, `finance:csv`, `tasks:csv` (checked with the same read + plan). Names are printed only with `--detalhes`. Input and output are personal/group data: never commit them.

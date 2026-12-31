@@ -61,6 +61,8 @@ import { CONDITION_LABELS, EXPIRY_WARNING_DAYS, daysUntil, type Condition } from
 import { formatCents } from "@/lib/format";
 import { pageSession } from "@/lib/server/session";
 
+export const metadata = { title: "Materiais" };
+
 type Line = ListLine & StockRow & { material: MaterialRow };
 
 type Search = Record<string, string | undefined>;
@@ -272,6 +274,17 @@ export default async function Materials({ searchParams }: { searchParams: Promis
             families={familyOptions}
             columns={available}
             hidden={[...hidden]}
+            columnMenus={columns
+              .filter((id) => COLUMN_FILTERS[id])
+              .map((id) => (
+                <ColumnMenu
+                  key={id}
+                  label={HEADS[id].label}
+                  sortKey={id}
+                  filter={COLUMN_FILTERS[id]!}
+                  sortLabels={SORT_LABELS[id] ?? ["Crescente", "Decrescente"]}
+                />
+              ))}
             specials={
               toReview > 0 && (
                 <AttentionLink
@@ -321,7 +334,13 @@ export default async function Materials({ searchParams }: { searchParams: Promis
           >
             <div className="overflow-x-auto">
               <Table
-                className={cn("cv-table min-w-190", MAT_BODY)}
+                className={cn(
+                  "cv-table min-w-190 max-sm:min-w-0",
+                  canSelect
+                    ? "max-sm:[--cv-cols:2.25rem_minmax(0,1fr)_7.5rem]!"
+                    : "max-sm:[--cv-cols:minmax(0,1fr)_7.5rem]!",
+                  MAT_BODY,
+                )}
                 style={cvCols([
                   ...(canSelect ? ["2.25rem"] : []),
                   "minmax(12rem, 1fr)",
@@ -349,7 +368,7 @@ export default async function Materials({ searchParams }: { searchParams: Promis
                       COLUMN_FILTERS[id] ? (
                         <TableHead
                           key={id}
-                          className={cn(HEADS[id].className)}
+                          className={cn(HEADS[id].className, id !== "quantidade" && "max-sm:hidden")}
                           aria-sort={state.sort === id ? (state.dir === "asc" ? "ascending" : "descending") : undefined}
                         >
                           <ColumnMenu
@@ -364,7 +383,7 @@ export default async function Materials({ searchParams }: { searchParams: Promis
                         <SortHead
                           key={id}
                           {...sortProps(id)}
-                          className={HEADS[id].className}
+                          className={cn(HEADS[id].className, "max-sm:hidden")}
                           label={yearOf[id] ? String(yearOf[id]) : HEADS[id].label}
                           title={yearOf[id] ? `Contagem de ${yearOf[id]}` : undefined}
                         />
@@ -385,6 +404,7 @@ export default async function Materials({ searchParams }: { searchParams: Promis
             {rows.length === 0 &&
               (filtered ? (
                 <EmptyState
+                  art="filtered"
                   title="Nenhum material com estes filtros."
                   description="Mude a busca ou os filtros das colunas, ou limpe tudo para ver a lista inteira."
                   action={
@@ -395,6 +415,7 @@ export default async function Materials({ searchParams }: { searchParams: Promis
                 />
               ) : (
                 <EmptyState
+                  art="start"
                   title={showAll ? "Nenhum material cadastrado ainda." : "Nenhum material nesta divisão."}
                   description={
                     can.edit
@@ -420,7 +441,11 @@ export default async function Materials({ searchParams }: { searchParams: Promis
 /** Cabeçalho de cada coluna: rótulo, largura e alinhamento. */
 const HEADS: Record<ColumnId, { label: string; className: string; track: string }> = {
   estado: { label: "Estado", className: "w-32", track: "8rem" },
-  quantidade: { label: "Quantidade", className: "w-28 text-center", track: "7rem" },
+  quantidade: {
+    label: "Quantidade",
+    className: "w-28 text-center max-sm:w-auto max-sm:px-1 max-sm:tracking-normal",
+    track: "7rem",
+  },
   anterior1: { label: "", className: "w-20 text-center", track: "5rem" },
   anterior2: { label: "", className: "w-20 text-center", track: "5rem" },
   validade: { label: "Validade", className: "w-36", track: "9rem" },
@@ -538,9 +563,13 @@ const MAT_BODY = [
   "[&_td[data-a=b]]:px-1! [&_td[data-a=b]]:text-center [&_input[data-sel]]:size-4 [&_input[data-sel]]:cursor-pointer [&_input[data-sel]]:accent-primary [&_input[data-sel]]:align-middle [&_tr[data-m]:has(input[data-sel]:checked)]:bg-primary/5",
   "[&_[data-cond]]:inline-flex [&_[data-cond]]:items-center [&_[data-cond]]:gap-1.5 [&_[data-cond]]:rounded-full [&_[data-cond]]:px-2 [&_[data-cond]]:py-0.5 [&_[data-cond]]:text-xs [&_[data-cond]]:font-medium [&_[data-cond]]:whitespace-nowrap",
   "[&_[data-cond]]:before:size-1.5 [&_[data-cond]]:before:shrink-0 [&_[data-cond]]:before:rounded-full [&_[data-cond]]:before:bg-current [&_[data-cond]]:before:opacity-80 [&_[data-cond]]:before:content-['']",
-  "[&_[data-cond=novo]]:bg-success [&_[data-cond=novo]]:text-white [&_[data-cond=bom]]:bg-success-soft [&_[data-cond=bom]]:text-success",
+  "[&_[data-cond=novo]]:bg-success-soft [&_[data-cond=novo]]:text-success [&_[data-cond=novo]]:ring-1 [&_[data-cond=novo]]:ring-success/30 [&_[data-cond=novo]]:ring-inset [&_[data-cond=bom]]:bg-success-soft [&_[data-cond=bom]]:text-success",
   "[&_[data-cond=regular]]:bg-warning-soft [&_[data-cond=regular]]:text-warning [&_[data-cond=manutencao]]:bg-info-soft [&_[data-cond=manutencao]]:text-info",
   "[&_[data-cond=ruim]]:bg-destructive-soft [&_[data-cond=ruim]]:text-destructive [&_[data-cond=inservivel]]:bg-destructive [&_[data-cond=inservivel]]:text-white",
-  "[&_[data-tag]]:inline-flex [&_[data-tag]]:h-5 [&_[data-tag]]:items-center [&_[data-tag]]:rounded-full [&_[data-tag]]:border [&_[data-tag]]:border-border [&_[data-tag]]:bg-card [&_[data-tag]]:px-2 [&_[data-tag]]:py-0.5 [&_[data-tag]]:text-[0.625rem] [&_[data-tag]]:font-medium [&_[data-tag]]:whitespace-nowrap",
-  "[&_[data-material-sheet][aria-busy=true]]:animate-pulse [&_a[data-material-sheet]:hover]:underline [&_[data-e]]:text-muted-foreground [&_[data-qty]]:block [&_[data-qty]]:text-[11px] [&_[data-qty]]:font-normal [&_[data-qty]]:text-muted-foreground",
+  "[&_[data-tag]]:inline-flex [&_[data-tag]]:h-5 [&_[data-tag]]:items-center [&_[data-tag]]:rounded-full [&_[data-tag]]:border [&_[data-tag]]:border-border [&_[data-tag]]:bg-card [&_[data-tag]]:px-2 [&_[data-tag]]:py-0.5 [&_[data-tag]]:text-2xs [&_[data-tag]]:font-medium [&_[data-tag]]:whitespace-nowrap",
+  "[&_[data-material-sheet][aria-busy=true]]:animate-pulse [&_a[data-material-sheet]:hover]:underline [&_[data-e]]:text-muted-foreground [&_[data-qty]]:block [&_[data-qty]]:text-2xs [&_[data-qty]]:font-normal [&_[data-qty]]:text-muted-foreground",
+  // no celular, duas alturas: nome e quantidade; embaixo, estado, validade e valor total (o resto fica na ficha)
+  "max-sm:[&_tr[data-m]]:flex! max-sm:[&_tr[data-m]]:flex-wrap max-sm:[&_tr[data-m]]:items-center max-sm:[&_tr[data-m]:has(td[data-a=b])]:pl-9 max-sm:[&_tr[data-m]>td[data-a=b]]:-ml-9 max-sm:[&_tr[data-m]>td[data-a=b]]:w-9",
+  "max-sm:[&_tr[data-m]>td[data-n]]:w-[calc(100%-7.5rem)] max-sm:[&_tr[data-m]>td[data-a=q]]:w-30 max-sm:[&_tr[data-m]>td:not([data-n],[data-a=b],[data-a=q])]:order-1 max-sm:[&_tr[data-m]>td:not([data-n],[data-a=b],[data-a=q])]:pt-0! max-sm:[&_tr[data-m]>td:not([data-n],[data-a=b],[data-a=q])]:text-xs max-sm:[&_tr[data-m]>td:not([data-n],[data-a=b],[data-a=q])]:pr-0!",
+  "max-sm:[&_tr[data-m]>td[data-a=m]]:hidden max-sm:[&_tr[data-m]>td[data-u]]:hidden max-sm:[&_tr[data-m]>td:has(>[data-e])]:hidden max-sm:[&_td[data-v]]:before:text-muted-foreground max-sm:[&_td[data-v]]:before:content-['vence_']",
 ].join(" ");

@@ -1,6 +1,6 @@
 # Azure Deployment Plan
 
-> **Status em 2026-12-18:** Gestão no ar no Azure, com domínio próprio e Financeiro funcionando bem. As etapas 4 e 5 registram as verificações operacionais e o corte de dados.
+> **Status em 2026-12-28:** Gestão no ar no Azure, com domínio próprio, na versão de 28/12 (`24160b04`: permissões por pessoa, reserva de espaços e novo Calendário), já com os **dados reais** do grupo (confirmado em 2026-12-31). As etapas 4 e 5 registram o que ainda falta verificar.
 
 Generated: 2026-11-21, revisado com estimativa de uso. Elaborado **sem login no Azure**, a pedido do usuário.
 Escopo inicial (2026-11-22): ajustes no projeto de desenvolvimento, com os dados de produção previstos para 2027. Atualização de 2026-12-15: etapas 1 a 3 feitas (revisão 4, opção C, com login);
@@ -286,7 +286,7 @@ não existe no Basic (política de retenção é Premium): limpar à mão ou por
 - [x] Login (2026-12-14, após corrigir o segredo do OAuth); carga fictícia pelo ZIP (nomes e nascimentos trocados)
 - [x] Um fluxo por módulo, os 3 PDFs: primeira rodada no B1 lenta (PDF trava o servidor) → B3 + worker (#39) e paginação nova do react-pdf (#40); refeito em 2026-12-15, usuário considerou bom
 - [x] Logs HTTP por URL ligados (#40) (`AppServiceHTTPLogs`; precisa também de `httpLoggingEnabled` no site) para medir telas e PDFs; desligados no Bicep em 2026-12-28: guardavam o cookie de sessão inteiro e os nomes buscados na URL. Não religar
-- [ ] Vazamento de sessões nos logs, nesta ordem: (1) desligar `AppServiceHTTPLogs` em produção; (2) aplicar `db/changes/2026-12-28-9-encerrar-sessoes-e-registrar-exportacao.sql`, que encerra todas as sessões, logo depois do deploy que o traz (até lá as exportações falham); (3) os logs antigos expiram em 30 dias
+- [ ] Vazamento de sessões nos logs, nesta ordem: (1) desligar `AppServiceHTTPLogs` em produção; (2) aplicar `db/changes/2026-12-28-9-encerrar-sessoes-e-registrar-exportacao.sql`, que encerra todas as sessões, logo depois do deploy que o traz (até lá as exportações falham); (3) os logs antigos expiram em 30 dias. (1) e (2) feitos em 2026-12-28; (3) por volta de 2027-01-27
 - [x] Deploy pelo botão: 3 min 42 s (2026-12-15, run 49438260582)
 - [x] CPU do B3 (2026-12-15): sem cota nem throttling (`cfs_quota_us -1`, `nr_throttled 0`), mas o núcleo é ~8× mais lento que um Mac M (bench de laço: 4,1 s contra 0,49 s); PDFs otimizados com o motor de paginação novo do react-pdf, layout contínuo igual (local: Pendências 1.170 → ~600 ms, Inventário 1.530 → ~920 ms, mês do Ações 700 → 350 ms); depois testar P0v3 por 1 h (opcional; desempenho atual aceito)
 - [x] Telas: Início e Ações 2,5–6 s eram SQL (RLS chamando `can_read_*` por linha, `task_is_mine` refazendo as áreas por ação); local `task_rows` 270 → 8 ms, Início 400 → 90 ms. Aplicado em 2026-12-15: deploy do `e38e0232` (#41; o pacote anterior não tinha `apply`) e `maintenance.mjs apply` dos dois arquivos pelo SSH, na ordem. Usuário confirmou melhora no Início, Ações e troca de módulos; medição pelos logs não feita
@@ -301,10 +301,10 @@ não existe no Basic (política de retenção é Premium): limpar à mão ou por
 
 Ensaiado em banco descartável: schema da `main` + os 14 arquivos = `schema.sql` novo, e os níveis antigos viram permissões. O app novo não funciona no banco antigo, nem o antigo no novo: entre o deploy e o fim do passo 4 o Gestão fica fora do ar (minutos). De preferência à noite.
 
-- [ ] 1. Desligar `AppServiceHTTPLogs` em produção (guarda o cookie de sessão)
-- [ ] 2. PR com CI verde, merge (squash) na `main`, CI verde na `main`
-- [ ] 3. Anotar a hora (ponto de restauração do banco); Actions › Deploy Gestão › Run workflow e aprovar
-- [ ] 4. Banco, pelo SSH (`apps/gestao/db/README.md`), assim que o deploy terminar; para no primeiro erro:
+- [x] 1. Desligar `AppServiceHTTPLogs` em produção (guarda o cookie de sessão)
+- [x] 2. PR com CI verde, merge (squash) na `main`, CI verde na `main` (#49; #50 corrigiu testes e2e que falhavam pela lentidão da CI)
+- [x] 3. Anotar a hora (ponto de restauração do banco); Actions › Deploy Gestão › Run workflow e aprovar (run 52385888940, das 18:11 às 18:15 de Brasília: restaurar para antes das 18:11, até 2027-01-04)
+- [x] 4. Banco, pelo SSH (`apps/gestao/db/README.md`), assim que o deploy terminar; para no primeiro erro:
 
   ```bash
   cd /home/site/wwwroot/apps/gestao
@@ -313,15 +313,15 @@ Ensaiado em banco descartável: schema da `main` + os 14 arquivos = `schema.sql`
   ```
 
   São 14 linhas "Mudança aplicada"; a última é `2026-12-28-9`, que encerra todas as sessões. Se parar, repetir a partir do arquivo que falhou, nunca do começo
-- [ ] 5. Conferir: entrar com o Google, Início, `/usuarios` (permissões de cada pessoa), `/espacos`, uma exportação, um PDF, `/publico/transparencia`
-- [ ] 6. `azd provision --preview`, revisar, `azd provision`: logs HTTP desligados no Bicep e alertas de custo de R$ 400, 600 e 800
-- [ ] 7. Conferir o limite por IP: de uma rede só, mais de 200 pedidos em um minuto a `/privacidade` sem cookie dão 429, e outra rede (celular) continua abrindo
+- [ ] 5. Conferir: entrar com o Google, Início, `/usuarios` (permissões de cada pessoa), `/espacos`, uma exportação, um PDF, `/publico/transparencia`. Só `/login` e `/publico/transparencia` conferidos (200); o usuário dispensou o resto
+- [x] 6. `azd provision --preview`, revisar, `azd provision`: logs HTTP desligados no Bicep e alertas de custo de R$ 400, 600 e 800
+- [ ] 7. Conferir o limite por IP: de uma rede só, mais de 200 pedidos em um minuto a `/privacidade` sem cookie dão 429, e outra rede (celular) continua abrindo. Dispensado pelo usuário em 2026-12-28, não testado
 
 Voltar atrás depois do passo 4 pede as duas coisas: republicar o commit anterior e restaurar o banco para a hora do passo 3 num servidor novo.
 
 ### Etapa 5: corte (~1 dia)
 - [x] Domínio `app.escoteirosalbert.com.br` (2026-12-16): CNAME + TXT `asuid.app`, hostname e certificado gerenciado do App Service (bind SNI pela API REST: `az webapp config ssl bind` quebra com `host_names` nulo), `APP_URL_CUSTOM` + `azd provision` (APP_URL e CORS do Blob), `github-setup.sh`; redirect do cliente OAuth trocado para o domínio novo
-- [ ] Banco vazio (apagar fictícios com confirmação), primeiro administrador, cadastros de 2027
+- [x] Dados reais em produção (confirmado pelo usuário em 2026-12-31)
 - [ ] Conferir saldos de abertura em 01/01/2027; lembrete de renovação do crédito
 - [ ] Revisar custo após 30 dias
 

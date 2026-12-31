@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { amountTone } from "@/components/finance/amount-tone";
 import { canSeeFeeNames, financeHref } from "@/lib/finance/access";
 import { upperCaseName } from "@geas/ui/lib/text";
 import type { ReactNode } from "react";
@@ -20,6 +21,8 @@ import { dateBR, formatCents } from "@/lib/format";
 import * as home from "@/lib/server/finance/home";
 import { invoiceTotals } from "@/lib/server/finance/revenue-invoices";
 import { pageSession } from "@/lib/server/session";
+
+export const metadata = { title: "Resumo" };
 
 /** Linhas de "Últimos lançamentos"; o resto fica em Movimentações. */
 const RECENT_SHOWN = 8;
@@ -82,7 +85,7 @@ export default async function FinanceSummary() {
         {empty ? (
           <section aria-label="Primeiros passos" className="surface">
             <EmptyState
-              className="py-10"
+              art="start"
               title={accounts.length ? `Nenhum lançamento em ${year} ainda.` : "Nenhuma conta cadastrada."}
               description={
                 accounts.length
@@ -158,10 +161,10 @@ export default async function FinanceSummary() {
                         <TableCell>{m.label}</TableCell>
                         <TableCell className="text-right num">{formatCents(m.income)}</TableCell>
                         <TableCell className="text-right num">{formatCents(m.expense)}</TableCell>
-                        <TableCell className={cn("text-right num font-semibold", m.balance < 0 && "text-destructive")}>
+                        <TableCell className={cn("text-right num font-semibold", m.balance < 0 && "text-expense")}>
                           {formatCents(m.balance)}
                         </TableCell>
-                        <TableCell className={cn("text-right num", m.accumulated < 0 && "text-destructive")}>
+                        <TableCell className={cn("text-right num", m.accumulated < 0 && "text-expense")}>
                           {formatCents(m.accumulated)}
                         </TableCell>
                       </TableRow>
@@ -296,7 +299,7 @@ export default async function FinanceSummary() {
                     >
                       <span className="w-20 shrink-0 num text-muted-foreground">{dateBR(r.entry_date)}</span>
                       <span className="min-w-0 flex-1 truncate">{r.name}</span>
-                      <span className={cn("shrink-0 num font-semibold", r.total_cents < 0 && "text-destructive")}>
+                      <span className={cn("shrink-0 num font-semibold", amountTone(r.total_cents))}>
                         {formatCents(r.total_cents)}
                       </span>
                     </Link>
@@ -389,7 +392,7 @@ function Figure({
         className={cn(
           "block num text-xl leading-7",
           quiet ? "text-muted-foreground" : "font-semibold",
-          negative && "text-destructive",
+          negative && "text-expense",
         )}
       >
         {value}

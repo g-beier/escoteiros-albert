@@ -6,7 +6,7 @@ import type { DocumentProps } from "@react-pdf/renderer";
 import { MatrixReport } from "@/components/tasks/reports/matrix-report";
 import { MonthReport } from "@/components/tasks/reports/month-report";
 import { ProgramReport } from "@/components/tasks/reports/program-report";
-import { errorResponse } from "@/lib/finance/export/route-helpers";
+import { errorResponse } from "@/lib/server/error-response";
 import * as catalog from "@/lib/server/tasks/catalog";
 import * as eventsData from "@/lib/server/tasks/events";
 import { tasksContext, type TasksContext } from "@/lib/server/tasks/context";
@@ -200,7 +200,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     member,
     search.get("ano") ?? (owner ? String(owner.year) : mes ? mes.slice(0, 4) : null),
   );
-  if (!ctx.plan) return errorResponse("Não há Programa de Grupo para este ano.", 404);
+  if (!ctx.plan) return errorResponse("Não há plano para este ano.", 404);
   try {
     const { document, file } = await BUILDERS[slug]({ member, ctx, params: search, issuedOn: ctx.today }, ctx.plan);
     const pdf = await renderReport(document);

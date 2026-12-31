@@ -30,7 +30,11 @@ import {
 } from "@/lib/associates/training";
 import * as training from "@/lib/server/associates/training";
 import { pageSession } from "@/lib/server/session";
+import * as taskCatalog from "@/lib/server/tasks/catalog";
+import { creatableKinds } from "@/lib/tasks/access";
 import { FORECAST_GROUPING } from "@/lib/view-cookies";
+
+export const metadata = { title: "Formação: previsão" };
 
 type Search = {
   ano?: string;
@@ -54,7 +58,14 @@ export default async function TrainingForecastPage({ searchParams }: { searchPar
   const { db, groupId } = member;
   const today = todayISO();
   const year = trainingYearOf(search.ano, today);
-  const [adults, courses] = await Promise.all([training.adults(db, groupId, today), training.courses(db, groupId)]);
+  const [adults, courses, plans] = await Promise.all([
+    training.adults(db, groupId, today),
+    training.courses(db, groupId),
+    taskCatalog.plans(db, groupId),
+  ]);
+  // o curso é um evento das Ações: com o ano aprovado, só quem coordena eventos cadastra
+  const plan = plans.find((p) => p.year === year);
+  const createsCourse = creatableKinds(member, plan?.status ?? "rascunho").includes("evento");
   const canEdit = member.can("formacao:editar");
   const all = planRows(adults, courses, today);
   const rows = yearRows(all, year, today);
@@ -96,7 +107,7 @@ export default async function TrainingForecastPage({ searchParams }: { searchPar
           today={today}
           search={search}
           actions={
-            member.can("acoes:criar") && (
+            createsCourse && (
               <Link
                 href={`/acoes/eventos?ano=${year}`}
                 className={buttonVariants({ variant: "outline", size: "lg" })}
@@ -173,6 +184,7 @@ export default async function TrainingForecastPage({ searchParams }: { searchPar
             />
           ) : (
             <EmptyState
+              art={rows.length ? "filtered" : "start"}
               title={
                 rows.length
                   ? "Nada com estes filtros."

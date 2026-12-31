@@ -12,7 +12,7 @@ select is(public.import_text(jsonb_build_object('title', E'linha 1\nlinha 2'), '
   'linha 1 linha 2', 'importação continua achatando campos de linha única');
 
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
-select public.task_plan_save(:'gid_a', null, 2098, null, '2097-11-01', 'em_execucao', E'plano 1\nplano 2') as plan_id \gset
+select public.task_plan_save(:'gid_a', null, 2098, null, '2097-11-01', E'plano 1\nplano 2') as plan_id \gset
 select is((select notes from public.task_plans where id = :'plan_id'),
   E'plano 1\nplano 2', 'observação do plano preserva linhas');
 select id as organizer_id from public.task_organizers where group_id = :'gid_a' and name = 'GEAS' \gset

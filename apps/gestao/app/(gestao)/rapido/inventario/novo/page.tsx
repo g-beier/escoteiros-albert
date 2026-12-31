@@ -11,6 +11,8 @@ import * as families from "@/lib/server/inventory/families";
 import * as locations from "@/lib/server/inventory/locations";
 import { pageSession } from "@/lib/server/session";
 
+export const metadata = { title: "Novo material" };
+
 /** Cadastro rápido: o material e a primeira entrada de uma vez; quem revisa completa valor e detalhes. */
 export default async function QuickNewMaterial() {
   const { user, member } = await pageSession();
@@ -25,8 +27,8 @@ export default async function QuickNewMaterial() {
       <GestaoHeader current="/rapido/inventario/novo" member={member} />
       <PageBody width="compact">
         <PageHeader
-          title="Material novo"
-          crumbs={[{ label: "Registro rápido", href: "/rapido" }, { label: "Material novo" }]}
+          title="Novo material"
+          crumbs={[{ label: "Registro rápido", href: "/rapido" }, { label: "Novo material" }]}
           description="Só o essencial: nome, controle, onde está e quanto tem. Valor, origem e os demais dados ficam para quem revisa completar."
         />
         <SectionCard>

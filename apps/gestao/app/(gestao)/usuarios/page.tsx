@@ -7,6 +7,8 @@ import { pageSession } from "@/lib/server/session";
 import { InviteCard, UsersList } from "./users-list";
 import { UsersTabs } from "./users-tabs";
 
+export const metadata = { title: "Usuários" };
+
 /** Usuários: quem tem acesso, o que pode (resumo) e quem tem certa permissão (`?pode=`). Só com `usuarios:gerenciar`. */
 export default async function UsersPage({ searchParams }: { searchParams: Promise<{ pode?: string }> }) {
   const { user, member } = await pageSession();

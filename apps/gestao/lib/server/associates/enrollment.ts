@@ -139,19 +139,32 @@ export async function open(db: Db, groupId: string): Promise<OpenEnrollment[]> {
 }
 
 /** Situação do Controle de dados a gravar, pelo nome do item (itens que não existem ou não valem são ignorados). */
-export type ControlWrite = { item: string; status: ControlStatus; date: string; note: string | null };
+export type ControlWrite = {
+  item: string;
+  status: ControlStatus;
+  date: string;
+  note: string | null;
+  /** Validade própria (ATV); sem ela, vale a do item. */
+  validUntil?: string | null;
+};
 
-async function writeControls(sql: Tx, groupId: string, associateId: string, writes: ControlWrite[]) {
+/** `audience`: jovens têm o público "jovem", também no Pioneiro; voluntários (POP 03), "adulto". */
+export async function writeControls(
+  sql: Tx,
+  groupId: string,
+  associateId: string,
+  writes: ControlWrite[],
+  audience: "jovem" | "adulto" = "jovem",
+) {
   for (const write of writes) {
-    // jovens (o assistente é só deles) têm o público "jovem", também no Pioneiro
     const [item] = await sql`
       select i.id from public.control_items i
-      join public.control_item_audiences a on a.item_id = i.id and a.audience = 'jovem'
+      join public.control_item_audiences a on a.item_id = i.id and a.audience = ${audience}::public.control_audience
       where i.group_id = ${groupId} and i.active and lower(trim(i.name)) = lower(${write.item})
       order by i.position limit 1`;
     if (!item) continue;
     await sql`select public.control_status_set(${associateId}::uuid, ${item.id}::uuid,
-      ${write.status}::public.control_status, ${write.date}::date, null::date, ${write.note}, null::integer)`;
+      ${write.status}::public.control_status, ${write.date}::date, ${write.validUntil ?? null}::date, ${write.note}, null::integer)`;
   }
 }
 

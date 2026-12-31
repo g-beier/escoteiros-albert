@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import { cache } from "react";
 import { canReceiveDebts } from "@/lib/finance/access";
 import { notFound, redirect } from "next/navigation";
 import { PageBody, PageHeader } from "@geas/ui";
@@ -20,9 +22,20 @@ import * as associates from "@/lib/server/associates/associates";
 import * as controls from "@/lib/server/associates/controls";
 import * as enrollments from "@/lib/server/associates/enrollment";
 import { activePaymentMethods, fetchRegistrationSettings } from "@/lib/server/finance/registration";
-import { pageSession, permissionHolderNames } from "@/lib/server/session";
+import { getSession, pageSession, permissionHolderNames } from "@/lib/server/session";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Uma leitura por requisição, para o título e a página. */
+const loadEnrollment = cache(enrollments.get);
+const loadAssociate = cache(associates.get);
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const [{ id }, { member }] = await Promise.all([params, getSession()]);
+  const enrollment = member && UUID.test(id) ? await loadEnrollment(member.db, member.groupId, id) : null;
+  const associate = member && enrollment && (await loadAssociate(member.db, member.groupId, enrollment.associateId));
+  return { title: associate ? `${titleCasePt(associate.name)}: inscrição` : "Inscrição" };
+}
 
 /** Andamento de uma inscrição (ou efetivação): retomável; concluída, mostra o registro do que foi feito. */
 export default async function EnrollmentPage({
@@ -38,11 +51,11 @@ export default async function EnrollmentPage({
   if (!member.can("associados:ver-fichas")) redirect("/associados");
   if (!UUID.test(id)) notFound();
   const { db, groupId } = member;
-  const enrollment = await enrollments.get(db, groupId, id);
+  const enrollment = await loadEnrollment(db, groupId, id);
   if (!enrollment) notFound();
   const today = todayISO();
   const [profile, items, statuses, editors, financeContacts] = await Promise.all([
-    associates.get(db, groupId, enrollment.associateId),
+    loadAssociate(db, groupId, enrollment.associateId),
     controls.items(db, groupId),
     controls.statusesOf(db, enrollment.associateId),
     member.can("controle:editar") ? Promise.resolve([]) : permissionHolderNames(db, groupId, "controle:editar"),

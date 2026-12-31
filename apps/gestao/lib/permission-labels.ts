@@ -68,7 +68,7 @@ export const PERMISSION_GROUPS: { title: string; items: Partial<Record<Permissio
       "controle:ver": { label: "Ver o Controle de dados", help: "A situação dos itens de cada pessoa." },
       "controle:editar": {
         label: "Marcar o Controle de dados",
-        help: "Registrar e apagar a situação dos itens, inclusive os acessos removidos.",
+        help: "Registrar e excluir a situação dos itens, inclusive os acessos removidos.",
       },
       "controle:configurar": { label: "Configurar o Controle de dados", help: "Itens, validades e instruções." },
     },
@@ -90,19 +90,35 @@ export const PERMISSION_GROUPS: { title: string; items: Partial<Record<Permissio
   {
     title: "Ações",
     items: {
-      "acoes:ver": { label: "Ver as Ações", help: "Calendário, acompanhamento e relatórios." },
+      "acoes:ver": { label: "Ver as Ações", help: "Calendário, acompanhamento, relatórios e comentários." },
       "acoes:marcar-minhas": {
         label: "Marcar as próprias",
         help: "As ações e os eventos pelos quais a pessoa responde.",
       },
       "acoes:marcar-todas": { label: "Marcar todas", help: "De qualquer responsável, e se o evento aconteceu." },
-      "acoes:criar": { label: "Criar", help: "Criar ações e eventos e mudar os que criou ou responde." },
-      "acoes:editar-acoes": { label: "Mudar qualquer ação", help: "Mudar e excluir as de todos." },
-      "acoes:editar-eventos": { label: "Mudar qualquer evento", help: "Mudar e excluir os de todos." },
-      "acoes:revisar-acoes": { label: "Revisar", help: "Sem esta, o que a pessoa grava fica para revisar." },
+      "acoes:criar": {
+        label: "Criar",
+        help: "Com o ano em rascunho: criar ações e eventos e mudar os que criou ou responde.",
+      },
+      "acoes:editar-acoes": {
+        label: "Mudar qualquer ação",
+        help: "Mudar e excluir as de todos e, com o ano aprovado, criar e cancelar.",
+      },
+      "acoes:editar-eventos": {
+        label: "Mudar qualquer evento",
+        help: "Mudar e excluir os de todos e, com o ano aprovado, criar, duplicar e cancelar.",
+      },
+      "acoes:revisar-acoes": {
+        label: "Revisar",
+        help: "Aprovar, reabrir e encerrar o ano. Sem esta, o que a pessoa grava fica para revisar.",
+      },
       "acoes:planejar": {
         label: "Planejar o ano",
-        help: "Plano, supersábados, local dos sábados e seção de serviço.",
+        help: "Plano do ano, supersábados, local dos sábados, seção de serviço, indicadores e o Plano de Grupo em rascunho.",
+      },
+      "acoes:corrigir-plano-de-grupo": {
+        label: "Corrigir o Plano de Grupo aprovado",
+        help: "Mudar indicadores, diagnóstico e metas depois da aprovação. O que muda fica sinalizado.",
       },
       "acoes:configurar": { label: "Configurar", help: "Áreas, órgãos, cores e ordem." },
     },

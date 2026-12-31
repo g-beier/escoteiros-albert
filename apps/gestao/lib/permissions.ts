@@ -52,6 +52,7 @@ export const PERMISSIONS = {
   "acoes:editar-eventos": { requires: ["acoes:criar"] },
   "acoes:revisar-acoes": { requires: ["acoes:ver"] },
   "acoes:planejar": { requires: ["acoes:ver"] },
+  "acoes:corrigir-plano-de-grupo": { requires: ["acoes:planejar"] },
   "acoes:configurar": { requires: ["acoes:ver"] },
   "espacos:reservar-para-todos": {},
   "espacos:confirmar-reservas": {},

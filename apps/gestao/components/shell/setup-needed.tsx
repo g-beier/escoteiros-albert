@@ -16,12 +16,6 @@ export function SetupNeeded({ email }: { email: string }) {
           Você entrou como <strong className="text-foreground">{email}</strong>, mas este e-mail não tem acesso ao
           grupo. Se usa outro e-mail Google, saia e entre com ele; senão, peça a um administrador do Gestão para liberar
           este em Usuários.
-          {process.env.NODE_ENV !== "production" && (
-            <>
-              {" "}
-              Banco local sem grupo: rode <code>npm run infra:reset</code> (cria o grupo e o administrador).
-            </>
-          )}
         </>
       }
       actions={

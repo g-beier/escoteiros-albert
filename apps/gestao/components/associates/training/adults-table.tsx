@@ -60,9 +60,9 @@ export function AdultsTable({
 
   async function remove(adult: TrainingAdult) {
     const confirmed = await confirmAction({
-      title: `Apagar os registros de ${upperCaseName(adult.name)}?`,
-      description: "APF, situação formativa e necessidades são apagados. A participação em cursos continua.",
-      confirmLabel: "Apagar",
+      title: `Excluir os registros de ${upperCaseName(adult.name)}?`,
+      description: "APF, situação formativa e necessidades são excluídos. A participação em cursos continua.",
+      confirmLabel: "Excluir",
       destructive: true,
     });
     if (!confirmed) return;
@@ -258,7 +258,7 @@ export function AdultsTable({
                               [{ label: "Abrir ficha", href: `/associados/${adult.id}` }],
                               [
                                 adult.registered && {
-                                  label: "Apagar registros do plano…",
+                                  label: "Excluir registros do plano…",
                                   destructive: true,
                                   onSelect: () => void remove(adult),
                                 },

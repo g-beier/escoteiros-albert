@@ -73,9 +73,9 @@ export async function importFiles(
       if (read.error || !read.file)
         throw new InputError(read.error ?? `${name}: não foi possível ler. Confira se é um CSV do contrato.`);
       const spec = fileSpec(read.file.kind);
-      if (!imports.canImport(member, spec.module))
+      if (!imports.canImportFile(member, read.file.kind))
         throw new InputError(
-          `${name}: só ${spec.module === "financeiro" ? "administradores" : "editores"} ${spec.module === "acoes" ? "das" : "do"} ${MODULE_NAMES[spec.module]} importam ${spec.file}.`,
+          `${name}: você não tem as permissões para importar ${spec.file} (${MODULE_NAMES[spec.module]}).`,
         );
       files.push(read.file);
     }

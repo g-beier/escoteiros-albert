@@ -1,0 +1,98 @@
+---
+/**
+ * O 404 escrito com as peças do MIV, o mesmo desenho da tela 404 do Gestão
+ * (apps/gestao/components/shell/brand-mosaic.tsx): algarismos em malha de 3 × 5, duas peças caídas no chão e o
+ * lugar delas tracejado. Decorativo: o título da página diz o que houve.
+ */
+interface Props {
+  class?: string;
+}
+
+const { class: className = '' } = Astro.props;
+
+const U = 10;
+const FLOOR = 6.6 * U;
+const WIDTH = 11 * U;
+const COLORS = ['fill-purple', 'fill-green', 'fill-orange', 'fill-yellow'];
+const CORNERS = ['tl', 'tr', 'br', 'bl'];
+
+// `S` quadrado; `Q` + canto arredondado; `T` + canto do ângulo reto; `.` vazio
+const FOUR = ['S . S', 'S . S', 'Qbl S S', '. . S', '. . S'];
+const ZERO = ['Qtl S Qtr', 'S . S', 'S . S', 'S . S', 'Qbl S Qbr'];
+
+const TRIANGLE: Record<string, number> = { tr: 0, br: 90, bl: 180, tl: 270 };
+const QUARTER: Record<string, number> = { br: 0, bl: 90, tl: 180, tr: 270 };
+
+function shape(cell: string, color: number) {
+  const corner = cell.slice(1);
+  const fill = COLORS[color % 4];
+  if (cell[0] === 'S') return { d: 'M-.2-.2H10.2V10.2H-.2Z', turn: 0, fill };
+  if (cell[0] === 'T') return { d: 'M0 0H10V10Z', turn: TRIANGLE[corner], fill };
+  return { d: 'M0 0H10A10 10 0 0 1 0 10Z', turn: QUARTER[corner], fill };
+}
+
+/** Peça da malha: nenhuma vizinha da mesma cor; boa parte dos quadrados leva outra forma por cima. */
+function piece(cell: string, digit: number, col: number, row: number) {
+  const base = (digit * 5 + col + row * 2) % 4;
+  const layers = [shape(cell, base)];
+  const h = (digit * 13 + col * 7 + row * 11 + col * row) % 9;
+  if (cell === 'S' && h >= 3)
+    layers.push(shape(`${h < 6 ? 'T' : 'Q'}${CORNERS[(col + row * 3 + digit) % 4]}`, base + 1 + (h % 3)));
+  return layers;
+}
+
+const FALLS = [
+  { digit: 1, col: 2, row: 1, x: 3.7, tilt: -9 },
+  { digit: 2, col: 0, row: 1, x: 8.2, tilt: 14 },
+];
+
+const placed: { layers: ReturnType<typeof piece>; transform: string }[] = [];
+const holes: { x: number; y: number }[] = [];
+[FOUR, ZERO, FOUR].forEach((rows, digit) =>
+  rows.forEach((cells, row) =>
+    cells.split(' ').forEach((cell, col) => {
+      if (cell === '.') return;
+      const x = digit * 4 * U + col * U;
+      const y = row * U;
+      if (FALLS.some((fall) => fall.digit === digit && fall.col === col && fall.row === row)) holes.push({ x, y });
+      else placed.push({ layers: piece(cell, digit, col, row), transform: `translate(${x} ${y})` });
+    })
+  )
+);
+for (const fall of FALLS)
+  placed.push({
+    layers: piece('S', fall.digit, fall.col, fall.row),
+    transform: `translate(${fall.x * U} ${FLOOR - U}) rotate(${fall.tilt} ${U / 2} ${U})`,
+  });
+placed.push(
+  { layers: [shape('Tbl', 3)], transform: `translate(${0.4 * U} ${FLOOR - U})` },
+  { layers: [shape('Qbr', 0)], transform: `translate(${5.6 * U} ${FLOOR - U}) rotate(-4 ${U / 2} ${U})` }
+);
+---
+
+<svg viewBox={`0 0 ${WIDTH} ${FLOOR + 0.6}`} class:list={['h-auto overflow-visible', className]} aria-hidden="true">
+  {
+    holes.map(({ x, y }) => (
+      <rect
+        x={x + 0.4}
+        y={y + 0.4}
+        width={U - 0.8}
+        height={U - 0.8}
+        rx="0.6"
+        class="fill-none stroke-gray-300"
+        stroke-width="0.6"
+        stroke-dasharray="1.5 1.1"
+      />
+    ))
+  }
+  <line x1="0" x2={WIDTH} y1={FLOOR + 0.3} y2={FLOOR + 0.3} class="stroke-gray-200" stroke-width="0.6"></line>
+  {
+    placed.map(({ layers, transform }) => (
+      <g transform={transform}>
+        {layers.map(({ d, turn, fill }) => (
+          <path d={d} transform={turn ? `rotate(${turn} ${U / 2} ${U / 2})` : undefined} class={fill} />
+        ))}
+      </g>
+    ))
+  }
+</svg>

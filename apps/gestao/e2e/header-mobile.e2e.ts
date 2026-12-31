@@ -9,7 +9,7 @@ for (const width of [320, 360, 390, 481]) {
       await page.goto(path);
       const header = page.locator("header.geas-header");
       const controls = header.locator(
-        ".geas-brand__logo, .geas-header__title, .geas-header__search, .geas-header__quick, .geas-menu__button",
+        ".geas-brand__logo, .geas-header__title, .geas-header__search, .geas-header__quick, .geas-notices__button, .geas-menu__button",
       );
       for (const control of await controls.all()) {
         if (!(await control.isVisible())) continue;

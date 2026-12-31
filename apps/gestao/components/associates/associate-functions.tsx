@@ -164,7 +164,7 @@ export function AssociateFunctions({
               footerStart={
                 <>
                   <Button type="button" variant="destructive" onClick={() => setOpen({ kind: "apagar", fn: open.fn })}>
-                    Apagar
+                    Excluir
                   </Button>
                   {!open.fn.ended_on && (
                     <Button type="button" variant="outline" onClick={() => setOpen({ kind: "encerrar", fn: open.fn })}>
@@ -202,14 +202,14 @@ export function AssociateFunctions({
               <ActionDialog
                 open={open.kind === "apagar"}
                 onOpenChange={close}
-                title={`Apagar ${label(open.fn)}?`}
+                title={`Excluir ${label(open.fn)}?`}
                 action={deleteFunction}
-                submitLabel="Apagar"
+                submitLabel="Excluir"
                 destructive
                 hidden={{ functionId: open.fn.id }}
                 description="Use só para corrigir um lançamento errado; para registrar que a função acabou, encerre."
               >
-                <span className="sr-only">Confirme para apagar.</span>
+                <span className="sr-only">Confirme para excluir.</span>
               </ActionDialog>
             </>
           )}
@@ -238,7 +238,7 @@ function FunctionDialog({
   today: string;
   hidden: Record<string, string>;
   fn?: AssociateFunction;
-  /** Na edição: Apagar e Encerrar, que trocam para os diálogos de confirmação. */
+  /** Na edição: Excluir e Encerrar, que trocam para os diálogos de confirmação. */
   footerStart?: ReactNode;
 }) {
   const [kind, setKind] = useState<string>(fn?.kind ?? "escotista");

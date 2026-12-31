@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { cookies } from "next/headers";
 import { IconPrinter } from "@tabler/icons-react";
 import { EmptyState } from "@geas/ui/components/empty-state";
-import { PageBody, PageHeader, SectionTabs } from "@geas/ui";
+import { PageBody, PageHeader } from "@geas/ui";
 import { buttonVariants } from "@geas/ui/components/button";
 import { Link } from "@geas/ui/components/link";
 import { SetupNeeded } from "@/components/shell/setup-needed";
@@ -10,7 +10,7 @@ import { AppHeader } from "@/components/tasks/app-header";
 import { NewTaskButton } from "@/components/tasks/new-task-button";
 import { NoPlan } from "@/components/tasks/no-plan";
 import { FilterBar } from "@geas/ui/components/filter-bar";
-import { QueryToggle } from "@/components/shell/query-filters";
+import { QueryChoice, QueryToggle } from "@/components/shell/query-filters";
 import { PlanSelect } from "@/components/tasks/plan-select";
 import { PreparationToggle } from "@/components/tasks/preparation-toggle";
 import { TimelineAgenda } from "@/components/tasks/timeline-agenda";
@@ -19,7 +19,7 @@ import { FoldAllButton, TimelineFold } from "@/components/tasks/timeline-fold";
 import { TimelineLegend } from "@/components/tasks/timeline-legend";
 import { TimelineRuler } from "@/components/tasks/timeline-ruler";
 import { TimelineScroll, TimelineTodayButton } from "@/components/tasks/timeline-scroll";
-import { TimelineTracking } from "@/components/tasks/timeline-tracking";
+import { TrackingDialog } from "@/components/tasks/tracking-dialog";
 import { Timeline } from "@/components/tasks/timeline";
 import { pageSession } from "@/lib/server/session";
 import * as catalog from "@/lib/server/tasks/catalog";
@@ -40,8 +40,10 @@ import { saturdaysNearHolidays } from "@/lib/tasks/holidays";
 import { addDays } from "@/lib/tasks/dates";
 import { sectionFill } from "@/lib/tasks/labels";
 import { indexChecks, taskState } from "@/lib/tasks/periods";
-import { canEditEvent } from "@/lib/tasks/access";
+import { canCancelEvent, canEditEvent, formAccess, lockedYearNote } from "@/lib/tasks/access";
 import { CALENDAR_FOLDED, CALENDAR_PREPARATION, viewList } from "@/lib/view-cookies";
+
+export const metadata = { title: "Calendário" };
 
 type Period = "ano" | "1s" | "2s";
 
@@ -70,16 +72,6 @@ export default async function TimelinePage({
     <PageHeader
       title={ctx.plan ? `Calendário – ${ctx.plan.title}` : "Calendário"}
       crumbs={[{ label: "Ações", href: "/acoes" }, { label: "Calendário" }]}
-      tabs={
-        <SectionTabs
-          label="Período"
-          tabs={[
-            { href: query({ periodo: undefined }), label: "Ano", active: period === "ano" },
-            { href: query({ periodo: "1s" }), label: "1º semestre", active: period === "1s" },
-            { href: query({ periodo: "2s" }), label: "2º semestre", active: period === "2s" },
-          ]}
-        />
-      }
       actions={
         ctx.plan ? (
           <>
@@ -96,9 +88,14 @@ export default async function TimelinePage({
           </>
         ) : undefined
       }
-      description="Eventos e ações do ano, semana a semana. Selecione um evento para ver os detalhes."
+      description={[
+        "Eventos e ações do ano, semana a semana. Selecione um evento para ver os detalhes.",
+        ctx.plan && lockedYearNote(member, ctx.plan),
+      ]
+        .filter(Boolean)
+        .join(" ")}
     >
-      {/* a legenda e os controles numa linha só */}
+      {/* o recorte do ano, a legenda e os controles numa linha só */}
       <FilterBar
         end={
           <>
@@ -108,6 +105,17 @@ export default async function TimelinePage({
           </>
         }
       >
+        {ctx.plan && (
+          <QueryChoice
+            param="periodo"
+            label="Período"
+            options={[
+              { value: "ano", label: "Ano" },
+              { value: "1s", label: "1º semestre" },
+              { value: "2s", label: "2º semestre" },
+            ]}
+          />
+        )}
         {ctx.plan && <TimelineLegend preparation={!hidePreparation} className="max-md:hidden" />}
       </FilterBar>
     </PageHeader>
@@ -161,9 +169,11 @@ export default async function TimelinePage({
     hidePreparation,
   });
   const sectionName = new Map(ctx.sections.map((s) => [s.id, s.name]));
-  // a janela "Acompanhar ação" pede o cartão ao abrir (loadTrackingCard): a página não leva os cartões
+  // a janela "Acompanhar ação" pede o cartão ao abrir (loadTrackingCards): a página não leva os cartões
   const editableIds = events
-    .filter((e) => canEditEvent(member, { mine: mineEvents.has(e.id), createdBy: e.createdBy }))
+    .filter((e) =>
+      canEditEvent(member, { mine: mineEvents.has(e.id), createdBy: e.createdBy, planStatus: e.planStatus }),
+    )
     .map((e) => e.id);
   const context = {
     plan,
@@ -174,7 +184,8 @@ export default async function TimelinePage({
     organizers: ctx.organizers,
     today: ctx.today,
     superSaturdays: ctx.superSaturdays,
-    canManagePlan: member.can("acoes:planejar"),
+    origins: ctx.origins,
+    ...formAccess(member, plan.status),
   };
   const todayColumn = columnOf(columns, ctx.today);
   // linhas que se recolhem: os órgãos e as ações do mês
@@ -186,14 +197,14 @@ export default async function TimelinePage({
     <TimelineScroll key={`${plan.year}-${period}`} year={plan.year} period={period}>
       <TimelineFold initial={viewList(jar.get(CALENDAR_FOLDED.name)?.value)}>
         {/* isolate: as camadas do cabeçalho e da grade não passam por cima dos diálogos e menus */}
-        <div className="isolate w-max min-w-full">
+        <div data-scrim-root className="isolate w-max min-w-full">
           <div className="sticky left-0 z-[60] w-[100cqw] [&>.geas-header]:static">
             <AppHeader current="/acoes/calendario" member={member} />
           </div>
           <PageBody>
             <div className="sticky left-4 w-[calc(100cqw-2rem)]">
               {header(
-                member.can("acoes:criar") && <NewTaskButton context={context} defaultKind="evento" />,
+                <NewTaskButton context={context} defaultKind="evento" />,
                 foldable.length > 0 && (
                   <div className="flex gap-2 max-md:hidden">
                     {todayColumn !== null && <TimelineTodayButton />}
@@ -204,11 +215,16 @@ export default async function TimelinePage({
             </div>
             {rows.length === 0 && notes.size === 0 ? (
               <div className="surface">
-                <EmptyState title="Nenhum evento ou ação no período." />
+                <EmptyState art="start" title="Nenhum evento ou ação no período." />
               </div>
             ) : (
-              <TimelineTracking context={context} userId={member.user.id}>
-                <TimelineCards context={context} year={plan.year} editableIds={editableIds}>
+              <TrackingDialog context={context} userId={member.user.id}>
+                <TimelineCards
+                  context={context}
+                  year={plan.year}
+                  editableIds={editableIds}
+                  canCancel={canCancelEvent(member, plan.status)}
+                >
                   <div className="sticky left-4 w-[calc(100cqw-2rem)] md:hidden">
                     <TimelineAgenda
                       months={agendaMonths(columns, rows, months, notes)}
@@ -235,7 +251,7 @@ export default async function TimelinePage({
                       today={ctx.today}
                       notes={notes}
                       editPlan={
-                        member.can("acoes:planejar")
+                        context.canManagePlan
                           ? {
                               planId: plan.id,
                               sections: ctx.sections,
@@ -245,7 +261,7 @@ export default async function TimelinePage({
                     />
                   </div>
                 </TimelineCards>
-              </TimelineTracking>
+              </TrackingDialog>
             )}
           </PageBody>
         </div>

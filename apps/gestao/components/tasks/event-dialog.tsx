@@ -18,13 +18,17 @@ import {
   MultiPicker,
   PendingToggle,
   responsibleOptions,
+  ReviewedToggle,
 } from "@/components/tasks/fields";
+import { OriginField } from "@/components/tasks/origin-field";
 import type { TaskFormContext } from "@/components/tasks/task-dialog";
 import { ColorSwatches } from "@geas/ui/components/color-swatches";
 import { addMonths, monthName, monthOf, weekday } from "@/lib/tasks/dates";
+import { TaskTitleField } from "@/components/tasks/task-title-field";
 import { isKnownHoliday } from "@/lib/tasks/holidays";
-import { originsInput, scouterBranches, sectionFill, taskFill } from "@/lib/tasks/labels";
+import { eventFill, parseOrigins, scouterBranches, sectionFill, taskFill } from "@/lib/tasks/labels";
 import {
+  EVENT_COLORS,
   DEFAULT_LEAD_MONTHS,
   type EventPendingField,
   PART_MODES,
@@ -70,6 +74,7 @@ export function EventDialog({
       hidden={{}}
       validate={eventIssues}
       marksRequired
+      footerStart={context.canReview && (event?.toReview || task?.toReview) && <ReviewedToggle />}
     >
       <EventFields
         context={context}
@@ -165,7 +170,7 @@ export function EventFields({
     };
   });
   const automaticFill = ownerColors.length
-    ? taskFill(ownerColors, branchOf, scouterBranches(adults, sections))
+    ? eventFill(taskFill(ownerColors, branchOf, scouterBranches(adults, sections)))
     : sectionFill(event?.sectionIds[0] ? branchOf(event.sectionIds[0]) : null);
   const [more, setMore] = useState(
     (event?.pendingFields.some((f) => f !== "data") ?? false) ||
@@ -298,7 +303,7 @@ export function EventFields({
           id={id("super")}
           day={shownStart}
           months={context.superSaturdays ?? {}}
-          canEdit={context.canManagePlan ?? false}
+          canEdit={context.canManagePlan}
         />
       )}
       <input type="hidden" name="holidayField" value="on" />
@@ -356,13 +361,11 @@ export function EventFields({
             hint="Este nome aparece na lista de ações."
             className="sm:col-span-2"
           >
-            <Input
+            <TaskTitleField
               id={id("followTitle")}
               name="followTitle"
               defaultValue={task?.title ?? (external ? event?.title : "")}
               placeholder={external ? "Acompanhamento das inscrições" : "Preparação do evento"}
-              maxLength={160}
-              required
             />
           </Field>
           <Field
@@ -408,14 +411,11 @@ export function EventFields({
               required
             />
           </Field>
-          <Field id={id("origins")} name="origins" label="Origem" hint="Indicadores (059), calendário ou documento.">
-            <Input
-              id={id("origins")}
-              name="origins"
-              defaultValue={task ? originsInput(task.origins) : ""}
-              placeholder="Ex.: calendário"
-            />
-          </Field>
+          <OriginField
+            id={id("origins")}
+            choices={context.origins}
+            value={task ? task.origins : parseOrigins(context.defaultOrigins ?? "")}
+          />
           <Field
             id={id("eventDateLabel")}
             name="eventDateLabel"
@@ -504,6 +504,7 @@ export function EventFields({
             className="sm:col-span-2"
             value={color}
             onChange={setColor}
+            colors={EVENT_COLORS}
             automatic={{ label: "Do responsável", fill: automaticFill }}
           />
           <CheckList

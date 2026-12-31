@@ -105,6 +105,7 @@ export function MonthBoard({
                   canReview={canReview}
                   showPlan={Boolean(plans && plans.length > 1)}
                   showOpen={showOpen}
+                  compactClosed={showOpen}
                   onEdit={() => setEditing(card.task)}
                   onDelete={removing ? undefined : () => onDelete(card.task)}
                 />

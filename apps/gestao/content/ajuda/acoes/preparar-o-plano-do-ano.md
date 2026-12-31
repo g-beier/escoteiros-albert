@@ -2,7 +2,7 @@
 title: Preparar o plano do ano
 summary: Crie o Programa de Grupo do próximo ano, escale as seções de serviço e confira áreas e órgãos.
 module: acoes
-order: 7
+order: 8
 ---
 
 O plano reúne as ações de um ano. Ele é criado em [**Configurações › Plano do ano**](/acoes/configuracoes/plano). Só altera quem tem a permissão **Planejar o ano**.
@@ -11,11 +11,14 @@ O plano reúne as ações de um ano. Ele é criado em [**Configurações › Pla
 
 1. Clique em **Novo plano**.
 2. Informe o **Ano**. Se deixar o **Nome** em branco, ele será "Programa de Grupo" e o ano.
-3. Em **Situação**, deixe **Rascunho** enquanto o plano está sendo montado.
-4. Em **Acompanhar a partir de**, informe quando as ações começam a ser acompanhadas. Se a preparação começa no fim do ano anterior, use uma data desse período.
-5. Clique em **Criar o plano**.
+3. Em **Acompanhar a partir de**, informe quando as ações começam a ser acompanhadas. Se a preparação começa no fim do ano anterior, use uma data desse período.
+4. Clique em **Criar o plano**.
 
-Quando o plano começar a valer, mude a **Situação** para **Em execução** e clique em **Salvar o plano**. No fim do ano, mude para **Encerrado**.
+O ano começa em **Rascunho**. A situação vale para as ações, os eventos e o Plano de Grupo, e muda só na tela do [Plano de Grupo](montar-o-plano-de-grupo.md#aprovar-e-corrigir-depois):
+
+- **Rascunho:** quem pode criar ações e eventos monta o ano.
+- **Aprovado:** só a coordenação das Ações cria e altera. Os responsáveis continuam marcando.
+- **Encerrado:** o ano fica para consulta. Nada muda, nem as marcas.
 
 ## Escalar as seções de serviço
 
@@ -48,5 +51,7 @@ Os órgãos são quem promove os eventos: o grupo, o distrito, a região. Cada u
 3. Arraste pela alça para mudar a ordem das linhas.
 
 ## Preencher o plano
+
+Para começar pelo que já existia, [traga ações e eventos do ano anterior](encerrar-o-ano.md#trazer-para-o-ano-seguinte).
 
 Com o plano criado, [cadastre os eventos](cadastrar-um-evento.md) e [as ações](cadastrar-uma-acao.md). Para trazer muitos de uma vez, veja [como importar dados](../geral/importar-e-exportar-dados.md).

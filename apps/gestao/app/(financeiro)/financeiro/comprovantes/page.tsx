@@ -15,7 +15,7 @@ import * as receipts from "@/lib/server/finance/receipts";
 import { pageMember } from "@/lib/server/session";
 import { notFound } from "next/navigation";
 
-export const metadata = { title: "Comprovantes · GEAS Financeiro" };
+export const metadata = { title: "Comprovantes" };
 
 /**
  * Recibos do ano (`?ano=`): de doação (emitidos em lançamentos de receita) e de pagamento (em despesas), cada tipo com a

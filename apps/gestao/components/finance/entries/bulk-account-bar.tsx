@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition, type ReactNode } from "react";
+import { ATTACHMENTS_ENABLED } from "@/lib/features";
 import { toast } from "sonner";
 import {
   IconArrowsExchange,
@@ -621,8 +622,10 @@ export function BulkSplitBar({
         description={
           <>
             Cada rateio marcado vira um lançamento próprio, com a data, o nome, a conta e a forma do lançamento de
-            origem. O documento permanece no rateio. Se todos os rateios de um lançamento forem marcados, o primeiro
-            fica no original. Lançamento conciliado não muda.
+            origem. O documento permanece no rateio.
+            {ATTACHMENTS_ENABLED && " O anexo do rateio vai com ele; o comum a todos os rateios fica no original."} Se
+            todos os rateios de um lançamento forem marcados, o primeiro fica no original. Lançamento conciliado não
+            muda.
           </>
         }
       >

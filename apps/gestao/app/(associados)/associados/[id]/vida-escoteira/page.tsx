@@ -1,3 +1,6 @@
+import type { Metadata } from "next";
+import { cache } from "react";
+import { titleCasePt } from "@geas/ui/lib/text";
 import { notFound } from "next/navigation";
 import { PageBody } from "@geas/ui";
 import { SectionBody, SectionCard, SectionHeader } from "@geas/ui/components/section-card";
@@ -31,7 +34,17 @@ import * as associates from "@/lib/server/associates/associates";
 import * as functionsData from "@/lib/server/associates/functions";
 import * as life from "@/lib/server/associates/scout-life";
 import { hasRecord } from "@/lib/associates/access";
-import { pageSession } from "@/lib/server/session";
+import { getSession, pageSession } from "@/lib/server/session";
+
+/** Uma leitura por requisição, para o título e a página. */
+const loadAssociate = cache(associates.get);
+
+/** Aba do navegador com o nome da pessoa: várias fichas abertas ficam identificáveis. */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const [{ id }, { member }] = await Promise.all([params, getSession()]);
+  const associate = member && /^[0-9a-f-]{36}$/i.test(id) ? await loadAssociate(member.db, member.groupId, id) : null;
+  return { title: associate ? `${titleCasePt(associate.name)}: vida escoteira` : "Vida escoteira" };
+}
 
 /**
  * Vida escoteira de um associado: resumo (barra, anos, estrelas por ramo), avisos (estrela a entregar, vigente diferente
@@ -44,7 +57,7 @@ export default async function LifePage({ params }: { params: Promise<{ id: strin
   if (!member) return <SetupNeeded email={user.email} />;
   const { db, groupId } = member;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const associate = await associates.get(db, groupId, id);
+  const associate = await loadAssociate(db, groupId, id);
   if (!associate || !hasRecord(associate)) notFound();
 
   const [{ moves, movements }, functions, data] = await Promise.all([

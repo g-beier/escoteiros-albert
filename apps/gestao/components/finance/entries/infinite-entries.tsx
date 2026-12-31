@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { loadEntryPage } from "@/app/actions";
-import { LedgerCards, LedgerTable, SplitCards, SplitTable } from "@/components/finance/entry-tables";
+import { LedgerCards, LedgerTable, selectionOf, SplitCards, SplitTable } from "@/components/finance/entry-tables";
 import { Button } from "@geas/ui/components/button";
-import { useEntryListVersion, useEntryOverrides } from "@/components/finance/entries/entry-editor";
+import { useEntryListOrder, useEntryListVersion, useEntryOverrides } from "@/components/finance/entries/entry-editor";
 import { PAGE_SIZE, type EntryPage, type SplitRow, type LedgerRow } from "@/lib/finance/entry-rows";
 import type { EntrySort, SortOrder } from "@/lib/finance/filters";
 import { cn } from "@geas/ui/lib/utils";
@@ -163,6 +163,8 @@ export function InfiniteEntries({
         };
       });
   }, [pages, overrides]);
+
+  useEntryListOrder(useMemo(() => rows.map(selectionOf), [rows]));
 
   const narrow = useNarrow();
 

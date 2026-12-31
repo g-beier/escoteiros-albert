@@ -49,13 +49,16 @@ Depois de importar, a tela abre a conciliação no período do arquivo.
 4. Para cada linha que sobrar, escolha à direita:
    - **Vincular a um lançamento**: o par sugerido já vem marcado; confira e clique em **Vincular**. Dá para marcar
      vários lançamentos, desde que a soma seja igual à da linha, e buscar outros por nome ou valor. Se a sugestão
-     estiver errada, **Não é este** a descarta.
+     estiver errada, **Não é este** a descarta. Os dados do banco são os que valem: o lançamento fica com a **data** e a
+     **conta** do extrato, e a tela mostra o que muda. No **Nome do lançamento**, escolha o do Gestão, o do extrato ou
+     escreva outro.
    - **Criar lançamento**: confira o nome, a forma de pagamento e a rubrica. Para dividir entre rubricas ou indicar o
      associado, use **Abrir formulário completo**.
    - **Ignorar**: quando a linha não é um movimento de verdade (transferência entre contas próprias, estorno que se
      anula, linha duplicada).
-5. Várias linhas de uma vez: marque as caixas à esquerda. O painel passa a valer para todas: vincular a um lançamento só
-   (a soma precisa bater), criar um lançamento para cada uma, ou ignorar.
+5. Várias linhas de uma vez: marque as caixas à esquerda. A do topo marca todas; com Shift, um clique marca todas até
+   ali. O painel passa a valer para todas: criar um lançamento para cada uma, vincular a um lançamento só (a soma
+   precisa bater) ou ignorar. Se alguma já parecer ter lançamento, a tela avisa antes de criar e oferece desmarcá-la.
 6. Em **Lançamentos sem linha no extrato** está o que foi lançado e não apareceu no banco. Pagou em dinheiro? **Não
    passa pelo banco**. Conta errada? No **⋯**, **Trocar conta…**.
 7. Lançamentos **Sem conta (A definir)** podem ser vinculados a qualquer conta: ao vincular, passam para ela.
@@ -69,10 +72,10 @@ valor, as linhas abertas mostram de onde ele vem.
 
 ## Problemas comuns
 
-| Situação                                           | O que fazer                                                                                     |
-| -------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| “Ainda não dá para conferir o saldo deste período” | Falta o saldo inicial: cadastre-o em **Configurações › Contas**, ou importe o extrato anterior. |
-| Importei o arquivo na conta errada                 | Em **Importar extrato**, na lista **Importações recentes**, use **Desfazer**.                   |
-| Uma linha antiga “não veio neste arquivo”          | Acontece com extrato parcial. Deixe como está, ou marque para ignorá-la ao importar.            |
-| Vinculei o par errado                              | Em **Resolvidas**, abra a linha e use **Desfazer vínculo**.                                     |
-| Ignorei uma linha por engano                       | Em **Resolvidas**, abra a linha e use **Reabrir**.                                              |
+| Situação                                           | O que fazer                                                                                        |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| “Ainda não dá para conferir o saldo deste período” | Falta o saldo inicial: cadastre-o em **Configurações › Contas**, ou importe o extrato anterior.    |
+| Importei o arquivo na conta errada                 | Em **Importar extrato**, na lista **Importações recentes**, use **Desfazer**.                      |
+| Uma linha antiga “não veio neste arquivo”          | Acontece com extrato parcial. Deixe como está, ou marque para ignorá-la ao importar.               |
+| Vinculei o par errado                              | Em **Resolvidas**, abra a linha e use **Desfazer vínculo**: data, conta e nome voltam ao que eram. |
+| Ignorei uma linha por engano                       | Em **Resolvidas**, abra a linha e use **Reabrir**.                                                 |

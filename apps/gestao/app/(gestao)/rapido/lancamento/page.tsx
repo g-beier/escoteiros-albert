@@ -11,6 +11,8 @@ import { entryCatalogs } from "@/lib/server/finance/registry";
 import { ATTACHMENTS_ENABLED } from "@/lib/features";
 import { pageSession } from "@/lib/server/session";
 
+export const metadata = { title: "Lançamento rápido" };
+
 /** Lançamento pelo registro rápido: receita ou despesa (sem rubrica) e o comprovante; quem revisa classifica e completa. */
 export default async function QuickEntry() {
   const { user, member } = await pageSession();

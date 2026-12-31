@@ -8,7 +8,7 @@ select public.admin_link_member_associate(:'gid_a', '00000000-0000-0000-0000-000
 select id as da from public.task_areas where group_id = :'gid_a' and short = 'DA' \gset
 select id as df from public.task_areas where group_id = :'gid_a' and short = 'DF' \gset
 select id as board from public.task_areas where group_id = :'gid_a' and short = 'Diretoria' \gset
-select id as leaders from public.task_areas where group_id = :'gid_a' and short = 'chefias' \gset
+select id as leaders from public.task_areas where group_id = :'gid_a' and short = 'Chefias' \gset
 select id as scouts from public.task_areas where group_id = :'gid_a' and short = 'Escotistas' \gset
 select public.create_section(:'gid_a', 'escoteiro', 'Tropa do teste') as section_id \gset
 select id as section_area from public.task_areas where group_id = :'gid_a' and section_id = :'section_id' \gset

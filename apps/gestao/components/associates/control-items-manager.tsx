@@ -486,7 +486,7 @@ function ItemForm({
             </div>
             {removed.length > 0 && (
               <p role="status" className="m-0 text-xs text-destructive">
-                Ao salvar, as situações de {removed.map((a) => audienceNames[a]).join(" e ")} neste item serão apagadas
+                Ao salvar, as situações de {removed.map((a) => audienceNames[a]).join(" e ")} neste item serão excluídas
                 (menos as “a remover”).
               </p>
             )}

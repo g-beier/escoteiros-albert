@@ -8,6 +8,8 @@ import { pageSession } from "@/lib/server/session";
 import { permittedSettings } from "@/lib/tasks/access";
 import * as catalog from "@/lib/server/tasks/catalog";
 
+export const metadata = { title: "Configurações: áreas" };
+
 export default async function AreasSettingsPage() {
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;

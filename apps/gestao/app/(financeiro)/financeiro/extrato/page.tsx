@@ -21,6 +21,7 @@ import {
   monthWindow,
   parsePeriod,
   reconciliationHref,
+  statementUndo,
   suggestMatches,
   type OpenEntry,
 } from "@/lib/finance/reconciliation";
@@ -34,7 +35,7 @@ import type { CategoryItem } from "@/lib/finance/categories";
 import { PLACEHOLDER_ACCOUNT_NAME } from "@/lib/finance/accounts";
 import { todayISO } from "@/lib/associates/model";
 
-export const metadata = { title: "Extrato · GEAS Financeiro" };
+export const metadata = { title: "Extrato" };
 
 type RawParams = Record<string, string | string[] | undefined>;
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value)?.trim() || undefined;
@@ -178,6 +179,7 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
         date: link.entry_date,
         totalCents: Number(link.entry_total_cents),
         name: link.entry_name,
+        before: statementUndo(link.correction, { date: link.entry_date, name: link.entry_name }),
       });
     }
     linkSets.set(link.link_set_id, set);

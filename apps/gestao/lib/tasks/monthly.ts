@@ -26,6 +26,7 @@ import {
   taskPendingFields,
 } from "@/lib/tasks/model";
 import {
+  closedAs,
   indexChecks,
   planMonths,
   openSince,
@@ -169,9 +170,16 @@ export function compareResponsibles(a: ResponsibleSortKey[], b: ResponsibleSortK
   return a.length - b.length;
 }
 
+/** As canceladas depois das outras, sem mudar a ordem de cada parte. */
+export const closedLast = <C extends { task: TaskRow }>(cards: readonly C[]): C[] => [
+  ...cards.filter((card) => !closedAs(card.task)),
+  ...cards.filter((card) => closedAs(card.task)),
+];
+
 /**
  * Junta os cartões em grupos de responsável, mantendo a ordem dos cartões dentro de cada grupo. Os de responsável a
- * definir vêm antes, separados dos já definidos. `pinned` garante o grupo dele, mesmo sem cartões.
+ * definir vêm antes, separados dos já definidos. As canceladas caem para o fim do grupo, e o grupo só delas, para o
+ * fim da lista, em cinza. `pinned` garante o grupo dele, mesmo sem cartões.
  */
 export function responsibleGroups<C extends MonthCard>(cards: C[], pinned?: PinnedGroup): ResponsibleGroup<C>[] {
   const groups = new Map<string, { group: ResponsibleGroup<C>; sort: ResponsibleSortKey[] }>();
@@ -179,7 +187,7 @@ export function responsibleGroups<C extends MonthCard>(cards: C[], pinned?: Pinn
     const { key, responsible, fill, sort } = pinned;
     groups.set(key, { group: { key, responsible, fill, pending: false, cards: [] }, sort });
   }
-  for (const card of cards) {
+  for (const card of closedLast(cards)) {
     const pending = taskPendingFields(card.task).has("responsavel");
     const key = pending ? `?${card.responsibleKey}` : card.responsibleKey;
     const found = groups.get(key);
@@ -190,9 +198,15 @@ export function responsibleGroups<C extends MonthCard>(cards: C[], pinned?: Pinn
         sort: card.responsibleSort,
       });
   }
+  const closed = ({ cards: own }: ResponsibleGroup<C>) => own.length > 0 && own.every((card) => closedAs(card.task));
   return [...groups.values()]
-    .sort((a, b) => Number(b.group.pending) - Number(a.group.pending) || compareResponsibles(a.sort, b.sort))
-    .map(({ group }) => group);
+    .sort(
+      (a, b) =>
+        Number(closed(a.group)) - Number(closed(b.group)) ||
+        Number(b.group.pending) - Number(a.group.pending) ||
+        compareResponsibles(a.sort, b.sort),
+    )
+    .map(({ group }) => (closed(group) ? { ...group, fill: AREA_COLOR_FILL.cinza, pending: false } : group));
 }
 
 /** Ordem das ações dentro de um grupo: pelo tipo (Datas, contínuas, sem data fixa) e, nas Datas, pela data. */
@@ -390,6 +404,6 @@ export function monthBlocks(input: {
     const inBlock = cards.filter((c) => block.kinds.includes(c.task.kind));
     // Datas: eventos e ações do mês por data (a ação do mês, com prazo no último dia, fica depois dos eventos do mês)
     if (block.kinds.includes("evento")) inBlock.sort((a, b) => cardWhen(a).localeCompare(cardWhen(b)));
-    return { key: block.label, label: block.label, pinned: pinnedIn(block), cards: inBlock };
+    return { key: block.label, label: block.label, pinned: pinnedIn(block), cards: closedLast(inBlock) };
   });
 }

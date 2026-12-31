@@ -330,21 +330,29 @@ export function feePayers(links: FinancialLink[]): Record<string, FeePayer> {
   return payers;
 }
 
-export type FeeBalance = { expected: number; received: number; open: number; integral: boolean };
+export type FeeBalance = {
+  expected: number;
+  received: number;
+  /** O que falta no ano, com os meses que ainda vão vencer. */
+  open: number;
+  /** A parte de `open` que já venceu ou foi marcada "não pago": só ela aparece em vermelho. */
+  late: number;
+  integral: boolean;
+};
 
 /**
  * Previsto × recebido por associado: 10 mensalidades (ou o valor integral com desconto, se pago assim);
  * isento no ano não tem previsto; meses marcados "isento" saem do previsto. `open` nunca é negativo.
  */
 export function feeBalance(
-  row: Pick<FeeRow, "exemption"> & { monthsInGroup?: number; exemptMonths?: number },
+  row: Pick<FeeRow, "exemption"> & { monthsInGroup?: number; exemptMonths?: number; overdue?: number },
   splits: FeeSplit[],
   year: number,
   price: FeePrice | null,
 ): FeeBalance {
   const inYear = splits.filter((s) => s.entryDate.startsWith(`${year}-`));
   const received = inYear.reduce((sum, s) => sum + s.amountCents, 0);
-  if (!price || row.exemption) return { expected: 0, received, open: 0, integral: false };
+  if (!price || row.exemption) return { expected: 0, received, open: 0, late: 0, integral: false };
   const months = Math.max(0, (row.monthsInGroup ?? FEE_MONTHS.length) - (row.exemptMonths ?? 0));
   const { full, discounted } = annualAmounts(price);
   // o desconto do integral só vale para quem está no grupo o ano todo
@@ -352,7 +360,8 @@ export function feeBalance(
     months === FEE_MONTHS.length &&
     inYear.some((s) => isIntegralPayment(s, price) && s.amountCents === discounted && discounted !== full);
   const expected = integral ? discounted : months === FEE_MONTHS.length ? full : price.monthlyCents * months;
-  return { expected, received, open: Math.max(0, expected - received), integral };
+  const open = Math.max(0, expected - received);
+  return { expected, received, open, late: Math.min(open, (row.overdue ?? 0) * price.monthlyCents), integral };
 }
 
 /** Contagem de cada estado no mês; `late` soma os atrasados calculados e os "não pago" registrados. */

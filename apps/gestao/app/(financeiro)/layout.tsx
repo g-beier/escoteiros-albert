@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
-import { baseMetadata, baseViewport, RootHtml } from "@/components/shell/root-layout";
+import { baseMetadata, baseViewport, moduleTitle, RootHtml } from "@/components/shell/root-layout";
 import "../globals.css";
 
 export const viewport = baseViewport;
 
 export const metadata: Metadata = {
   ...baseMetadata,
-  title: "GEAS Financeiro",
+  title: moduleTitle("Financeiro"),
   description: "Gestão financeira do grupo escoteiro",
 };
 

@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import { cache } from "react";
 import { RegistrationReview } from "@/components/associates/registration-review";
 import { pendingRegistrationReview } from "@/lib/server/associates/registration-reviews";
 import { titleCasePt, upperCaseName } from "@geas/ui/lib/text";
@@ -52,10 +54,22 @@ import * as trainingData from "@/lib/server/associates/training";
 import { TrainingCard } from "@/components/associates/training/training-card";
 import { inPlan, planRows, trainingYearOf, yearRows } from "@/lib/associates/training";
 import { canReviewRenewal, hasRecord } from "@/lib/associates/access";
-import { pageSession } from "@/lib/server/session";
+import { getSession, pageSession } from "@/lib/server/session";
 import * as enrollmentsData from "@/lib/server/associates/enrollment";
 import { EnrollmentCard, EnrollmentHistory } from "@/components/associates/enrollment/enrollment-card";
 import { pendingOf } from "@/lib/associates/enrollment";
+import { VolunteerCard } from "@/components/associates/volunteer/volunteer-list";
+import * as volunteersData from "@/lib/server/associates/volunteer";
+
+/** Uma leitura por requisição, para o título e a página. */
+const loadAssociate = cache(associates.get);
+
+/** Aba do navegador com o nome da pessoa: várias fichas abertas ficam identificáveis. */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const [{ id }, { member }] = await Promise.all([params, getSession()]);
+  const associate = member && /^[0-9a-f-]{36}$/i.test(id) ? await loadAssociate(member.db, member.groupId, id) : null;
+  return { title: associate ? titleCasePt(associate.name) : "Ficha" };
+}
 
 /**
  * Ficha do associado, o único lugar com entrada, passagens e histórico: dados (jovem: período de transição do ramo;
@@ -69,7 +83,7 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
   const { db, groupId } = member;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
 
-  const associate = await associates.get(db, groupId, id);
+  const associate = await loadAssociate(db, groupId, id);
   if (!associate) notFound();
   // só com a lista (ou o jovem de outra seção): nome, ramo, seção, equipe e funções
   const full = hasRecord(associate);
@@ -90,6 +104,7 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
     enrollmentList,
     feeYear,
     training,
+    volunteerList,
   ] = await Promise.all([
     associates.history(db, id),
     sectionsData.catalog(db, groupId),
@@ -107,6 +122,7 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
     youth || !member.can("formacao:ver")
       ? Promise.resolve(null)
       : Promise.all([trainingData.adults(db, groupId, today), trainingData.courses(db, groupId)]),
+    full ? volunteersData.ofAssociate(db, groupId, id) : Promise.resolve([]),
   ]);
   const audiences = associateAudiences(associate.branch);
   const age = ageInYears(associate.birth_date, today);
@@ -262,6 +278,8 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
             today={today}
           />
         )}
+
+        <VolunteerCard volunteers={volunteerList} today={today} />
 
         {showEnrollment && (currentEnrollments.length > 0 || awaitingConfirmation) && (
           <EnrollmentCard

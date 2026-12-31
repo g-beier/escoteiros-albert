@@ -17,3 +17,13 @@ export class DataError extends Error {
     this.name = "DataError";
   }
 }
+
+/**
+ * Texto de uma falha para mostrar na tela: o do `DataError`; de qualquer outra exceção, uma frase geral, com a original só
+ * no log. Nunca pôr `error.message` direto numa tela, aviso ou resposta.
+ */
+export function errorText(error: unknown): string {
+  if (error instanceof DataError) return error.message;
+  console.error(error);
+  return "Não foi possível concluir. Tente de novo em instantes; se continuar, avise um administrador do Gestão.";
+}

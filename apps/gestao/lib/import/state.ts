@@ -1,3 +1,4 @@
+import type { PlanSnapshot } from "@/lib/tasks/group-plan-diff";
 import type { TaskStage } from "@/lib/tasks/model";
 /**
  * O que já está no app, lido pelo servidor (`lib/server/import.ts`) para a pré-visualização da importação.
@@ -185,6 +186,21 @@ export type StateDebt = {
 };
 /** Lançamento existente: data, conta, histórico e total identificam um lançamento sem `id` no CSV. */
 export type StateEntry = { id: string; date: string; account: string; name: string; total: number };
+/** Item vendido (`entry_sale_items`) de um lançamento ou de uma dívida. */
+export type StateSaleItem = {
+  entryId: string | null;
+  debtId: string | null;
+  /** Rateio do lançamento, na ordem de lancamentos.csv. */
+  split: number | null;
+  material: string;
+  location: string;
+  variant: string | null;
+  condition: string | null;
+  expires: string | null;
+  unitValue: number | null;
+  quantity: number;
+  price: number;
+};
 export type StateFinance = {
   categories: StateCategory[];
   accounts: StateAccount[];
@@ -194,6 +210,7 @@ export type StateFinance = {
   debts?: StateDebt[];
   /** Acordo de pagamento por associado. */
   agreements?: Record<string, string>;
+  sales?: StateSaleItem[];
 };
 
 /** Ações (032): planos, órgãos, áreas, adultos, eventos e ações, para casar e comparar acoes-eventos.csv e acoes.csv. */
@@ -225,6 +242,8 @@ export type StateTaskEvent = {
   color?: string | null;
   /** Data especial marcada como feriado. */
   holiday?: boolean;
+  /** O mesmo evento no ano anterior. */
+  continues?: string | null;
 };
 export type StateTask = {
   id: string;
@@ -262,6 +281,12 @@ export type StateTask = {
   datePending?: boolean;
   /** Cor no Calendário escolhida na ação do mês (null = a do responsável). */
   color?: string | null;
+  /** `cancelada`, ou nula. */
+  outcome?: string | null;
+  outcomeNote?: string | null;
+  outcomeOn?: string | null;
+  /** A mesma ação no ano anterior. */
+  continues?: string | null;
 };
 /** Complementos das Ações para exportar tudo e reimportar (plano, órgãos, áreas, espaços, marcas, presença). */
 export type StateTasksExtra = {
@@ -292,10 +317,24 @@ export type StateTasksExtra = {
     members: string[];
     /** Membros automáticos (`dirigente` | `escotista`); null = a lista `members`. */
     membersFrom: string | null;
+    /** Ordem dos membros automáticos (seção, Diretoria, Escotistas). */
+    memberOrder?: string[];
     directorates: string[];
     alerts: string[];
   }[];
   spaces: { id: string; name: string; needsRequest: boolean; requestUrl: string | null }[];
+  comments?: {
+    id: string;
+    taskId: string | null;
+    eventId: string | null;
+    parentId: string | null;
+    associateId: string | null;
+    /** Nulo = apagado, mantido por causa das respostas. */
+    body: string | null;
+    /** `aaaa-mm-ddThh:mm:ss`, no horário de Brasília. */
+    createdAt: string;
+    editedAt: string | null;
+  }[];
   bookings: {
     id: string;
     /** Nulo = "Fora da sede". */
@@ -320,12 +359,49 @@ export type StateTasksExtra = {
     note: string | null;
   }[];
 };
+/** Plano de Grupo (Doc 02): indicadores do grupo e as edições com indicadores e metas. */
+export type StateGroupPlan = {
+  indicators: {
+    code: string;
+    area: string;
+    text: string;
+    priority: number | null;
+    edition: string | null;
+    active: boolean;
+  }[];
+  plans: {
+    id: string;
+    startYear: number;
+    status: string;
+    indicators: {
+      code: string;
+      area: string;
+      text: string;
+      answer: string | null;
+      situation: string | null;
+    }[];
+    goals: {
+      id: string;
+      statement: string;
+      area: string | null;
+      codes: string[];
+      verification: string | null;
+      continues: string | null;
+    }[];
+    /** Versões guardadas, da mais antiga para a mais nova; `content` com as áreas por id. */
+    versions?: { number: number; label: string; createdAt: string; content: PlanSnapshot }[];
+  }[];
+};
+export const EMPTY_GROUP_PLAN: StateGroupPlan = { indicators: [], plans: [] };
 export type StateTasks = {
   plans: { id: string; year: number }[];
   organizers: { id: string; name: string; short: string | null }[];
   areas: { id: string; short: string; name: string }[];
   adults: { id: string; name: string; nickname: string | null; active: boolean }[];
   indicators: string[];
+  /** Código unido → o principal ("070" → "069"): são um indicador só. */
+  mergedIndicators?: Record<string, string>;
+  groupPlan?: StateGroupPlan;
   events: StateTaskEvent[];
   tasks: StateTask[];
   /** Vínculos guardados: texto da planilha (chave `nameKey`) → responsáveis ou "a definir". */
@@ -358,6 +434,35 @@ export type StateAttendance = {
 };
 export const EMPTY_ATTENDANCE: StateAttendance = { youth: [], off: [], sessions: [], adult: [] };
 
+/** Previsão de presença (`attendance_forecast_export`): todo lançamento, também os sem data, e as respostas. */
+export type StateForecast = {
+  sessions: { id: string; day: string | null; label: string | null; eventId: string | null; event: string | null }[];
+  responses: { sessionId: string; associateId: string; mark: string; note: string | null; stale: boolean }[];
+};
+export const EMPTY_FORECAST: StateForecast = { sessions: [], responses: [] };
+
+/** Plano de formação (só para quem lê a Formação). */
+export type StateTraining = {
+  profiles: { associateId: string; advisorId: string | null; notes: string | null }[];
+  /** Na ordem de cada pessoa. */
+  lines: { associateId: string; line: string; branch: string | null; completed: number; course: number }[];
+  needs: {
+    id: string;
+    associateId: string;
+    line: string | null;
+    branch: string | null;
+    level: number | null;
+    title: string | null;
+    month: string | null;
+    done: boolean;
+    doneOn: string | null;
+    events: { id: string; title: string; reviewed: boolean }[];
+  }[];
+  courses: { id: string; title: string; startsOn: string; price: number | null }[];
+  participations: { eventId: string; associateId: string; status: string; reason: string | null; funded: boolean }[];
+};
+export const EMPTY_TRAINING: StateTraining = { profiles: [], lines: [], needs: [], courses: [], participations: [] };
+
 export type ImportState = {
   sections: StateSection[];
   patrols: StatePatrol[];
@@ -375,6 +480,9 @@ export type ImportState = {
   quarantined?: string[];
   /** Frequência; ausente = vazia. */
   attendance?: StateAttendance;
+  forecast?: StateForecast;
+  /** Formação; ausente = quem importa não a lê. */
+  training?: StateTraining;
   /** Ações; ausente = quem importa não edita as Ações. */
   tasks?: StateTasks;
 };

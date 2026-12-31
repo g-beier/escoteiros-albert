@@ -141,6 +141,8 @@
   --popover-foreground: var(--ink);
   --primary: var(--purple-400);
   --primary-foreground: #ffffff;
+  /* Hover do primário: escurece (o texto branco ganha contraste), como o site escurece o dele. */
+  --primary-hover: var(--purple-500);
   --secondary: color-mix(in srgb, var(--gray-500) 9%, #ffffff);
   --secondary-foreground: var(--ink);
   /* Realce de fundo (cabeçalho de tabela, hover): cinza principal bem claro, neutro (o offwhite fica creme demais). */
@@ -159,12 +161,25 @@
   --chart-3: var(--orange);
   --chart-4: var(--yellow);
   --chart-5: var(--gray);
+  /*
+   * Dinheiro, a mesma regra do site (Verde-Entra Laranja-Sai): receita verde, despesa laranja, negativo em laranja com o
+   * sinal. `income`/`expense` são texto (tons acessíveis); `*-fill`, barras e amostras (cores do manual). O vermelho
+   * (`destructive`) fica para atraso, erro e exclusão.
+   */
+  --income: var(--green-700);
+  --income-soft: var(--green-50);
+  --income-fill: var(--green);
+  --expense: var(--orange-600);
+  --expense-soft: var(--orange-50);
+  --expense-fill: var(--orange);
   --radius: 0.625rem;
 }
 
 @theme inline {
   /* Escala de texto um degrau acima da padrão do Tailwind: o Outfit tem olho pequeno e, a 12px, os rótulos, células e
    * botões (text-xs) cansavam a leitura. xs 13px e sm 15px; as alturas de botões e campos continuam as mesmas. */
+  /* 2xs (11px): só em grades densas, selos e teclas de atalho; texto de leitura começa em xs. */
+  --text-2xs: 0.6875rem;
   --text-xs: 0.8125rem;
   --text-xs--line-height: calc(1.125 / 0.8125);
   --text-sm: 0.9375rem;
@@ -184,6 +199,7 @@
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
@@ -204,6 +220,12 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
+  --color-income: var(--income);
+  --color-income-soft: var(--income-soft);
+  --color-income-fill: var(--income-fill);
+  --color-expense: var(--expense);
+  --color-expense-soft: var(--expense-soft);
+  --color-expense-fill: var(--expense-fill);
   --color-success: var(--green-dark);
   --color-success-soft: var(--green-50);
   --color-destructive-soft: var(--red-soft);
@@ -350,10 +372,19 @@
   * {
     @apply border-border outline-ring/50;
   }
-  /* Reserva a faixa da barra de rolagem mesmo sem rolagem: a página não "pula" ao filtrar ou trocar de aba. */
+  /*
+   * A barra de rolagem fica sempre no lugar, mesmo sem rolagem: a página não "pula" ao filtrar ou trocar de aba, e a curta
+   * não termina numa tira vazia. `scrollbar-gutter` segura a faixa enquanto um diálogo trava a rolagem.
+   */
   html {
     @apply font-sans;
+    overflow-y: scroll;
     scrollbar-gutter: stable;
+  }
+  /* A página que rola num elemento próprio (o Calendário) já tem a barra dele: com a da janela, seriam duas faixas. */
+  html:has([data-page-scroller]) {
+    overflow-y: hidden;
+    scrollbar-gutter: auto;
   }
   body {
     @apply bg-background text-foreground;
@@ -384,34 +415,12 @@
   a {
     color: inherit;
   }
-  /* Moldura das telas autenticadas, com os recortes geométricos da marca nas laterais. */
+  /* Moldura das telas autenticadas. */
   .shell {
     min-height: 100vh;
     position: relative;
     /* clip, não hidden: hidden vira área de rolagem e nada dentro dela gruda (`sticky`) na janela */
     overflow: clip;
-  }
-  .shell::before,
-  .shell::after {
-    content: "";
-    position: fixed;
-    z-index: -1;
-    pointer-events: none;
-  }
-  .shell::before {
-    width: 88px;
-    height: 88px;
-    left: -44px;
-    top: 205px;
-    background: var(--orange);
-    border-radius: 0 0 88px 0;
-  }
-  .shell::after {
-    width: 58px;
-    height: 58px;
-    right: -29px;
-    top: 150px;
-    background: var(--green);
   }
   table {
     width: 100%;

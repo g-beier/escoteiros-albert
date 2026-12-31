@@ -21,7 +21,7 @@ import { fetchRegistrationSettings } from "@/lib/server/finance/registration";
 import { canReceiveDebts } from "@/lib/finance/access";
 import { loadEntryContext } from "../context";
 
-export const metadata = { title: "Novo lançamento · GEAS Financeiro" };
+export const metadata = { title: "Novo lançamento" };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -138,7 +138,7 @@ export default async function NewEntryPage({
               <>
                 A partir do extrato: <strong>{line.description}</strong> em{" "}
                 <span className="num">{dateBR(line.line_date)}</span>,{" "}
-                <span className="num">{money(Number(line.amount_cents) / 100)}</span>. Valor e conta vêm da linha;
+                <span className="num">{money(Number(line.amount_cents) / 100)}</span>. Data, valor e conta vêm da linha;
                 distribua o valor entre as rubricas. Ao salvar, o lançamento já fica conciliado.
               </>
             ) : registration ? (

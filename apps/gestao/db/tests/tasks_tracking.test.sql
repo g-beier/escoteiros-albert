@@ -10,8 +10,8 @@ select public.create_section(:'gid_a', 'lobinho', 'Alcateia Acomp') as alcateia 
 select public.create_section(:'gid_a', 'escoteiro', 'Tropa Acomp') as tropa \gset
 select public.associates_create(:'gid_a', 'Voluntário Um', 'adulto', null, null, null, null, null, null) as vol1 \gset
 select public.associates_create(:'gid_a', 'Voluntário Dois', 'adulto', null, null, null, null, null, null) as vol2 \gset
-select public.task_plan_save(:'gid_a', null, 2027, null, '2026-11-01', 'em_execucao', null) as plano \gset
-select id as chefias from public.task_areas where group_id = :'gid_a' and short = 'chefias' \gset
+select public.task_plan_save(:'gid_a', null, 2027, null, '2026-11-01', null) as plano \gset
+select id as chefias from public.task_areas where group_id = :'gid_a' and short = 'Chefias' \gset
 select id as dme from public.task_areas where group_id = :'gid_a' and short = 'DME' \gset
 \set resp '''[{"area_id": "' :chefias '"}]'''
 

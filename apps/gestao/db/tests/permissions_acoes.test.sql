@@ -23,7 +23,7 @@ select public.associates_create(:'gid_a', 'Outra Permissões', 'adulto', null, n
 select public.create_section(:'gid_a', 'lobinho', 'Alcateia Permissões') as alcateia \gset
 select public.admin_link_member_associate(:'gid_a', '00000000-0000-0000-0000-00000000f0a4', :'pessoa') \gset
 select public.task_plan_save(:'gid_a', null, extract(year from current_date)::int + 1, null,
-  (date_trunc('year', current_date) - interval '2 months')::date, 'em_execucao', null) as plano \gset
+  (date_trunc('year', current_date) - interval '2 months')::date, null) as plano \gset
 select id as orgao from public.task_organizers where group_id = :'gid_a' and name = 'GEAS' \gset
 \set resp_pessoa '''[{"associate_id": "' :pessoa '"}]'''
 \set resp_outra '''[{"associate_id": "' :outra '"}]'''

@@ -125,7 +125,11 @@ export function ForecastAttendance({
             editableEventSessions={editableEventSessions}
           />
         ) : (
-          <EmptyState title="Nenhum voluntário encontrado." description="Mude a busca ou desligue os filtros." />
+          <EmptyState
+            art="filtered"
+            title="Nenhum voluntário encontrado."
+            description="Mude a busca ou desligue os filtros."
+          />
         )}
       </div>
     </SectionCard>

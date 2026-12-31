@@ -11,18 +11,20 @@ import { InputError, runAction } from "@/lib/action";
 import * as catalog from "@/lib/server/tasks/catalog";
 import * as events from "@/lib/server/tasks/events";
 import * as tasks from "@/lib/server/tasks/tasks";
-import { trackingCard, type TrackingCard } from "@/lib/server/tasks/card";
-import { permissionOrError, tasksReaderOrError } from "@/lib/server/session";
+import { trackingCards, type TrackingCard, type TrackingTarget } from "@/lib/server/tasks/card";
+import * as comments from "@/lib/server/tasks/comments";
+import { eventOutcomeOrError, permissionOrError, tasksReaderOrError } from "@/lib/server/session";
 import { describeCheck, normalizeCheck, parseCheckBase, replayDecision } from "@/lib/tasks/checks";
+import type { CommentTarget } from "@/lib/tasks/comments";
 import { weekday } from "@/lib/tasks/dates";
-import { parseOrigins } from "@/lib/tasks/labels";
+import { originNameIssue } from "@/lib/tasks/labels";
 import {
+  EVENT_COLORS,
   isSaturdayPlace,
   type SaturdayPlace,
   ALERT_SCOPES,
   DEFAULT_CADENCE,
   DEFAULT_UNIT,
-  PLAN_STATUSES,
   isAreaColor,
   isCheckValue,
   isTaskCadence,
@@ -36,12 +38,16 @@ import {
   isTaskPendingField,
   kindShapeErrors,
   type AlertScope,
-  type PlanStatus,
   type TaskStage,
+  parseOriginRef,
   parseResponsibleRef,
+  ORIGIN_NAME_MAX,
+  OUTCOME_NOTE_MAX,
+  TASK_TITLE_MAX,
+  type TaskOrigin,
 } from "@/lib/tasks/model";
 import type { Issue } from "@geas/ui/lib/live-validation";
-import { eventIssues, taskIssues } from "@/lib/tasks/validation";
+import { duplicateIssues, eventIssues, taskIssues } from "@/lib/tasks/validation";
 import { date, id, notes, optionalId, text } from "./form-data";
 
 /** Marca o acompanhamento; o banco confere se a ação é da pessoa. */
@@ -90,6 +96,21 @@ function responsibles(data: FormData): ResponsibleRef[] {
     .getAll("responsible")
     .map((value) => parseResponsibleRef(String(value)))
     .filter((ref): ref is ResponsibleRef => ref !== null);
+}
+
+/** Origens do campo múltiplo: `i:<código>` ou `n:<nome>`. */
+function readOrigins(data: FormData): TaskOrigin[] {
+  return data.getAll("origins").flatMap((value) => {
+    const origin = parseOriginRef(String(value));
+    if (!origin) return [];
+    if (origin.kind === "outra") {
+      if (origin.name.length > ORIGIN_NAME_MAX)
+        throw new InputError(`Nome da origem: no máximo ${ORIGIN_NAME_MAX} caracteres.`, "origins");
+      const issue = originNameIssue(origin.name);
+      if (issue) throw new InputError(issue, "origins");
+    }
+    return [origin];
+  });
 }
 
 /** Campos marcados "a definir" no formulário (`name` repetido; o evento usa `pending`, a ação dele `taskPending`). */
@@ -145,7 +166,7 @@ function readTask(data: FormData): tasks.TaskInput {
     planId: id(data, "planId"),
     kind,
     cadence,
-    title: required(data, "title", "a descrição da ação", 160),
+    title: required(data, "title", "a descrição da ação", TASK_TITLE_MAX),
     short: short(data),
     eventId: optionalId(data, "eventId"),
     startsOn: kind === "sem_data" ? null : date(data, "startsOn", "o início"),
@@ -161,7 +182,7 @@ function readTask(data: FormData): tasks.TaskInput {
     remindDays,
     notes: notes(data, "notes", 2000) ?? "",
     responsibles: owners,
-    origins: parseOrigins(text(data, "origins")),
+    origins: readOrigins(data),
     pendingFields,
   };
 }
@@ -194,7 +215,7 @@ function readStages(json: string): TaskStage[] {
 export async function saveTask(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   return runAction(
     () => permissionOrError("acoes:criar"),
-    async ({ db, groupId }) => {
+    async ({ db, groupId, can }) => {
       const task = readTask(formData);
       const taskId = await tasks.save(db, groupId, task);
       // só a ação do mês manda o campo; sem ele, a cor fica como está
@@ -202,6 +223,8 @@ export async function saveTask(_previous: ActionResult, formData: FormData): Pro
         const color = text(formData, "color");
         await tasks.setColor(db, taskId, isFillColor(color) ? color : null);
       }
+      if (task.id && can("acoes:revisar-acoes") && text(formData, "reviewed") === "on")
+        await tasks.review(db, groupId, { tasks: [taskId], events: [], checks: [] });
       revalidate();
       return task.id ? "Ação salva." : "Ação cadastrada.";
     },
@@ -220,6 +243,30 @@ export async function deleteTask(_previous: ActionResult, formData: FormData): P
   const back = text(formData, "voltar");
   if (!result.error && back) redirect(tasksListHref(back), "replace");
   return result;
+}
+
+/** Cancela a ação ou desfaz (`move`). Mudar de mês é editar o prazo. */
+export async function moveTask(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
+  return runAction(
+    () => permissionOrError("acoes:criar"),
+    async ({ db }) => {
+      const taskId = id(formData, "taskId");
+      const note = notes(formData, "note", OUTCOME_NOTE_MAX, "Observação");
+      const done = async (work: Promise<unknown>, message: string) => {
+        await work;
+        revalidate();
+        return message;
+      };
+      switch (text(formData, "move")) {
+        case "cancelar":
+          return done(tasks.setOutcome(db, taskId, "cancelada", note), "Ação cancelada.");
+        case "reabrir":
+          return done(tasks.setOutcome(db, taskId, null, null), "Ação de volta ao acompanhamento.");
+        default:
+          throw new InputError("Escolha o que fazer com a ação.");
+      }
+    },
+  );
 }
 
 /**
@@ -245,7 +292,7 @@ export async function setCheck(
       sectionId: optionalId(formData, "sectionId"),
       associateId: optionalId(formData, "associateId"),
     };
-    const done = { success: value || doneOn || note ? "Marcado." : "Marca apagada.", tone: "neutral" as const };
+    const done = { success: value || doneOn || note ? "Marcado." : "Marca limpa.", tone: "neutral" as const };
     const base = text(formData, "base");
     if (base && text(formData, "force") !== "1") {
       const current = await tasks.currentCheck(db, key);
@@ -372,11 +419,11 @@ export async function saveEvent(_previous: ActionResult, formData: FormData): Pr
       const follow = text(formData, "follow") === "evento";
       const people = follow ? responsibles(formData) : [];
       const startsOn = follow ? date(formData, "followStartsOn", "o início do acompanhamento") : null;
-      const followTitle = follow ? required(formData, "followTitle", "o nome do acompanhamento", 160) : "";
+      const followTitle = follow ? required(formData, "followTitle", "o nome do acompanhamento", TASK_TITLE_MAX) : "";
       const eventDateLabel = follow && formData.has("eventDateLabel") ? text(formData, "eventDateLabel") : null;
       if (eventDateLabel && eventDateLabel.length > 40)
         throw new InputError("Data como na planilha: no máximo 40 caracteres.", "eventDateLabel");
-      const origins = follow ? parseOrigins(text(formData, "origins")) : [];
+      const origins = follow ? readOrigins(formData) : [];
       const taskId = optionalId(formData, "taskId");
       if (follow) {
         if (!startsOn) throw new InputError("Informe o início do acompanhamento.", "followStartsOn");
@@ -388,7 +435,7 @@ export async function saveEvent(_previous: ActionResult, formData: FormData): Pr
       // sem o campo (formulários antigos), a cor fica como está
       if (formData.has("color")) {
         const color = text(formData, "color");
-        await events.setColor(db, eventId, isFillColor(color) ? color : null);
+        await events.setColor(db, eventId, EVENT_COLORS.find((option) => option === color) ?? null);
       }
       // "Feriado" só aparece nas datas especiais; sem o campo, a marca fica como está
       if (formData.has("holidayField")) await events.setHoliday(db, eventId, text(formData, "holiday") === "on");
@@ -435,6 +482,13 @@ export async function saveEvent(_previous: ActionResult, formData: FormData): Pr
           throw error;
         }
       }
+      // por último: o que ainda falhar acima deixa o evento para revisar
+      if (event.id && can("acoes:revisar-acoes") && text(formData, "reviewed") === "on")
+        await tasks.review(db, groupId, {
+          tasks: current && follow ? [current.id] : [],
+          events: [eventId],
+          checks: [],
+        });
       // deixou de acompanhar: a ação do evento (e as marcas dela) sai
       if (!follow && current) {
         await tasks.remove(db, current.id);
@@ -443,6 +497,26 @@ export async function saveEvent(_previous: ActionResult, formData: FormData): Pr
       }
       revalidate();
       return event.id ? "Evento salvo." : "Evento cadastrado.";
+    },
+  );
+}
+
+/** Cópias de um evento (`copyStartsOn` e `copyPending`, uma por linha). */
+export async function duplicateEvent(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
+  return runAction(
+    () => permissionOrError("acoes:criar"),
+    async ({ db }) => {
+      check(duplicateIssues(formData));
+      const pending = formData.getAll("copyPending").map(String);
+      const copies = formData.getAll("copyStartsOn").map((value, index) => {
+        const startsOn = String(value).trim();
+        if (!ISO_DATE.test(startsOn)) throw new InputError("Informe a data de cada cópia.", "copyStartsOn");
+        return { startsOn, pending: pending[index] === "on" };
+      });
+      if (!copies.length) throw new InputError("Informe a data de cada cópia.");
+      const created = await events.duplicate(db, id(formData, "eventId"), copies);
+      revalidate();
+      return created === 1 ? "Cópia criada." : `${created} cópias criadas.`;
     },
   );
 }
@@ -469,15 +543,12 @@ export async function savePlan(_previous: ActionResult, formData: FormData): Pro
     async ({ db, groupId }) => {
       const year = Number(text(formData, "year"));
       if (!Number.isInteger(year) || year < 2000 || year > 2100) throw new InputError("Confira o ano.", "year");
-      const status = text(formData, "status") || "rascunho";
-      if (!(PLAN_STATUSES as readonly string[]).includes(status)) throw new InputError("Situação inválida.", "status");
       const planId = optionalId(formData, "planId");
       await catalog.savePlan(db, groupId, {
         id: planId,
         year,
         title: text(formData, "title").slice(0, 80),
         startsOn: date(formData, "startsOn", "o início do acompanhamento", true),
-        status: status as PlanStatus,
         notes: notes(formData, "notes", 2000) ?? "",
       });
       revalidate();
@@ -629,7 +700,7 @@ export async function deleteOrganizer(_previous: ActionResult, formData: FormDat
     async ({ db }) => {
       await catalog.deleteOrganizer(db, id(formData, "organizerId"));
       revalidate();
-      return "Órgão apagado.";
+      return "Órgão excluído.";
     },
   );
 }
@@ -680,7 +751,7 @@ export async function deleteArea(_previous: ActionResult, formData: FormData): P
     async ({ db }) => {
       await catalog.deleteArea(db, id(formData, "areaId"));
       revalidate();
-      return "Área apagada.";
+      return "Área excluída.";
     },
   );
 }
@@ -711,7 +782,7 @@ export async function deleteSpace(_previous: ActionResult, formData: FormData): 
     async ({ db }) => {
       await catalog.deleteSpace(db, id(formData, "spaceId"));
       revalidate();
-      return "Espaço apagado.";
+      return "Espaço excluído.";
     },
   );
 }
@@ -766,9 +837,21 @@ export async function reviewItems(_previous: ActionResult, formData: FormData): 
   );
 }
 
+/** Sinaliza um evento para revisar; ele entra em Revisar e confirmar. */
+export async function flagEvent(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
+  return runAction(
+    () => permissionOrError("acoes:criar"),
+    async ({ db }) => {
+      await events.flagReview(db, id(formData, "eventId"));
+      revalidate();
+      return "Evento sinalizado para revisar.";
+    },
+  );
+}
+
 /** Realização de um evento do grupo depois da data: realizado, cancelado ou previsto de novo. */
 export async function setEventOutcome(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
-  return runAction(markerOrError, async ({ db }) => {
+  return runAction(eventOutcomeOrError, async ({ db }) => {
     const raw = text(formData, "outcome");
     const outcome = raw === "realizado" || raw === "cancelado" ? raw : null;
     await events.setOutcome(db, id(formData, "eventId"), outcome);
@@ -777,23 +860,82 @@ export async function setEventOutcome(_previous: ActionResult, formData: FormDat
       ? "Evento realizado."
       : outcome === "cancelado"
         ? "Evento cancelado."
-        : "Evento previsto.";
+        : "Evento de volta ao calendário.";
   });
 }
 
 /**
- * Cartão de acompanhamento de uma ação, pedido ao abrir a janela "Acompanhar ação" do Calendário (e de novo depois de
- * cada marca): a página não leva os cartões de todas as ações. Só leitura, sob RLS.
+ * Cartões de acompanhamento de uma ação, ou de todas as de um evento, pedidos ao abrir a janela "Acompanhar ação" (e de
+ * novo depois de cada marca): a página não leva os cartões de todas as ações. Só leitura, sob RLS.
  */
-export async function loadTrackingCard(taskId: string): Promise<{ card?: TrackingCard; error?: string }> {
-  if (typeof taskId !== "string" || !UUID.test(taskId)) return { error: "Ação inválida." };
+export async function loadTrackingCards(target: TrackingTarget): Promise<{ cards?: TrackingCard[]; error?: string }> {
+  const id = target && ("taskId" in target ? target.taskId : target.eventId);
+  if (typeof id !== "string" || !UUID.test(id)) return { error: "Ação inválida." };
   const member = await tasksReaderOrError();
   if ("error" in member) return { error: member.error };
   try {
-    const card = await trackingCard(member, taskId);
-    return card ? { card } : { error: "Ação não encontrada." };
+    const cards = await trackingCards(member, target);
+    // evento sem ações: a janela abre só com a conversa dele
+    if (cards.length || "eventId" in target) return { cards };
+    return { error: "Ação não encontrada." };
   } catch (error) {
-    console.error("cartão de acompanhamento", error);
+    console.error("cartões de acompanhamento", error);
     return { error: "Não foi possível abrir o acompanhamento. Tente de novo." };
   }
+}
+
+// Comentários ----------------------------------------------------------------------------------------------------------
+
+function commentTarget(target: CommentTarget): CommentTarget {
+  const id = target && ("taskId" in target ? target.taskId : target.eventId);
+  if (typeof id !== "string" || !UUID.test(id)) throw new InputError("Ação inválida.");
+  return "taskId" in target ? { taskId: id } : { eventId: id };
+}
+
+/** A conversa da ação ou do evento; abrir marca os avisos dela como lidos. */
+export async function loadConversation(
+  target: CommentTarget,
+): Promise<{ conversation?: comments.Conversation; error?: string }> {
+  const member = await tasksReaderOrError();
+  if ("error" in member) return { error: member.error };
+  try {
+    const conversation = await comments.conversation(member, commentTarget(target));
+    return conversation ? { conversation } : { error: "Conversa não encontrada." };
+  } catch (error) {
+    console.error("comentários", error);
+    return { error: "Não foi possível abrir os comentários. Tente de novo." };
+  }
+}
+
+/** Comenta, responde (`parentId`) ou, com `id`, muda o próprio comentário. O texto já vem com as menções por id. */
+export async function saveComment(input: {
+  target: CommentTarget;
+  parentId?: string | null;
+  id?: string | null;
+  body: string;
+}): Promise<ActionResult> {
+  return runAction(tasksReaderOrError, async (member) => {
+    const body = typeof input?.body === "string" ? input.body.trim() : "";
+    if (!body) throw new InputError("Escreva o comentário.", "body");
+    for (const id of [input.id, input.parentId])
+      if (id != null && !UUID.test(id)) throw new InputError("Comentário inválido.");
+    if (input.id) await comments.edit(member, input.id, body);
+    else await comments.add(member, commentTarget(input.target), input.parentId ?? null, body);
+    revalidate();
+  });
+}
+
+export async function deleteComment(id: string): Promise<ActionResult> {
+  return runAction(tasksReaderOrError, async (member) => {
+    if (!UUID.test(id)) throw new InputError("Comentário inválido.");
+    await comments.remove(member, id);
+    revalidate();
+  });
+}
+
+/** "Marcar todos como lidos", no sininho. */
+export async function readAllNotices(): Promise<ActionResult> {
+  return runAction(tasksReaderOrError, async (member) => {
+    await comments.readAll(member);
+  });
 }

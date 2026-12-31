@@ -2,9 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { InputError, zodFailure, zodInputError } from "@/lib/action";
+import { actionError, InputError, zodFailure, zodInputError } from "@/lib/action";
 import { entrySchema } from "@/lib/finance/entry-schema";
-import { DataError, type Db } from "@/lib/server/db";
+import type { Db } from "@/lib/server/db";
 import * as reconciliation from "@/lib/server/finance/reconciliation";
 import { permissionOrError } from "@/lib/server/session";
 
@@ -21,8 +21,7 @@ async function reconcile(work: (db: Db) => Promise<ReconciliationResult>): Promi
     if (result.success) revalidatePath("/", "layout");
     return result;
   } catch (error) {
-    if (error instanceof InputError || error instanceof DataError) return { error: error.message };
-    throw error;
+    return { error: actionError(error).error };
   }
 }
 
@@ -31,13 +30,28 @@ function valid<T>(result: { success: true; data: T } | { success: false; error: 
   return result.data;
 }
 
-/** Vincula linhas do extrato e lançamentos cujas somas batem (1:1, 1:N ou N:1). */
-export async function linkReconciliation(lineIds: unknown, entryIds: unknown): Promise<ReconciliationResult> {
+const entryNames = z.record(
+  z.uuid(),
+  z
+    .string()
+    .trim()
+    .min(2, "Nome do lançamento: pelo menos 2 letras.")
+    .max(200, "Nome do lançamento: no máximo 200 caracteres."),
+);
+
+/** Vincula linhas do extrato e lançamentos cujas somas batem (1:1, 1:N ou N:1); `names` troca o nome de algum. */
+export async function linkReconciliation(
+  lineIds: unknown,
+  entryIds: unknown,
+  names: unknown = {},
+): Promise<ReconciliationResult> {
   const lines = ids.safeParse(lineIds);
   const entries = ids.safeParse(entryIds);
   if (!lines.success || !entries.success) return { error: "Selecione ao menos uma linha do extrato e um lançamento." };
+  const chosen = entryNames.safeParse(names);
+  if (!chosen.success) return zodFailure(chosen.error);
   return reconcile(async (db) => {
-    await reconciliation.link(db, lines.data, entries.data);
+    await reconciliation.link(db, lines.data, entries.data, chosen.data);
     return { success: lines.data.length + entries.data.length > 2 ? "Vínculo criado." : "Par conciliado." };
   });
 }
@@ -59,8 +73,7 @@ export async function acceptSuggestions(pairs: unknown): Promise<ReconciliationR
       await reconciliation.link(ctx.db, [pair.lineId], [pair.entryId]);
       accepted += 1;
     } catch (error) {
-      if (!(error instanceof DataError)) throw error;
-      firstError ??= error.message;
+      firstError ??= actionError(error).error;
     }
   }
   if (accepted) revalidatePath("/", "layout");

@@ -5,7 +5,7 @@ select plan(9);
 \ir _fixture.psql
 
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
-select public.task_plan_save(:'gid_a', null, 2099, null, '2098-11-01', 'em_execucao', null) as plano \gset
+select public.task_plan_save(:'gid_a', null, 2099, null, '2098-11-01', null) as plano \gset
 select format('{"line":2,"id":null,"year":2099,"kind":"mes","cadence":"unica","title":"Ação colorida","due_on":"2099-03-31",
   "due_kind":"mes","months":[],"section_ids":[],"unit":"grupo","stages":[],"people":[],"responsibles":[],
   "responsible_pending":true,"origins":[]}') as linha \gset

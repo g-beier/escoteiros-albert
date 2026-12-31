@@ -37,12 +37,14 @@ export const isEnrollmentOrigin = (value: string): value is EnrollmentOrigin =>
 export const ENROLLMENT_OUTCOMES = ["concluida", "desistencia"] as const;
 export type EnrollmentOutcome = (typeof ENROLLMENT_OUTCOMES)[number];
 
-/** Quem conduz cada item (POP 01, item 12). */
-export type EnrollmentRole = "DA" | "DME" | "DF" | "Chefia";
+/** Quem conduz cada item (POP 01, item 12; DP e APF, só no POP 03). */
+export type EnrollmentRole = "DA" | "DME" | "DF" | "DP" | "APF" | "Chefia";
 export const enrollmentRoleLabels: Record<EnrollmentRole, string> = {
   DA: "DA",
   DME: "DME",
   DF: "DF",
+  DP: "DP",
+  APF: "APF",
   Chefia: "Chefia",
 };
 
@@ -615,9 +617,17 @@ export function branchForAge(months: number | null, filhotes = FILHOTES_ENABLED)
   if (months < 15 * 12)
     return { branch: "senior", alternative: "escoteiro", note: "Idade de transição Escoteiro → Sênior." };
   if (months < 18 * 12) return { branch: "senior", alternative: null, note: null };
-  if (months < 22 * 12) return { branch: "pioneiro", alternative: null, note: null };
-  return { branch: null, alternative: null, note: "Acima da idade do Ramo Pioneiro: inscrição como adulto." };
+  if (months < YOUTH_AGE_LIMIT * 12) return { branch: "pioneiro", alternative: null, note: null };
+  return {
+    branch: null,
+    alternative: null,
+    note: "O jovem precisa ter menos de 22 anos: a partir daí, a inscrição é de voluntário.",
+  };
 }
+
+/** Jovem é quem tem menos de 22 anos; dos 22 em diante, a inscrição é de voluntário (POP 03). */
+export const YOUTH_AGE_LIMIT = 22;
+export const tooOldForYouth = (birth: string, on: string) => (monthsOld(birth, on) ?? 0) >= YOUTH_AGE_LIMIT * 12;
 
 /** Meses completos entre o nascimento e `on`. */
 export function monthsOld(birth: string | null, on: string): number | null {

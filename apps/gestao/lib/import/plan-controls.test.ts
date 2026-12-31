@@ -148,6 +148,15 @@ describe("formatos de data do controle", () => {
       { item: "Início do estágio", itemId: "i7", status: "pendente", statusDate: "2026-03-10" },
     ]);
   });
+  it("estágio pendente aceita início futuro; concluído e os outros itens, não", () => {
+    const errors = (cells: string) =>
+      plan({
+        "controle.csv": `público;pessoa;nascimento;jovem;Curso de brigadista;Início do estágio\nadulto;Carla Dias;;;${cells}\n`,
+      }).files[0]!.rows[0]!.errors;
+    expect(errors(";10/03/2090")).toEqual([]);
+    expect(errors(";ok 10/03/2090")).toEqual(["Início do estágio: data no futuro"]);
+    expect(errors("10/03/2090;")).toEqual(["Curso de brigadista: data no futuro"]);
+  });
   it("marca NÃO no curso sem converter para pendente", () => {
     const result = plan({
       "controle.csv": "público;pessoa;nascimento;jovem;Curso de brigadista\nadulto;Carla Dias;;;" + "NÃO\n",

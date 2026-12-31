@@ -193,7 +193,7 @@ export function MarkNote<M extends AdultMark>({
             >
               Cancelar
             </Button>
-            <span className="mr-auto text-[11px] text-muted-foreground pointer-coarse:hidden">Ctrl/⌘+Enter salva</span>
+            <span className="mr-auto text-2xs text-muted-foreground pointer-coarse:hidden">Ctrl/⌘+Enter salva</span>
           </div>
         </form>
       </PopoverContent>

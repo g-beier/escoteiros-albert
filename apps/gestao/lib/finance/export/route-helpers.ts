@@ -1,19 +1,16 @@
 import { NextResponse } from "next/server";
 import type { Permission } from "@/lib/permissions";
+import { errorResponse } from "@/lib/server/error-response";
 import { permissionOrError } from "@/lib/server/session";
 import { XLSX_MIME } from "./xlsx";
 
 /** Cliente e grupo do usuário logado; baixar exige `dados:exportar`, além de ver os dados do arquivo. */
 export async function exportContext(permission: Permission = "financeiro:ver-lancamentos") {
   const member = await permissionOrError(permission, "Você não tem permissão para ver estes dados.");
-  if ("error" in member) return { error: errorResponse(member.error, 403) };
+  if ("error" in member) return { error: await errorResponse(member.error, 403) };
   if (!member.can("dados:exportar"))
-    return { error: errorResponse("Você não tem permissão para exportar dados.", 403) };
+    return { error: await errorResponse("Você não tem permissão para exportar dados.", 403) };
   return { db: member.db, groupId: member.groupId };
-}
-
-export function errorResponse(message: string, status = 400) {
-  return NextResponse.json({ error: message }, { status });
 }
 
 export function xlsxResponse(buffer: Buffer, filename: string) {

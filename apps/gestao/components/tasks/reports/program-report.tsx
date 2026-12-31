@@ -291,12 +291,21 @@ function Page({
               ]}
             >
               {(page.notes.get(s.month) ?? []).map((n, i) => (
-                <View key={i} style={[styles.note, { backgroundColor: n.struck ? `${n.fill}5C` : n.fill }]}>
-                  <Text style={[styles.noteText, n.struck ? { textDecoration: "line-through", color: "#5F6170" } : {}]}>
+                <View
+                  key={i}
+                  style={[styles.note, { backgroundColor: n.struck && !n.closed ? `${n.fill}5C` : n.fill }]}
+                >
+                  <Text
+                    style={[
+                      styles.noteText,
+                      n.struck || n.closed ? { textDecoration: "line-through", color: "#5F6170" } : {},
+                    ]}
+                  >
                     <Text style={{ fontWeight: 700 }}>
                       {n.eventDays ? `${n.eventDays} – ` : ""}
                       {n.title}
                     </Text>
+                    {n.closed ? <Text style={{ fontWeight: 700 }}> {n.closed}. </Text> : null}
                     {n.late ? <Text style={[styles.undecided, { fontWeight: 700 }]}> Atrasada </Text> : null}
                     {n.origin ? ` ${n.origin}` : ""}
                     {n.responsible ? " Resp.: " : ""}
@@ -368,8 +377,8 @@ export function ProgramReport({
           <Text style={{ fontSize: 8, marginTop: 2 * MM, color: "#5F6170" }}>
             Uma coluna por semana, com o sábado no topo · faixa clara = preparação e responsáveis, com o evento no fim ·
             o evento fica na semana em que começa · curso com partes = um bloco por parte · 20* = supersábado · sábado
-            em cinza = feriado próximo · vermelho = a definir · ações do mês na cor do responsável, riscadas quando
-            feitas
+            em cinza = feriado próximo · evento ou ação em cinza e riscado = cancelado · vermelho = a definir · ações do
+            mês na cor do responsável, riscadas quando feitas
           </Text>
         </View>
       ))}

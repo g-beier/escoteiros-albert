@@ -1,22 +1,31 @@
 ---
-import Layout from '~/layouts/Layout.astro';
-import { getHomePermalink } from '~/utils/permalinks';
+import Layout from '~/layouts/PageLayout.astro';
+import Button from '~/components/ui/Button.astro';
+import Atalhos from '~/components/pagina/Atalhos.astro';
+import Mosaico404 from '~/components/pagina/Mosaico404.astro';
+import PageHead from '~/components/pagina/PageHead.astro';
+import { WHATSAPP_CONVITE } from '~/navigation';
+import { getBlogPermalink, getHomePermalink, getPermalink } from '~/utils/permalinks';
 
 const title = 'Página não encontrada';
+
+const atalhos = [
+  { href: `${getHomePermalink()}#como-participar`, text: 'Como participar' },
+  { href: getPermalink('/escotismo'), text: 'O que é escotismo' },
+  { href: getBlogPermalink(), text: 'Blog' },
+  { href: WHATSAPP_CONVITE, text: 'Chamar no WhatsApp' },
+];
 ---
 
 <Layout metadata={{ title, robots: { index: false, follow: true } }}>
-  <section class="flex h-full items-center p-16">
-    <div class="container mx-auto my-8 flex flex-col items-center justify-center px-5">
-      <div class="max-w-md text-center">
-        <h2 class="mb-8 text-9xl font-bold">
-          <span class="sr-only">Error</span>
-          <span class="text-primary">404</span>
-        </h2>
-        <p class="text-3xl font-semibold md:text-3xl">Não conseguimos encontrar essa página.</p>
-        <p class="text-muted mt-4 mb-8 text-lg">Mas não se preocupe, temos várias coisas na nossa página inicial.</p>
-        <a rel="noopener noreferrer" href={getHomePermalink()} class="btn ml-4 px-3 py-1">Voltar para página inicial</a>
-      </div>
+  <PageHead
+    title={title}
+    lede="O endereço pode ter mudado ou estar incompleto. Volte ao início ou siga por um destes caminhos."
+  >
+    <div class="grid gap-6">
+      <Button variant="primary" href={getHomePermalink()} class="w-full sm:w-fit">Ir para o início</Button>
+      <Atalhos label="Outros caminhos" items={atalhos} />
     </div>
-  </section>
+    <Mosaico404 slot="aside" class="mx-auto w-full max-w-md" />
+  </PageHead>
 </Layout>

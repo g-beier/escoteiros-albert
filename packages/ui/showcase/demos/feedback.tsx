@@ -115,10 +115,15 @@ function Windows() {
 const Empties = () => (
   <div>
     <EmptyState
+      art="start"
       title="Nenhum material nesta divisão"
       description="Cadastre o primeiro ou transfira de outra."
       action={<Button size="sm">Novo material</Button>}
     />
+    <Separator />
+    <EmptyState art="filtered" title="Nenhum material com estes filtros" description="Mude a busca ou os filtros." />
+    <Separator />
+    <EmptyState title="Nenhum lote com unidades" description="Só texto: cartão pequeno, diálogo ou lista secundária." />
     <Separator />
     <Empty>
       <EmptyHeader>
@@ -135,6 +140,6 @@ const Empties = () => (
 export const FEEDBACK: Demo[] = [
   { title: "Avisos na página", of: ["alert"], Example: Alerts },
   { title: "Janelas", of: ["dialog", "confirm-dialog", "popover"], Example: Windows },
-  { title: "Estado vazio", of: ["empty-state", "empty", "separator"], Example: Empties },
+  { title: "Estado vazio", of: ["empty-state", "brand-pieces", "empty", "separator"], wide: true, Example: Empties },
   { title: "Notificações", of: ["sonner"], Example: Toasts },
 ];

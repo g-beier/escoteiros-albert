@@ -7,6 +7,7 @@ import { LifeReportDocument } from "@/components/associates/reports/life-report"
 import { PendingReportDocument } from "@/components/associates/reports/pending-report";
 import { TrainingReportDocument } from "@/components/associates/reports/training-report";
 import { CountSheetReport } from "@/components/inventory/reports/count-sheet-report";
+import { GroupPlanReport } from "@/components/tasks/reports/group-plan-report";
 import { MatrixReport } from "@/components/tasks/reports/matrix-report";
 import { MonthReport } from "@/components/tasks/reports/month-report";
 import { ProgramReport } from "@/components/tasks/reports/program-report";
@@ -23,6 +24,7 @@ export const PDF_DOCUMENTS = {
   Doc13Report,
   Doc14Report,
   Doc22Report,
+  GroupPlanReport,
   LifeReportDocument,
   MatrixReport,
   MonthReport,

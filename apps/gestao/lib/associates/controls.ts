@@ -354,6 +354,14 @@ export const statusShortLabels: Record<ControlStatus, string> = {
   removido: "Removido",
 };
 
+/** Rótulo na matriz da tela (colunas de 6rem, em maiúsculas pelo CSS): por extenso sempre que cabe. */
+export const statusMatrixLabels: Record<ControlStatus, string> = {
+  ...statusShortLabels,
+  pendente: "Pendente",
+  desatualizado: "Desatual.",
+  convidado: "Convidado",
+};
+
 /** Situação efetiva ou "sem registro" (sem linha em `control_statuses`). */
 export type CellStatus = ControlStatus | "sem_registro";
 export const cellStatusLabel = (status: CellStatus) =>

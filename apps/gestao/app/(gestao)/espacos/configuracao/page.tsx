@@ -6,6 +6,8 @@ import { SPACES_ADMIN_PATH } from "@/lib/tasks/bookings";
 import { pageSession } from "@/lib/server/session";
 import * as catalog from "@/lib/server/tasks/catalog";
 
+export const metadata = { title: "Espaços da sede" };
+
 /** Cadastro dos espaços que se reservam em /espacos, no menu da conta › Administração. */
 export default async function SpacesAdminPage() {
   const { member } = await pageSession();

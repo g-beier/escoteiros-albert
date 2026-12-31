@@ -56,7 +56,8 @@ export const headerData = {
     { label: 'Facebook', icon: 'tabler:brand-facebook', href: FACEBOOK_URL },
     { label: 'Instagram', icon: 'tabler:brand-instagram', href: INSTAGRAM_URL },
   ],
-  actions: [{ text: GESTAO_LABEL, href: GESTAO_URL, icon: 'tabler:login-2' }],
+  // discreto: o site fala com as famílias; o app é só para quem já é voluntário
+  quietLinks: [{ text: GESTAO_LABEL, href: GESTAO_URL }],
 };
 
 export const footerData = {
@@ -85,6 +86,7 @@ export const footerData = {
     { text: 'Calendário', href: getAsset('documents/geas03-calendario.pdf') },
     { text: 'Estatuto', href: getAsset('documents/geas-estatuto.pdf') },
     { text: 'Regulamento', href: getAsset('documents/geas05-regulamento.pdf') },
+    { text: 'Privacidade', href: getPermalink('/politica-de-privacidade') },
   ],
   socialLinks: [
     { ariaLabel: 'WhatsApp', icon: 'tabler:brand-whatsapp', href: WHATSAPP_CONVITE },

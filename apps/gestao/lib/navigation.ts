@@ -46,7 +46,7 @@ function tasksMenu(viewer: MenuViewer, path: string): ModuleMenu | null {
   if (!viewer.can("acoes:ver")) return null;
   const base = "/acoes/configuracoes";
   const settingsTabs = tabs(base, tasksSettings(viewer), TASKS_SETTINGS);
-  const screens = ["mes", "calendario", "eventos"].map((name) => `/acoes/${name}`);
+  const screens = ["mes", "calendario", "eventos", "plano-de-grupo"].map((name) => `/acoes/${name}`);
   // o detalhe de uma ação (/acoes/<id>) e a revisão ficam sob "Ações"
   const isList =
     under(path, "/acoes") && ![...screens, base, "/acoes/relatorios"].some((prefix) => under(path, prefix));
@@ -64,6 +64,14 @@ function tasksMenu(viewer: MenuViewer, path: string): ModuleMenu | null {
       area("/acoes/lista", "Ações", isList),
       area("/acoes/calendario", "Calendário"),
       area("/acoes/eventos", "Eventos"),
+      {
+        ...area("/acoes/plano-de-grupo", "Plano de Grupo"),
+        subs: [
+          { href: "/acoes/plano-de-grupo", label: "Diagnóstico, metas e ações" },
+          { href: "/acoes/plano-de-grupo/alteracoes", label: "Alterações" },
+          { href: "/acoes/plano-de-grupo/balanco", label: "Balanço" },
+        ],
+      },
     ],
     settings: settingsLink(base, settingsTabs, path),
     settingsTabs,

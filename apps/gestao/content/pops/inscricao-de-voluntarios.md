@@ -10,6 +10,7 @@ references: "Estatutos do GEAS e da UEB; POR; Doc 05 – Regulamento de Grupo; P
 glossary: "DME: Diretoria de Métodos Educativos; DA: Diretoria Administrativa; DF: Diretoria Financeira; DP: Presidência; APF: Assessor Pessoal de Formação; ATV: Acordo de Trabalho Voluntário."
 updated: 2026-11-10
 order: 3
+wizard: /associados/voluntarios/nova
 # Fonte: Drive Documentos GEAS › Albert › Documentos › Procedimentos Operacionais Padrão (POPs) › POP 03 - Inscrição de voluntários.docx
 ---
 

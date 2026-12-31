@@ -118,6 +118,46 @@ describe("importação das Ações", () => {
     expect(row.errors).toEqual(["só editores das Ações importam ações"]);
   });
 
+  it("evento de fora com supersábado não, no mesmo dia, não tira o do mês; o do grupo que era dele, tira", () => {
+    const event = (organizer: string, title: string, mark: string) => `2027;${organizer};${title};06/03/2027;${mark}`;
+    const list = read(
+      "acoes-eventos.csv",
+      [
+        "ano;órgão;evento;início;supersábado",
+        event("GEAS", "Palestra", "sim"),
+        event("Distrito", "Indaba", "não"),
+      ].join("\n") + "\n",
+    );
+    const marks = (from: ImportState) =>
+      planBatch([list], from, options).files[0].payload.map((p) => (p as { super_saturday?: boolean }).super_saturday);
+    expect(marks(state)).toEqual([true, undefined]);
+
+    const current = {
+      id: "00000000-0000-4000-8000-0000000000e9",
+      year: 2027,
+      organizer: "GEAS",
+      title: "Palestra",
+      short: null,
+      startsOn: "2027-03-06",
+      endsOn: null,
+      timeText: null,
+      location: null,
+      theme: null,
+      sectionIds: [],
+      superSaturday: true,
+      registrationUntil: null,
+      link: null,
+      notes: null,
+      importCode: null,
+    };
+    const off = read(
+      "acoes-eventos.csv",
+      ["ano;órgão;evento;início;supersábado", event("GEAS", "Palestra", "não")].join("\n") + "\n",
+    );
+    const plan = planBatch([off], { ...state, tasks: { ...tasks, events: [current] } }, options).files[0];
+    expect(plan.payload).toMatchObject([{ id: current.id, super_saturday: false }]);
+  });
+
   it("exportar e reimportar dá tudo igual", () => {
     const full: ImportState = {
       ...state,

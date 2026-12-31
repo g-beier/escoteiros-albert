@@ -7,8 +7,8 @@ import { saveEvent, saveTask } from "@/app/(acoes)/acoes/actions";
 import { ActionDialog } from "@/components/shell/action-dialog";
 import { EventFields } from "@/components/tasks/event-dialog";
 import { KindChoice } from "@/components/tasks/kind-choice";
-import { TASK_ONLY_KINDS, TaskFields, type TaskFormContext } from "@/components/tasks/task-dialog";
-import { TASK_KINDS, TASK_KIND_LABELS, type TaskKind } from "@/lib/tasks/model";
+import { TaskFields, type TaskFormContext } from "@/components/tasks/task-dialog";
+import { TASK_KIND_LABELS, type TaskKind } from "@/lib/tasks/model";
 import { eventIssues, taskIssues } from "@/lib/tasks/validation";
 
 /**
@@ -29,7 +29,10 @@ export function NewDialog({
   defaultKind?: TaskKind;
   linkedEventId?: string;
 }) {
-  const [kind, setKind] = useState<TaskKind>(linkedEventId ? "sem_data" : defaultKind);
+  // com o ano aprovado, quem só coordena eventos (ou só ações) vê os tipos dela
+  const kinds = linkedEventId ? context.creates.filter((item) => item !== "evento") : context.creates;
+  const wanted = linkedEventId ? "sem_data" : defaultKind;
+  const [kind, setKind] = useState<TaskKind>(kinds.includes(wanted) ? wanted : kinds[0]);
   const isEvent = kind === "evento";
   return (
     <ActionDialog
@@ -42,12 +45,7 @@ export function NewDialog({
       validate={isEvent ? eventIssues : taskIssues}
       marksRequired
     >
-      <KindChoice
-        value={kind}
-        onValueChange={setKind}
-        kinds={linkedEventId ? TASK_ONLY_KINDS : TASK_KINDS}
-        idPrefix="new"
-      />
+      <KindChoice value={kind} onValueChange={setKind} kinds={kinds} idPrefix="new" />
       {/* trocar entre evento e ação recomeça os campos (são formulários diferentes); entre ações, eles ficam */}
       {isEvent ? (
         <EventFields key="evento" context={context} organizers={context.organizers} />
@@ -58,7 +56,7 @@ export function NewDialog({
   );
 }
 
-/** Botão "Novo" (cabeçalho das telas das Ações): abre o cadastro único. */
+/** Botão "Novo" (cabeçalho das telas das Ações): abre o cadastro único. Some para quem não cria nada neste ano. */
 export function NewTaskButton({
   context,
   defaultKind,
@@ -73,6 +71,7 @@ export function NewTaskButton({
   size?: "default" | "lg";
 }) {
   const [open, setOpen] = useState(false);
+  if (!context.creates.length) return null;
   return (
     <>
       <Button type="button" variant={variant} size={size} onClick={() => setOpen(true)}>

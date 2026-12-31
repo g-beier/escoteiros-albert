@@ -64,6 +64,7 @@ describe("moduleMenus", () => {
     ["/associados/configuracoes/frequencia", "Associados › Configurações"],
     ["/acoes/mes/2026-12", "Ações › Acompanhamento"],
     ["/acoes/abc", "Ações › Ações"],
+    ["/acoes/plano-de-grupo/metas", "Ações › Plano de Grupo"],
     ["/acoes/revisar", "Ações › Ações"],
     ["/inventario/materiais/novo", "Inventário › Materiais"],
   ])("%s marca só %s", (path, label) => {

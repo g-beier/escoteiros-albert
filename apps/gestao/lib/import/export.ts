@@ -16,6 +16,7 @@ import {
   ACCOUNT_KIND_CHOICES,
   BOOKING_STATUS_CHOICES,
   CHECK_VALUE_CHOICES,
+  TASK_OUTCOME_CHOICES,
   EVENT_OUTCOME_CHOICES,
   PLAN_STATUS_CHOICES,
   FEE_DUE_RULE_CHOICES,
@@ -26,12 +27,17 @@ import {
   fileSpec,
   type FileKind,
   YOUTH_ATTENDANCE_CHOICES,
+  TRAINING_LINE_CHOICES,
+  INDICATOR_PRIORITY_CHOICES,
+  DIAGNOSIS_CHOICES,
+  TRAINING_STATUS_CHOICES,
   ADULT_ATTENDANCE_CHOICES,
 } from "@/lib/import/contract";
-import { EMPTY_ATTENDANCE } from "@/lib/import/state";
+import { EMPTY_ATTENDANCE, EMPTY_FORECAST, EMPTY_TRAINING } from "@/lib/import/state";
 import type {
   ImportState,
   StateFinance,
+  StateGroupPlan,
   StateItem,
   StateStatus,
   StateTasks,
@@ -69,7 +75,7 @@ export type PersonExport = {
 
 export type SectionExport = { branch: string; section: string; patrol: string | null; active: boolean };
 
-const header = (kind: FileKind) => fileSpec(kind).columns.map((column) => column.header);
+const header = (kind: FileKind) => fileSpec(kind).columns.flatMap((column) => (column.legacy ? [] : [column.header]));
 
 export function peopleCsv(people: PersonExport[]): string {
   return writeImportCsv(
@@ -837,6 +843,7 @@ export function taskEventsCsv(tasks: StateTasks, sections: ExportSection[]): str
       e.outcome ? showChoice(EVENT_OUTCOME_CHOICES, e.outcome) : "",
       e.color ?? "",
       yesNo(e.holiday ?? false),
+      e.continues ?? "",
     ]),
   );
 }
@@ -893,6 +900,10 @@ export function tasksCsv(tasks: StateTasks, sections: ExportSection[]): string {
         t.importCode,
         t.datePending ? "sim" : "",
         t.color ?? "",
+        t.outcome ? showChoice(TASK_OUTCOME_CHOICES, t.outcome) : "",
+        t.outcomeNote ?? "",
+        showDate(t.outcomeOn),
+        t.continues ?? "",
       ];
     }),
   );
@@ -939,6 +950,80 @@ export function taskOrganizersCsv(extra: StateTasksExtra): string {
   );
 }
 
+/** indicadores.csv: os que valem por si (os unidos a outro voltam com o catálogo do banco novo). */
+export function groupIndicatorsCsv(group: StateGroupPlan): string {
+  return writeImportCsv(
+    header("indicadores"),
+    group.indicators.map((i) => [
+      i.code,
+      i.area,
+      i.text,
+      showChoice(INDICATOR_PRIORITY_CHOICES, i.priority === null ? null : String(i.priority)),
+      i.edition,
+      yesNo(i.active),
+    ]),
+  );
+}
+
+/** plano-de-grupo.csv: uma linha por indicador do ano (o ano e a situação vão em acoes-plano.csv). */
+export function groupPlansCsv(group: StateGroupPlan): string {
+  return writeImportCsv(
+    header("plano-de-grupo"),
+    group.plans.flatMap((plan) =>
+      plan.indicators.map((i) => [
+        String(plan.startYear),
+        i.code,
+        i.area,
+        i.text,
+        showChoice(DIAGNOSIS_CHOICES, i.answer),
+        i.situation,
+      ]),
+    ),
+  );
+}
+
+export function groupPlanGoalsCsv(group: StateGroupPlan): string {
+  return writeImportCsv(
+    header("plano-metas"),
+    group.plans.flatMap((plan) =>
+      plan.goals.map((goal) => [
+        goal.id,
+        String(plan.startYear),
+        goal.statement,
+        goal.codes.join("; "),
+        goal.area,
+        goal.verification,
+        goal.continues,
+      ]),
+    ),
+  );
+}
+
+/** plano-versoes.csv: as áreas vão pela sigla, porque ganham id novo em outro banco; as pessoas mantêm o id. */
+export function groupPlanVersionsCsv(group: StateGroupPlan, areas: StateTasks["areas"]): string {
+  const short = new Map(areas.map((area) => [area.id, area.short]));
+  const byShort = <T extends { areaId: string | null }>({ areaId, ...rest }: T) => ({
+    ...rest,
+    area: areaId ? (short.get(areaId) ?? null) : null,
+  });
+  return writeImportCsv(
+    header("plano-versoes"),
+    group.plans.flatMap((plan) =>
+      (plan.versions ?? []).map(({ number, label, createdAt, content }) => [
+        String(plan.startYear),
+        String(number),
+        label,
+        showDate(createdAt),
+        JSON.stringify({
+          ...content,
+          goals: content.goals.map(byShort),
+          tasks: content.tasks.map((task) => ({ ...task, responsibles: task.responsibles.map(byShort) })),
+        }),
+      ]),
+    ),
+  );
+}
+
 const DIRECTORATE_TEXT = (value: string) => showChoice(DIRECTORATE_CHOICES, value);
 
 export function taskAreasCsv(extra: StateTasksExtra, tasks: StateTasks, sections: ExportSection[]): string {
@@ -951,12 +1036,10 @@ export function taskAreasCsv(extra: StateTasksExtra, tasks: StateTasks, sections
       a.name,
       a.color,
       a.sectionId ? (sectionName.get(a.sectionId) ?? "") : "",
-      a.sectionId || a.membersFrom
-        ? ""
-        : a.members
-            .map((id) => adult.get(id) ?? "")
-            .filter(Boolean)
-            .join("; "),
+      (a.sectionId || a.membersFrom ? (a.memberOrder ?? []) : a.members)
+        .map((id) => adult.get(id) ?? "")
+        .filter(Boolean)
+        .join("; "),
       a.directorates.map(DIRECTORATE_TEXT).join("; "),
       a.alerts.join("; "),
     ]),
@@ -1027,6 +1110,167 @@ export function taskBookingsCsv(extra: StateTasksExtra, tasks: StateTasks, secti
   );
 }
 
+/** `aaaa-mm-ddThh:mm:ss` → `dd/mm/aaaa hh:mm:ss`. */
+const showMoment = (moment: string | null) => (moment ? `${showDate(moment.slice(0, 10))} ${moment.slice(11)}` : "");
+
+/** acoes-comentarios.csv: cada comentário depois do que ele responde. */
+export function taskCommentsCsv(extra: StateTasksExtra, tasks: StateTasks, people: ExportPerson[]): string {
+  const title = new Map([...tasks.tasks, ...tasks.events].map(({ id, title }) => [id, title]));
+  const person = personCells(people);
+  const comments = extra.comments ?? [];
+  return writeImportCsv(
+    header("acoes-comentarios"),
+    [...comments.filter((c) => !c.parentId), ...comments.filter((c) => c.parentId)].map((c) => [
+      c.id,
+      c.taskId,
+      c.eventId,
+      title.get(c.taskId ?? c.eventId ?? "") ?? "",
+      c.parentId,
+      ...person(c.associateId),
+      showMoment(c.createdAt),
+      showMoment(c.editedAt),
+      c.body === null ? "sim" : "",
+      c.body,
+    ]),
+  );
+}
+
+/** lojinha-vendas.csv: itens vendidos, com os dados que acham o lote (o id dele muda na importação). */
+export function saleItemsCsv(finance: StateFinance): string {
+  return writeImportCsv(
+    header("lojinha-vendas"),
+    (finance.sales ?? []).map((item) => [
+      item.entryId,
+      item.split === null ? "" : String(item.split),
+      item.debtId,
+      item.material,
+      item.location,
+      item.variant,
+      showChoice(CONDITION_CHOICES, item.condition),
+      showDate(item.expires),
+      money(item.unitValue),
+      String(item.quantity),
+      money(item.price),
+    ]),
+  );
+}
+
+/** frequencia-previsao.csv: as respostas de cada lançamento e, sem nenhuma, só a ligação dele com o evento. */
+export function forecastCsv(state: ImportState): string {
+  const forecast = state.forecast ?? EMPTY_FORECAST;
+  const person = personCells(state.people);
+  const names = new Map(state.people.map((p) => [p.id, p.name]));
+  const rows = forecast.sessions.flatMap((session) => {
+    const cells = [showDate(session.day), session.label, session.eventId, session.event];
+    const answers = forecast.responses
+      .filter((r) => r.sessionId === session.id && names.has(r.associateId))
+      .sort(
+        (a, b) =>
+          names.get(a.associateId)!.localeCompare(names.get(b.associateId)!, "pt-BR") ||
+          a.associateId.localeCompare(b.associateId),
+      );
+    if (!answers.length) return session.eventId ? [[...cells, "", "", "", "", "", ""]] : [];
+    return answers.map((r) => [
+      ...cells,
+      ...person(r.associateId),
+      showChoice(ADULT_ATTENDANCE_CHOICES, r.mark),
+      r.note,
+      yesNo(r.stale),
+    ]);
+  });
+  return writeImportCsv(header("frequencia-previsao"), rows);
+}
+
+/** Pessoas com algo no plano de formação, por nome. */
+function trainingPeople(state: ImportState, ids: Iterable<string>) {
+  const wanted = new Set(ids);
+  return state.people
+    .filter((p) => wanted.has(p.id))
+    .sort((a, b) => a.name.localeCompare(b.name, "pt-BR") || a.id.localeCompare(b.id));
+}
+
+/** formacao.csv: uma linha por linha de formação; APF e observação na primeira da pessoa. */
+export function trainingCsv(state: ImportState): string {
+  const training = state.training ?? EMPTY_TRAINING;
+  const person = personCells(state.people);
+  const profiles = new Map(training.profiles.map((profile) => [profile.associateId, profile]));
+  const people = trainingPeople(state, [...profiles.keys(), ...training.lines.map((line) => line.associateId)]);
+  return writeImportCsv(
+    header("formacao"),
+    people.flatMap((p) => {
+      const profile = profiles.get(p.id);
+      const lines = training.lines.filter((line) => line.associateId === p.id);
+      return (lines.length ? lines : [null]).map((line, index) => [
+        ...person(p.id),
+        ...(index ? ["", "", "", ""] : [...person(profile?.advisorId ?? null), profile?.notes ?? ""]),
+        showChoice(TRAINING_LINE_CHOICES, line?.line),
+        showChoice(BRANCH_CHOICES, line?.branch),
+        line ? String(line.completed) : "",
+        line?.course ? String(line.course) : "",
+      ]);
+    }),
+  );
+}
+
+export function trainingNeedsCsv(state: ImportState): string {
+  const training = state.training ?? EMPTY_TRAINING;
+  const person = personCells(state.people);
+  const people = trainingPeople(
+    state,
+    training.needs.map((need) => need.associateId),
+  );
+  return writeImportCsv(
+    header("formacao-necessidades"),
+    people.flatMap((p) =>
+      training.needs
+        .filter((need) => need.associateId === p.id)
+        .map((need) => [
+          need.id,
+          ...person(p.id),
+          showChoice(TRAINING_LINE_CHOICES, need.line),
+          showChoice(BRANCH_CHOICES, need.branch),
+          need.level === null ? "" : String(need.level),
+          need.title,
+          showDate(need.month).slice(3),
+          yesNo(need.done),
+          showDate(need.doneOn),
+          need.events.map((event) => event.id).join("; "),
+          need.events.map((event) => event.title).join("; "),
+          need.events
+            .filter((event) => event.reviewed)
+            .map((event) => event.id)
+            .join("; "),
+        ]),
+    ),
+  );
+}
+
+/** formacao-cursos.csv: o valor na primeira linha do curso; curso sem valor nem pessoas não sai. */
+export function trainingCoursesCsv(state: ImportState): string {
+  const training = state.training ?? EMPTY_TRAINING;
+  const person = personCells(state.people);
+  return writeImportCsv(
+    header("formacao-cursos"),
+    training.courses.flatMap((course) => {
+      const records = training.participations.filter((entry) => entry.eventId === course.id);
+      const people = trainingPeople(
+        state,
+        records.map((entry) => entry.associateId),
+      ).map((p) => records.find((entry) => entry.associateId === p.id)!);
+      if (!people.length && course.price === null) return [];
+      return (people.length ? people : [null]).map((entry, index) => [
+        course.id,
+        course.title,
+        index ? "" : money(course.price),
+        ...person(entry?.associateId ?? null),
+        showChoice(TRAINING_STATUS_CHOICES, entry?.status),
+        entry?.reason ?? "",
+        entry ? yesNo(entry.funded) : "",
+      ]);
+    }),
+  );
+}
+
 /** Modelo para baixar: cabeçalho e as linhas de exemplo (nomes fictícios) do contrato. */
 export function templateCsv(kind: FileKind): string {
   const spec = fileSpec(kind);
@@ -1058,14 +1302,24 @@ export const EXPORTABLE = [
   "mensalidades",
   "dividas",
   "lancamentos",
+  "lojinha-vendas",
   "acoes-plano",
   "acoes-orgaos",
   "acoes-areas",
   "acoes-espacos",
+  "indicadores",
+  "plano-de-grupo",
+  "plano-metas",
+  "plano-versoes",
   "acoes-eventos",
   "acoes",
   "acoes-acompanhamento",
   "acoes-reservas",
+  "acoes-comentarios",
+  "frequencia-previsao",
+  "formacao",
+  "formacao-necessidades",
+  "formacao-cursos",
 ] as const satisfies readonly FileKind[];
 export type ExportableKind = (typeof EXPORTABLE)[number];
 

@@ -4,9 +4,11 @@ import type { ComponentProps } from "react";
 export default function Link({
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- não chega ao <a>
   prefetch,
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- idem
+  scroll,
   onClick,
   ...props
-}: ComponentProps<"a"> & { prefetch?: boolean | null }) {
+}: ComponentProps<"a"> & { prefetch?: boolean | null; scroll?: boolean }) {
   return (
     <a
       {...props}

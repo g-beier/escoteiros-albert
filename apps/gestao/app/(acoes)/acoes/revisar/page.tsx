@@ -1,3 +1,4 @@
+import { EmptyState } from "@geas/ui/components/empty-state";
 import { PageBody, PageHeader } from "@geas/ui";
 import { Link } from "@geas/ui/components/link";
 import { SetupNeeded } from "@/components/shell/setup-needed";
@@ -10,8 +11,10 @@ import { tasksContext } from "@/lib/server/tasks/context";
 import * as tasksData from "@/lib/server/tasks/tasks";
 import { reviewQueue } from "@/lib/tasks/review";
 
+export const metadata = { title: "Revisar e confirmar" };
+
 /**
- * Pendências das Ações (050): o que quem não revisa, registro rápido ou fila sem sinal gravaram (pede
+ * Pendências das Ações (050): o que quem não revisa, registro rápido ou fila sem sinal gravaram, os eventos trazidos de outro ano ou sinalizados (pede
  * `acoes:revisar-acoes`) e o que passou da data sem confirmação (marcas previstas, eventos do grupo).
  */
 export default async function ReviewPage({ searchParams }: { searchParams: Promise<{ ano?: string }> }) {
@@ -57,11 +60,15 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
           actions={<PlanSelect plans={ctx.plans} current={plan.year} href={(year) => `/acoes/revisar?ano=${year}`} />}
           description={
             member.can("acoes:revisar-acoes")
-              ? "Confirme o que passou da data e revise o que quem não revisa, o registro rápido e a fila sem sinal gravaram."
+              ? "Confirme o que passou da data e revise o que outras pessoas gravaram ou sinalizaram, o que veio sem sinal e os eventos trazidos de outro ano."
               : "Confirme o que passou da data nas ações e eventos pelos quais você responde. O que você grava fica para outra pessoa revisar."
           }
         />
-        {nothing && <p className="py-8 text-center text-sm text-muted-foreground">Nada para revisar ou confirmar.</p>}
+        {nothing && (
+          <div className="surface">
+            <EmptyState art="start" title="Nada para revisar ou confirmar." />
+          </div>
+        )}
         {(confirmEvents.length > 0 || confirmChecks.length > 0) && (
           <section aria-labelledby="confirmar" className="grid gap-3">
             <h2 id="confirmar" className="m-0 text-base font-semibold">

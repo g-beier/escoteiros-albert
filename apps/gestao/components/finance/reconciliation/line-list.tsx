@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { Checkbox } from "@geas/ui/components/checkbox";
 import { EmptyState } from "@geas/ui/components/empty-state";
 import { cn } from "@geas/ui/lib/utils";
+import { RangeCheckbox } from "@/components/shell/range-checkbox";
 import { lineSuggestion, lineText, matchText, type OpenEntry, type Suggestions } from "@/lib/finance/reconciliation";
 import { dateBR, timeBR } from "@/lib/format";
 import { Amount, plural } from "./parts";
@@ -38,12 +38,16 @@ function LineState({
   return <span className="text-warning">Sem lançamento</span>;
 }
 
-/** Linhas do extrato, na ordem do banco: o clique abre a linha no painel; a caixa marca várias abertas. */
+/**
+ * Linhas do extrato, na ordem do banco: o clique abre a linha no painel; a caixa marca várias abertas; com Shift, um ou
+ * outro marca a faixa desde a última linha clicada.
+ */
 export function LineList({
   lines,
   currentId,
   checked,
   onOpen,
+  onExtend,
   onCheck,
   links,
   suggestions,
@@ -54,7 +58,8 @@ export function LineList({
   currentId: string | null;
   checked: Set<string>;
   onOpen: (id: string) => void;
-  onCheck: (id: string) => void;
+  onExtend: (id: string) => void;
+  onCheck: (id: string, range: boolean) => void;
   links: Map<string, LinkSet>;
   suggestions: Suggestions;
   entryById: Map<string, OpenEntry>;
@@ -88,9 +93,9 @@ export function LineList({
           >
             <span className="flex w-10 shrink-0 justify-center">
               {open && (
-                <Checkbox
+                <RangeCheckbox
                   checked={checked.has(line.id)}
-                  onCheckedChange={() => onCheck(line.id)}
+                  onCheck={(_on, range) => onCheck(line.id, range)}
                   aria-label={`Selecionar linha do extrato ${lineText(line)}`}
                 />
               )}
@@ -98,7 +103,7 @@ export function LineList({
             <button
               type="button"
               aria-pressed={current}
-              onClick={() => onOpen(line.id)}
+              onClick={(event) => (event.shiftKey ? onExtend(line.id) : onOpen(line.id))}
               className="flex min-h-14 min-w-0 flex-1 cursor-pointer items-center gap-3 py-2 pr-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
             >
               <span className="w-10 shrink-0 num text-xs text-muted-foreground md:w-18">

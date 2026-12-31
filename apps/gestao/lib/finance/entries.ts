@@ -16,6 +16,7 @@ export type EditableEntry = {
   /** Motivo de quem sinalizou para revisar (065); some quando é revisado. */
   reviewNote?: string | null;
   splits: {
+    id: string;
     categoryId: string;
     amountCents: number;
     description: string;
@@ -75,9 +76,9 @@ export function listQuery(params: Record<string, string | string[] | undefined> 
 
 const LIST_PATH = /^\/financeiro\/lancamentos\/(movimentacoes|detalhamento)(?:\?(.*))?$/;
 
-const ENROLLMENT_PATH = /^\/associados\/inscricao\/[0-9a-f-]{36}(?:\?passo=[a-z_]+)?$/;
+const ENROLLMENT_PATH = /^\/associados\/(?:inscricao|voluntarios)\/[0-9a-f-]{36}(?:\?passo=[a-z_]+)?$/;
 
-/** Volta de um lançamento de registro: para a inscrição (assistente do POP 01) de onde se veio, senão para o Início. */
+/** Volta de um lançamento de registro: para a inscrição (assistente do POP 01 ou 03) de onde se veio, senão para o Início. */
 export function registrationBackHref(voltar: string | string[] | undefined) {
   const raw = Array.isArray(voltar) ? voltar[0] : voltar;
   return raw && ENROLLMENT_PATH.test(raw) ? raw : "/";

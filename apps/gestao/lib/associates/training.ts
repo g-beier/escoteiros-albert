@@ -9,13 +9,14 @@ import { ALL_SCOUT_BRANCHES, branchLabels, SCOUT_BRANCHES, type ScoutBranch } fr
 
 // Linhas e níveis -----------------------------------------------------------------------------------------------------
 
-export const TRAINING_LINES = ["escotista", "dirigente", "formador", "programa"] as const;
+export const TRAINING_LINES = ["escotista", "dirigente", "formador", "programa", "institucional"] as const;
 export type TrainingLineKind = (typeof TRAINING_LINES)[number];
 export const LINE_LABELS: Record<TrainingLineKind, string> = {
   escotista: "Escotista",
   dirigente: "Dirigente",
   formador: "Gestor de Adultos",
   programa: "Gestor de Programa",
+  institucional: "Gestor Institucional",
 };
 const BRANCH_SHORT: Record<ScoutBranch, string> = {
   filhote: "FIL",
@@ -32,18 +33,21 @@ export type TrainingLine = LineRef & { completed: number; course: number };
 export const isTrainingLine = (value: string): value is TrainingLineKind =>
   (TRAINING_LINES as readonly string[]).includes(value);
 
-export const maxLevel = (line: TrainingLineKind) => (line === "programa" ? 2 : 3);
+/** Linhas de gestor: o nível já diz a linha ("CNGA-1"), sem Preliminar, Intermediário e Avançado. */
+export const isManagerLine = (line: TrainingLineKind | null) =>
+  line === "formador" || line === "programa" || line === "institucional";
 
-/** "PRE", "INT", "AVA"; formador "ECF", "CNGA-1", "CNGA-2"; programa "CNGPE-2". */
+export const maxLevel = (line: TrainingLineKind) => (line === "programa" || line === "institucional" ? 2 : 3);
+
+/** "PRE", "INT", "AVA"; formador "ECF", "CNGA-1", "CNGA-2"; programa "CNGPE-2"; institucional "CNGI-2". */
 export function levelShort(line: TrainingLineKind, level: number): string {
   if (line === "formador") return ["", "ECF", "CNGA-1", "CNGA-2"][level] ?? "";
   if (line === "programa") return ["", "CNGPE-1", "CNGPE-2"][level] ?? "";
+  if (line === "institucional") return ["", "CNGI-1", "CNGI-2"][level] ?? "";
   return ["", "PRE", "INT", "AVA"][level] ?? "";
 }
 const levelName = (line: TrainingLineKind, level: number) =>
-  line === "formador" || line === "programa"
-    ? levelShort(line, level)
-    : (["", "Preliminar", "Intermediário", "Avançado"][level] ?? "");
+  isManagerLine(line) ? levelShort(line, level) : (["", "Preliminar", "Intermediário", "Avançado"][level] ?? "");
 
 export const lineLabel = (ref: LineRef) =>
   ref.branch ? `${LINE_LABELS[ref.line]} · ${branchLabels[ref.branch]}` : LINE_LABELS[ref.line];
@@ -59,7 +63,7 @@ export function parseLineKey(value: string): LineRef | null {
   return { line, branch: branch as ScoutBranch };
 }
 
-/** Lugar na ordem das listas: escotista pelos ramos, dirigente, formador, programa. */
+/** Lugar na ordem das listas: escotista pelos ramos, dirigente, formador, programa, institucional. */
 const refOrder = ({ line, branch }: LineRef) =>
   TRAINING_LINES.indexOf(line) * 10 + (branch ? ALL_SCOUT_BRANCHES.indexOf(branch) : 0);
 export const sortLines = <T extends LineRef>(lines: T[]): T[] => [...lines].sort((a, b) => refOrder(a) - refOrder(b));
@@ -70,6 +74,7 @@ export const LINE_CHOICES: LineRef[] = [
   { line: "dirigente", branch: null },
   { line: "formador", branch: null },
   { line: "programa", branch: null },
+  { line: "institucional", branch: null },
 ];
 
 /** "nível PRE - curso INT", "curso PRE", "nível AVA" ou "-----", como na planilha. */
@@ -88,21 +93,22 @@ export function situationLabel({
   return parts.join(" - ") || "-----";
 }
 
-/** Sigla do ramo ou da linha: "LOB", "DIR"; "" em formador e programa, em que o nível já a diz. */
+/** Sigla do ramo ou da linha: "LOB", "DIR"; "" nas de gestor, em que o nível já a diz. */
 export const refShort = (ref: LineRef) =>
   ref.branch ? BRANCH_SHORT[ref.branch] : ref.line === "dirigente" ? "DIR" : "";
-/** Sigla de qualquer linha/ramo, sem o nível ao lado: "LOB", "DIR", "GA", "GP". */
+/** Sigla de qualquer linha/ramo, sem o nível ao lado: "LOB", "DIR", "GA", "GP", "GI". */
 export const refTag = (ref: LineRef) =>
-  ref.line === "formador" ? "GA" : ref.line === "programa" ? "GP" : refShort(ref);
+  (({ formador: "GA", programa: "GP", institucional: "GI" }) as Partial<Record<TrainingLineKind, string>>)[ref.line] ??
+  refShort(ref);
 /** Só o ponto mais alto da situação: "AVA", "curso INT" (mesmo com o nível PRE concluído), "ECF" ou "-----". */
 export function levelTag({ line, completed, course }: Pick<TrainingLine, "line" | "completed" | "course">): string {
   // o ECF é um encontro, sem curso e nível separados
   if (course > completed && !(line === "formador" && course === 1)) return `curso ${levelShort(line, course)}`;
   return levelShort(line, Math.max(completed, course)) || "-----";
 }
-/** No topo da linha, ou com qualquer nível de formador ou de programa: em negrito na lista, como na planilha. */
+/** No topo da linha, ou com qualquer nível de gestor: em negrito na lista, como na planilha. */
 export const isSenior = (line: TrainingLine) =>
-  line.completed > 0 && (line.completed === 3 || line.line === "formador" || line.line === "programa");
+  line.completed > 0 && (line.completed === 3 || isManagerLine(line.line));
 
 export type TrainingStep = {
   /** "completed.course" da situação em que a pessoa fica ao parar aqui. */
@@ -208,6 +214,8 @@ export const LEVEL_STEPS: {
   { value: "formador:3", label: "CNGA-2", detail: LINE_LABELS.formador, line: "formador", level: 3 },
   { value: "programa:1", label: "CNGPE-1", detail: LINE_LABELS.programa, line: "programa", level: 1 },
   { value: "programa:2", label: "CNGPE-2", detail: LINE_LABELS.programa, line: "programa", level: 2 },
+  { value: "institucional:1", label: "CNGI-1", detail: LINE_LABELS.institucional, line: "institucional", level: 1 },
+  { value: "institucional:2", label: "CNGI-2", detail: LINE_LABELS.institucional, line: "institucional", level: 2 },
 ];
 export const stepOf = (value: string) => LEVEL_STEPS.find((s) => s.value === value) ?? null;
 export const stepValue = (line: TrainingLineKind | null, level: number) =>

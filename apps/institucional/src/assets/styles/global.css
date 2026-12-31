@@ -138,8 +138,9 @@
   color: var(--color-gray-700);
 }
 
+/* Hover dos links: o laranja ACESSÍVEL (6,7:1). O laranja MIV (3,2:1) é só para formas. */
 @utility text-link {
-  color: var(--color-orange-400);
+  color: var(--color-orange-600);
 }
 
 @utility animation-paused {
@@ -173,10 +174,6 @@ COMPONENTS
   }
   .btn-medium {
     @apply px-8 py-3.5 text-base;
-  }
-
-  .text-gradient {
-    @apply from-purple via-orange to-yellow bg-linear-to-br bg-clip-text text-transparent;
   }
 }
 /* 

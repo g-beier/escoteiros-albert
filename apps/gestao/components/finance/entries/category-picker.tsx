@@ -27,7 +27,7 @@ type PickerItem = {
 };
 
 const toneClass = (kind: CategoryKind | null) =>
-  kind === "receita" ? "text-success" : kind === "despesa" ? "text-destructive" : "text-muted-foreground";
+  kind === "receita" ? "text-income" : kind === "despesa" ? "text-expense" : "text-muted-foreground";
 
 /**
  * Seleção de rubrica em árvore: receitas e despesas (um lançamento pode misturar as duas),

@@ -43,6 +43,12 @@ export function TimelineLegend({ preparation, className }: { preparation: boolea
         Data a definir
       </li>
       <li className={ITEM}>
+        <span aria-hidden className="rounded-sm px-1 py-0.5 line-through" style={{ background: FILL_COLOR_HEX.cinza }}>
+          13
+        </span>
+        Cancelado
+      </li>
+      <li className={ITEM}>
         <span aria-hidden className="flex overflow-hidden rounded-sm">
           <span className="h-3.5 w-3.5 bg-holiday" />
           <span className="h-3.5 w-3.5 bg-holiday-bridge" />

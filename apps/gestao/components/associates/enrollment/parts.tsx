@@ -4,19 +4,37 @@ import { Children, type ReactNode } from "react";
 import { IconMessageCircle } from "@tabler/icons-react";
 import { Badge } from "@geas/ui/components/badge";
 import { Checkbox } from "@geas/ui/components/checkbox";
+import {
+  Field as ChoiceField,
+  FieldContent,
+  FieldDescription,
+  FieldLabel,
+  FieldTitle,
+} from "@geas/ui/components/field";
 import { Input } from "@geas/ui/components/input";
 import { Label } from "@geas/ui/components/label";
+import { RadioGroup, RadioGroupItem } from "@geas/ui/components/radio-group";
 import { cn } from "@geas/ui/lib/utils";
 import { enrollmentRoleLabels, type EnrollmentCheck, type EnrollmentRole } from "@/lib/associates/enrollment";
 
-// Peças do assistente do POP 01: falas (o que dizer ou combinar), itens a assinalar com quem conduz, e a referência
+// Peças dos assistentes do POP 01 e do POP 03: falas (o que dizer ou combinar), itens a assinalar com quem conduz, e a referência
 // ao POP. Usadas antes de gravar (estado na tela) e depois (cada item salvo na hora).
 
 /** "Itens 1 e 3 do POP 01" e quem conduz. */
-export function StepMeta({ pop, roles }: { pop: string; roles: readonly EnrollmentRole[] }) {
+export function StepMeta({
+  pop,
+  roles,
+  code = "POP 01",
+}: {
+  pop: string;
+  roles: readonly EnrollmentRole[];
+  code?: string;
+}) {
   return (
     <span className="flex flex-wrap items-center gap-1.5">
-      <span>{pop} do POP 01</span>
+      <span>
+        {pop} do {code}
+      </span>
       <span aria-hidden>·</span>
       {roles.map((role) => (
         <RoleBadge key={role} role={role} />
@@ -189,5 +207,53 @@ export function CheckRow({
       )}
       {extra && <div className="pl-7">{extra}</div>}
     </li>
+  );
+}
+
+export const GROUP_LABEL = "text-xs leading-none font-medium";
+
+/** Escolha única em cartões, com a explicação de cada opção. */
+export function ChoiceGroup({
+  legend,
+  value,
+  onChange,
+  options,
+  columns,
+}: {
+  legend: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: { value: string; title: string; hint: string }[];
+  columns: 2 | 3;
+}) {
+  const slug = legend.toLowerCase().replace(/\W+/g, "-");
+  return (
+    <div className="grid gap-1.5">
+      <span id={`${slug}-label`} className={GROUP_LABEL}>
+        {legend}
+      </span>
+      <RadioGroup
+        value={value}
+        onValueChange={(next) => onChange(String(next))}
+        className={cn("grid gap-2", columns === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2")}
+        aria-labelledby={`${slug}-label`}
+      >
+        {options.map((option) => (
+          <FieldLabel
+            key={option.value}
+            htmlFor={`${slug}-${option.value}`}
+            className="has-data-checked:border-primary"
+          >
+            <ChoiceField orientation="horizontal">
+              <FieldContent>
+                <FieldTitle>{option.title}</FieldTitle>
+                <FieldDescription>{option.hint}</FieldDescription>
+              </FieldContent>
+              <RadioGroupItem value={option.value} id={`${slug}-${option.value}`} />
+            </ChoiceField>
+          </FieldLabel>
+        ))}
+      </RadioGroup>
+    </div>
   );
 }

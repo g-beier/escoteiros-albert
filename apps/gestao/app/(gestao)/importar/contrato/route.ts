@@ -1,3 +1,4 @@
+import { errorResponse } from "@/lib/server/error-response";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { memberOrError } from "@/lib/server/session";
@@ -8,7 +9,7 @@ import { memberOrError } from "@/lib/server/session";
  */
 export async function GET() {
   const member = await memberOrError();
-  if ("error" in member) return new Response(member.error, { status: 403 });
+  if ("error" in member) return errorResponse(member.error, 403);
   const text = await fs.readFile(path.join(process.cwd(), "docs", "importacao.md"), "utf8");
   return new Response(text, {
     headers: {

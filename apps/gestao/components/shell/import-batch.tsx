@@ -15,7 +15,7 @@ import { ToggleGroup, ToggleGroupItem } from "@geas/ui/components/toggle-group";
 import { cn } from "@geas/ui/lib/utils";
 import { branchLabels, type ScoutBranch } from "@/lib/associates/model";
 import { decodeBytes } from "@/lib/finance/statement-import";
-import { FILES, MODULE_NAMES, fileSpec, type Module } from "@/lib/import/contract";
+import { FILES, MODULE_NAMES, fileSpec, type FileKind } from "@/lib/import/contract";
 import { isExportable, templateCsv } from "@/lib/import/export";
 import {
   SUPPORTED_KINDS,
@@ -62,11 +62,12 @@ function download(name: string, csv: string) {
 export function ImportBatch({
   state,
   options,
-  modules,
+  kinds,
 }: {
   state: ImportState;
   options: PlanOptions;
-  modules: Record<Module, boolean>;
+  /** Arquivos que a pessoa pode importar. */
+  kinds: FileKind[];
 }) {
   const [pending, startTransition] = useTransition();
   const [loaded, setLoaded] = useState<Loaded[]>([]);
@@ -84,12 +85,14 @@ export function ImportBatch({
       })),
     [loaded],
   );
-  const financeFile = modules.financeiro ? read.find((item) => item.file?.kind === "lancamentos")?.file : undefined;
+  const financeFile = kinds.includes("lancamentos")
+    ? read.find((item) => item.file?.kind === "lancamentos")?.file
+    : undefined;
   const readErrors = read.flatMap((item) => (item.error ? [item.error] : []));
   const notAllowed = read.flatMap((item) => {
     if (!item.file) return [];
     const spec = fileSpec(item.file.kind);
-    return modules[spec.module]
+    return kinds.includes(spec.kind)
       ? []
       : [`${item.name}: você não tem as permissões para importar ${spec.file} (${MODULE_NAMES[spec.module]}).`];
   });
@@ -173,7 +176,7 @@ export function ImportBatch({
     });
   }
 
-  const contractFiles = FILES.filter((spec) => modules[spec.module]);
+  const contractFiles = FILES.filter((spec) => kinds.includes(spec.kind));
 
   return (
     <div className="grid gap-4">
@@ -369,7 +372,7 @@ export function ImportBatch({
             source={source}
             corrections={corrections}
             editingLine={editing?.name === source?.name ? editing?.line : undefined}
-            canEdit={!pending && !editing && modules[fileSpec(file.kind).module]}
+            canEdit={!pending && !editing && kinds.includes(file.kind)}
             onEdit={(line) => source && setEditing({ name: source.name, line })}
             onCancel={() => setEditing(undefined)}
             onSave={(line, cells) => {
@@ -391,7 +394,7 @@ export function ImportBatch({
       <SectionCard>
         <SectionHeader
           title="Modelos e dados atuais"
-          description="O formato de cada arquivo está no contrato: entregue-o junto com a planilha a quem (ou à IA que) for converter. Os dados atuais vêm no mesmo formato, com o id: corrija numa planilha e reimporte. “Exportar tudo” baixa um ZIP com todos os arquivos dos módulos que você vê; enviado aqui, recria os dados (num banco novo, com os mesmos ids)."
+          description="O formato de cada arquivo está no contrato: entregue-o junto com a planilha a quem (ou à IA que) for converter. Os dados atuais vêm no mesmo formato, com o id: corrija numa planilha e reimporte. “Exportar tudo” baixa um ZIP com todos os arquivos dos módulos que você vê; enviado aqui, recria os dados (num banco novo, com os mesmos ids). O ZIP traz dados pessoais, e os comentários das Ações são texto livre, que pode citar jovens: guarde-o com cuidado."
         >
           <a
             href="/importar/exportar"

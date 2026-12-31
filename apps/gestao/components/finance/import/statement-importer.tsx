@@ -345,8 +345,8 @@ export function StatementImporter({
                 )}
                 {totals && (
                   <>
-                    {" · "}entradas <span className="num font-medium text-success">{brl(totals.creditsCents)}</span>
-                    {" · "}saídas <span className="num font-medium text-destructive">{brl(totals.debitsCents)}</span>
+                    {" · "}entradas <span className="num font-medium text-income">{brl(totals.creditsCents)}</span>
+                    {" · "}saídas <span className="num font-medium text-expense">{brl(totals.debitsCents)}</span>
                   </>
                 )}
               </p>

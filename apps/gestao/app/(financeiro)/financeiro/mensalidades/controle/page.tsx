@@ -16,7 +16,7 @@ import * as functionsData from "@/lib/server/associates/functions";
 import { pageSession } from "@/lib/server/session";
 import { FEES_FOLDED, FEES_GROUPING, viewList } from "@/lib/view-cookies";
 
-export const metadata = { title: "Mensalidades · GEAS Financeiro" };
+export const metadata = { title: "Mensalidades" };
 
 type Params = { ano?: string; secao?: string; atrasados?: string };
 

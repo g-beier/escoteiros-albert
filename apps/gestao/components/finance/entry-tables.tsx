@@ -1,4 +1,6 @@
 import { upperCaseName } from "@geas/ui/lib/text";
+import { RangeCheckbox } from "@/components/shell/range-checkbox";
+import { amountTone } from "@/components/finance/amount-tone";
 import { DelegatedContextMenu } from "@/components/shell/row-actions";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
 import {
@@ -12,6 +14,7 @@ import {
   useEntrySelection,
   type SelectedEntry,
 } from "@/components/finance/entries/entry-editor";
+import { EmptyState } from "@geas/ui/components/empty-state";
 import { Checkbox } from "@geas/ui/components/checkbox";
 import { useHiddenColumns } from "@/components/finance/entries/columns";
 import type { EntryColumnId } from "@/lib/finance/entry-columns";
@@ -49,8 +52,7 @@ function Clip({ text }: { text: string | null | undefined }) {
   );
 }
 const headCell = "h-8 px-2.5 text-[12px] font-semibold tracking-wide text-muted-foreground uppercase";
-const amountCell = (cents: number) =>
-  cn(cell, "text-right num font-semibold whitespace-nowrap", cents < 0 && "text-destructive");
+const amountCell = (cents: number) => cn(cell, "text-right num font-semibold whitespace-nowrap", amountTone(cents));
 
 const COLUMN_FILTERS: Record<string, FilterKey> = {
   Conta: "conta",
@@ -241,16 +243,16 @@ function useVisibleColumns(all: Column[], selectable: boolean, rows: AnyRow[], t
   }, [all, selectable, hidden, rows, tableWidth]);
 }
 
-/** Rubrica com código e cor do tipo, como na planilha: verde receita, vermelho despesa; cortada só se não couber na coluna. */
+/** Rubrica com código e cor do tipo, como na planilha: verde receita, laranja despesa; cortada só se não couber na coluna. */
 function CategoryTag({ code, name, kind }: { code: string | null; name: string; kind: "receita" | "despesa" | null }) {
   return (
     <span
       className={cn(
         "inline-flex max-w-full items-center gap-1 truncate rounded px-1.5 py-0.5 font-medium",
         kind === "receita"
-          ? "bg-success-soft text-success"
+          ? "bg-income-soft text-income"
           : kind === "despesa"
-            ? "bg-destructive/10 text-destructive"
+            ? "bg-expense-soft text-expense"
             : "bg-muted text-muted-foreground",
       )}
       title={code ? `${code} ${name}` : name}
@@ -278,22 +280,39 @@ function AttachmentClip({ count }: { count?: number }) {
   );
 }
 
-const Empty = ({ children }: { children: React.ReactNode }) => (
-  <div className="px-6 py-12 text-center text-muted-foreground">{children}</div>
-);
+const Empty = ({
+  filtered,
+  className,
+  children,
+}: {
+  filtered: boolean;
+  className?: string;
+  children: React.ReactNode;
+}) => <EmptyState art={filtered ? "filtered" : "start"} title={children} className={className} />;
 
 /** Sem linhas: a mensagem fica no corpo da tabela, sob o cabeçalho (que continua com os menus de filtro). */
-const EmptyRow = ({ columns, children }: { columns: number; children: React.ReactNode }) => (
+const EmptyRow = ({
+  columns,
+  filtered,
+  children,
+}: {
+  columns: number;
+  filtered: boolean;
+  children: React.ReactNode;
+}) => (
   <TableRow className="hover:bg-transparent">
-    <TableCell colSpan={columns} className="px-6 py-12 text-center whitespace-normal text-muted-foreground">
-      {children}
+    <TableCell colSpan={columns} className="p-0 whitespace-normal">
+      {/* o cartão ocupa a altura da tela: a linha embaixo é o chão das peças */}
+      <Empty filtered={filtered} className="rounded-none border-b">
+        {children}
+      </Empty>
     </TableCell>
   </TableRow>
 );
 
 type AnyRow = LedgerRow | SplitRow;
 /** Chave da seleção: o lançamento (Movimentações) ou o rateio (Detalhamento), com o que a barra de lote precisa. */
-const selectionOf = (row: AnyRow): [string, SelectedEntry] =>
+export const selectionOf = (row: AnyRow): [string, SelectedEntry] =>
   "split_id" in row
     ? [
         row.split_id,
@@ -326,13 +345,13 @@ function SelectAll({ rows }: { rows: AnyRow[] }) {
 }
 
 function SelectRow({ row }: { row: AnyRow }) {
-  const { selected, setSelected } = useEntrySelection();
+  const { selected, selectRow } = useEntrySelection();
   const [id, entry] = selectionOf(row);
   return (
-    <Checkbox
+    <RangeCheckbox
       aria-label={`Selecionar ${rowLabel(row)}`}
       checked={selected.has(id)}
-      onCheckedChange={(on) => setSelected([[id, entry]], on)}
+      onCheck={(on, range) => selectRow(id, entry, on, range)}
     />
   );
 }
@@ -422,7 +441,7 @@ export function LedgerTable({ rows, filtered, scroller }: { rows: LedgerRow[]; f
       <Head columns={visible.columns} selectRows={canEdit ? rows : undefined} virtual={virtual} />
       <TableBody>
         {!rows.length && (
-          <EmptyRow columns={columns}>
+          <EmptyRow columns={columns} filtered={filtered}>
             {filtered
               ? "Nenhum lançamento corresponde aos filtros."
               : "Nenhum lançamento ainda. Comece pelo botão “Novo lançamento”."}
@@ -638,7 +657,7 @@ export function SplitTable({ rows, filtered, scroller }: { rows: SplitRow[]; fil
       <Head columns={visible.columns} selectRows={canEdit ? rows : undefined} virtual={virtual} />
       <TableBody>
         {!rows.length && (
-          <EmptyRow columns={columns}>
+          <EmptyRow columns={columns} filtered={filtered}>
             {filtered
               ? "Nenhum rateio corresponde aos filtros."
               : "Os rateios aparecerão depois do primeiro lançamento."}
@@ -665,8 +684,7 @@ export function SplitTable({ rows, filtered, scroller }: { rows: SplitRow[]; fil
 
 /* Telas estreitas (< md): um cartão por lançamento ou rateio, com as informações principais. */
 
-const cardAmount = (cents: number) =>
-  cn("shrink-0 num text-sm font-semibold whitespace-nowrap", cents < 0 && "text-destructive");
+const cardAmount = (cents: number) => cn("shrink-0 num text-sm font-semibold whitespace-nowrap", amountTone(cents));
 const Meta = ({ parts }: { parts: (React.ReactNode | null | undefined)[] }) => (
   <p className="m-0 flex flex-wrap gap-x-1.5 text-xs text-muted-foreground">
     {parts.filter(Boolean).map((part, index) => (
@@ -762,7 +780,7 @@ export function LedgerCards({ rows, filtered, order, sortHref }: { rows: LedgerR
   );
   if (!rows.length)
     return (
-      <Empty>
+      <Empty filtered={filtered}>
         {filtered
           ? "Nenhum lançamento corresponde aos filtros."
           : "Nenhum lançamento ainda. Comece pelo botão “Novo lançamento”."}
@@ -847,7 +865,7 @@ export function SplitCards({ rows, filtered, order, sortHref }: { rows: SplitRow
   );
   if (!rows.length)
     return (
-      <Empty>
+      <Empty filtered={filtered}>
         {filtered ? "Nenhum rateio corresponde aos filtros." : "Os rateios aparecerão depois do primeiro lançamento."}
       </Empty>
     );

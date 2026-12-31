@@ -456,7 +456,7 @@ function AreaDialog({
       submitLabel="Salvar"
       hidden={{ areaId: area?.id ?? "", color }}
     >
-      <Field id="area-short" name="short" label="Sigla" hint="Como aparece: DME, DF, Presidente, chefias.">
+      <Field id="area-short" name="short" label="Sigla" hint="Como aparece: DME, DF, Presidente, Chefias.">
         <Input id="area-short" name="short" defaultValue={area?.short} maxLength={16} required />
       </Field>
       <ColorSwatches

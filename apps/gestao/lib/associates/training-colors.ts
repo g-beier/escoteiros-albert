@@ -5,7 +5,7 @@ import { BRANCH_COLORS, ROLE_COLORS } from "./reports";
 import { branchLabels, SCOUT_BRANCHES } from "./model";
 import { LINE_LABELS, type LineRef, type TrainingLine, type TrainingNeed } from "./training";
 
-/** Cor de uma linha/ramo: ramo do escotista, azul para dirigente, a de "outros adultos" para formador e programa. */
+/** Cor de uma linha/ramo: ramo do escotista, azul para dirigente, a de "outros adultos" para as de gestor. */
 export function refColor({ line, branch }: LineRef): string {
   if (branch && branch !== "adulto") return BRANCH_COLORS[branch];
   return line === "dirigente" ? ROLE_COLORS.dirigente : FILL_COLOR_HEX.areia;
@@ -37,6 +37,6 @@ export const LINE_COLOR_LEGEND: { color: string | null; label: string }[] = [
   })),
   { color: refColor({ line: "dirigente", branch: null }), label: LINE_LABELS.dirigente },
   { color: MIXED_COLOR, label: "Mais de uma linha ou ramo" },
-  { color: refColor({ line: "formador", branch: null }), label: "Gestor de Adultos ou de Programa" },
+  { color: refColor({ line: "formador", branch: null }), label: "Gestor de Adultos, de Programa ou Institucional" },
   { color: null, label: "Sem registro" },
 ];

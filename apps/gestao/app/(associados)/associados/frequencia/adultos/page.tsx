@@ -20,6 +20,8 @@ import * as functionsData from "@/lib/server/associates/functions";
 import * as sectionsData from "@/lib/server/associates/sections";
 import { pageSession } from "@/lib/server/session";
 
+export const metadata = { title: "Frequência dos adultos" };
+
 /**
  * Frequência dos adultos (071): colunas = lançamentos (data + rótulo, vários na mesma data), linhas =
  * escotistas por seção e os demais adultos pela primeira área das Ações; percentual SIM / (SIM + NÃO) no ano.
@@ -96,6 +98,7 @@ export default async function AdultAttendancePage({ searchParams }: { searchPara
         <SectionCard className="min-w-0">
           {columns.length === 0 ? (
             <EmptyState
+              art="start"
               title={search.confirmar === "1" ? "Nenhum lançamento a confirmar." : `Nenhum lançamento em ${year}.`}
               description={
                 canEdit
@@ -105,6 +108,7 @@ export default async function AdultAttendancePage({ searchParams }: { searchPara
             />
           ) : groups.length === 0 ? (
             <EmptyState
+              art="start"
               title={search.revisar === "1" ? "Nenhuma marca para revisar." : `Nenhum adulto com função em ${year}.`}
             />
           ) : (

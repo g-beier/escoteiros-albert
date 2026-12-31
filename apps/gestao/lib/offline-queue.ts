@@ -1,6 +1,6 @@
 // Fila do registro rápido sem sinal (app instalável): o que foi digitado fica guardado neste aparelho (IndexedDB,
 // banco `geas-fila`, o mesmo que public/offline.html lê) e o `OfflineQueue` (components/shell/offline-queue.tsx) envia
-// quando a conexão volta. Entram aqui o Lançamento rápido, a Retirada de material, o Material novo, o Associado novo
+// quando a conexão volta. Entram aqui o Lançamento rápido, a Retirada de material, o Novo material, o Novo associado
 // as marcas do acompanhamento das Ações e do plano de formação e a chamada da frequência dos jovens (as telas que o service worker guarda para abrir sem sinal); o anexo continua só com sinal. Cada registro leva uma chave (uuid) que o servidor guarda (029, lib/server/submissions.ts): um reenvio depois
 // de uma resposta perdida não grava duas vezes. Só roda no navegador.
 

@@ -14,7 +14,7 @@ import { hiddenDirectorates } from "@/lib/associates/controls";
 import { trainingYearOf } from "@/lib/associates/training";
 import { reportBySlug, reportFilename, reportFooterName, type ReportInfo } from "@/lib/associates/reports";
 import { todayISO } from "@/lib/associates/model";
-import { errorResponse } from "@/lib/finance/export/route-helpers";
+import { errorResponse } from "@/lib/server/error-response";
 import type { Db } from "@/lib/server/db";
 import * as reports from "@/lib/server/associates/reports";
 import { pdfResponse, renderReport } from "@/lib/server/reports";

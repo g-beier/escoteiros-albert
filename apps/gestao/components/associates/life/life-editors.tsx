@@ -78,14 +78,14 @@ export function EventDialog({
       <ActionDialog
         open
         onOpenChange={onOpenChange}
-        title={`Apagar “${event.title}”?`}
+        title={`Excluir “${event.title}”?`}
         action={deleteEvent}
-        submitLabel="Apagar"
+        submitLabel="Excluir"
         destructive
         hidden={{ eventId: event.id }}
         description="O evento sai da linha do tempo."
       >
-        <span className="sr-only">Confirme para apagar.</span>
+        <span className="sr-only">Confirme para excluir.</span>
       </ActionDialog>
     );
   }
@@ -100,7 +100,7 @@ export function EventDialog({
       footerStart={
         event && (
           <Button type="button" variant="destructive" onClick={() => setConfirm(true)}>
-            Apagar
+            Excluir
           </Button>
         )
       }
@@ -172,14 +172,14 @@ export function PeriodDialog({
       <ActionDialog
         open
         onOpenChange={onOpenChange}
-        title="Apagar período?"
+        title="Excluir período?"
         action={deletePeriod}
-        submitLabel="Apagar"
+        submitLabel="Excluir"
         destructive
         hidden={{ periodId: period.id }}
         description={`${lifeBranchLabel(period.branch)}, de ${dateBR(period.started_on)} a ${until(period.ended_on)}. Use só para lançamento errado.`}
       >
-        <span className="sr-only">Confirme para apagar.</span>
+        <span className="sr-only">Confirme para excluir.</span>
       </ActionDialog>
     );
   }
@@ -194,7 +194,7 @@ export function PeriodDialog({
       footerStart={
         period && (
           <Button type="button" variant="destructive" onClick={() => setConfirm(true)}>
-            Apagar
+            Excluir
           </Button>
         )
       }
@@ -409,14 +409,14 @@ export function ExclusionDialog({
       <ActionDialog
         open
         onOpenChange={onOpenChange}
-        title="Apagar período não contabilizado?"
+        title="Excluir período não contabilizado?"
         action={deleteExclusion}
-        submitLabel="Apagar"
+        submitLabel="Excluir"
         destructive
         hidden={{ exclusionId: exclusion.id }}
         description={`De ${dateBR(exclusion.started_on)} a ${dateBR(exclusion.ended_on)}: o tempo volta a contar para as estrelas.`}
       >
-        <span className="sr-only">Confirme para apagar.</span>
+        <span className="sr-only">Confirme para excluir.</span>
       </ActionDialog>
     );
   }
@@ -431,7 +431,7 @@ export function ExclusionDialog({
       footerStart={
         exclusion && (
           <Button type="button" variant="destructive" onClick={() => setConfirm(true)}>
-            Apagar
+            Excluir
           </Button>
         )
       }
@@ -681,7 +681,7 @@ export function StarsEditor({
                   <TableCell className={cn("num")}>{dateBR(s.dueOn)}</TableCell>
                   <TableCell>
                     {s.branch ? <BranchSwatch branch={s.branch} /> : "—"}
-                    {s.overridden && <span className="ml-1 text-[11px] text-muted-foreground">(corrigido)</span>}
+                    {s.overridden && <span className="ml-1 text-2xs text-muted-foreground">(corrigido)</span>}
                   </TableCell>
                   <TableCell>
                     <Badge variant={STATUS[s.status].variant} size="md">

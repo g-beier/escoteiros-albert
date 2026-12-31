@@ -15,7 +15,8 @@ O [**Calendário**](/acoes/calendario) mostra o ano inteiro. Cada coluna é uma 
 - **Faixa desbotada.** A preparação, encostada no evento: os responsáveis, o nome completo, a data e o prazo de inscrição, quando há.
 - **Data em vermelho na etiqueta branca.** A data ainda está a definir. Uma data alternativa em outra semana aparece como "ou 20".
 - **Só o texto, sem cor.** Datas especiais e eventos de outros órgãos que o grupo não acompanha.
-- **Riscado.** O evento já passou.
+- **Riscado, na cor de sempre.** O evento já passou.
+- **Riscado e em cinza.** O evento foi cancelado. Ele perde a faixa da preparação e desce para o fim da faixa do órgão.
 
 No alto de cada semana estão o mês, o sábado, o local da atividade e a seção de serviço:
 
@@ -30,6 +31,7 @@ No fim da tela, **Ações do mês** mostra o que tem prazo no mês, sem data cer
 
 - **Cor cheia.** Ainda não foi marcada como feita.
 - **Riscada, com o visto.** Feita. As feitas vão para o fim do mês.
+- **Riscada e em cinza.** Cancelada. Fica no fim do mês e não entra na conta.
 - **Etiqueta "Atrasada".** O mês terminou e ela não foi marcada como feita.
 - **Responsável em vermelho.** Ainda está a definir.
 
@@ -43,7 +45,7 @@ Clique no evento para abrir o cartão com a data, o local, os responsáveis e os
 
 ![Cartão do evento Acampamento de Outono, com data, local, tema, responsável, preparação e origem.](imagens/calendario-cartao.webp "O cartão de um evento.")
 
-No cartão, use **Acompanhar ação** para registrar o andamento, **Editar** para mudar os dados ou **Ver em Eventos** para encontrá-lo na lista.
+No cartão, use **Acompanhar ação** para registrar o andamento (se o evento tiver outras ações vinculadas, todas aparecem juntas), **Editar** para mudar os dados ou **Ver em Eventos** para encontrá-lo na lista. Num evento cancelado, **Desfazer o cancelamento** o traz de volta; o botão aparece para quem pode cancelar eventos.
 
 Pelo teclado, use **Tab** para passar de um órgão a outro e as setas para andar entre os eventos dele.
 
@@ -53,7 +55,7 @@ Pelo teclado, use **Tab** para passar de um órgão a outro e as setas para anda
 - **Ocultar preparação** deixa só os eventos, em menos linhas. A escolha vale também na próxima visita.
 - A seta ao lado do nome recolhe um órgão. **Recolher todos os órgãos** faz isso de uma vez. A escolha também vale na próxima visita, neste aparelho.
 - **Hoje** volta para a semana atual.
-- A linha dos meses, acima da grade, mostra que parte do ano está na tela. Clique em um mês para ir até ele.
+- A linha dos meses, acima da grade, mostra que parte do ano está na tela. Arraste o trecho marcado para andar pelo ano, ou clique em outro ponto da linha para levá-lo até lá.
 
 No celular, o Calendário vira uma lista por mês, com os meses anteriores recolhidos no começo.
 

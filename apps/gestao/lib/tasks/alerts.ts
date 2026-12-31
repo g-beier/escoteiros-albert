@@ -52,7 +52,7 @@ export function tasksOverview(input: {
     const date = taskDate(task);
     const days = date ? daysBetween(today, date) : null;
     const state = taskState(task, index, plan, today);
-    if (state === "feita") continue;
+    if (state === "feita" || state === "cancelada") continue;
     if (state === "atrasada") overview.late.push({ task, days });
     else if (missingMonths(task, index, plan, today).includes(lastMonth)) overview.unmarked.push({ task, days });
     if (date && days !== null && days >= 0) {
@@ -64,6 +64,7 @@ export function tasksOverview(input: {
   overview.late.sort((a, b) => (a.days ?? 0) - (b.days ?? 0));
 
   for (const event of events) {
+    if (event.outcome === "cancelado") continue;
     if (event.registrationUntil && event.registrationUntil >= today && event.registrationUntil <= horizon) {
       overview.registrations.push({ event, days: daysBetween(today, event.registrationUntil) });
     }

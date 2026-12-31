@@ -1,8 +1,8 @@
 import type { CategoryItem } from "@/lib/finance/categories";
 import type { EntryInput } from "@/lib/finance/entry-schema";
 import { toRpcSplits } from "@/lib/finance/entry-schema";
-import type { MonthCount } from "@/lib/finance/reconciliation";
-import type { Db } from "@/lib/server/db";
+import type { MonthCount, StatementCorrection } from "@/lib/finance/reconciliation";
+import { errorText, type Db } from "@/lib/server/db";
 import { rows, rpc, run } from "@/lib/server/pg/db";
 
 // Extrato › Conciliar (013): linhas do extrato × lançamentos de uma conta e período, vínculos e recusas.
@@ -53,6 +53,7 @@ export type LinkRow = {
   entry_date: string;
   entry_name: string;
   entry_total_cents: number;
+  correction: StatementCorrection | null;
   created_at: string;
 };
 export type ImportRow = {
@@ -76,7 +77,7 @@ export async function accounts(db: Db, groupId: string): Promise<{ accounts: Rec
       ),
     };
   } catch (error) {
-    return { accounts: [], error: (error as Error).message };
+    return { accounts: [], error: errorText(error) };
   }
 }
 
@@ -187,7 +188,7 @@ export async function board(
               and entry_date between ${period.from} and ${period.to}
             order by entry_date, total_cents, entry_id limit ${LIMIT}`,
         sql`select link_set_id, statement_line_id, line_date, line_time, line_description, line_kind, line_counterparty, line_amount_cents, ledger_entry_id,
-              entry_date, entry_name, entry_total_cents, created_at
+              entry_date, entry_name, entry_total_cents, correction, created_at
             from public.reconciliation_link_rows where account_id = ${accountId} and line_date between ${period.from} and ${period.to}
             order by line_date, line_time nulls last, line_seq, link_id limit ${LIMIT}`,
         sql`select r.statement_line_id, r.ledger_entry_id from public.reconciliation_rejections r
@@ -210,15 +211,22 @@ export async function board(
       };
     });
   } catch (error) {
-    return { ...empty, error: (error as Error).message };
+    return { ...empty, error: errorText(error) };
   }
 }
 
 // Escritas
 
-/** Vincula linhas e lançamentos cujas somas batem (1:1, 1:N ou N:1). */
-export async function link(db: Db, lineIds: string[], entryIds: string[]) {
-  await rpc(db, "link_reconciliation", { p_statement_line_ids: lineIds, p_ledger_entry_ids: entryIds });
+/**
+ * Vincula linhas e lançamentos cujas somas batem (1:1, 1:N ou N:1). O lançamento fica com a data e a conta do banco;
+ * `names` (por id) troca o nome. Desfazer devolve o que era antes.
+ */
+export async function link(db: Db, lineIds: string[], entryIds: string[], names: Record<string, string> = {}) {
+  await rpc(db, "link_reconciliation", {
+    p_statement_line_ids: lineIds,
+    p_ledger_entry_ids: entryIds,
+    p_names: names,
+  });
 }
 export async function unlink(db: Db, lineId: string) {
   await rpc(db, "unlink_reconciliation", { p_statement_line_id: lineId });

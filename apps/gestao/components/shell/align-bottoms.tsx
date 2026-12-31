@@ -2,8 +2,8 @@
 
 import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
 
-/** Diferença, em px, que parece desleixo: cerca de uma linha de lista. Acima dela, o desnível se lê como proposital. */
-const SMALL_GAP = 64;
+/** Diferença, em px, que o último cartão absorve: até duas linhas de lista. Acima dela, entram as peças (`BrandFill`). */
+const SMALL_GAP = 128;
 
 /**
  * Colunas de cartões cujos fins quase coincidem: o último cartão da coluna mais curta cresce até alinhar com o da mais

@@ -71,6 +71,23 @@ describe("grupos de responsável", () => {
     expect(groups.map((g) => g.cards.map((c) => c.task.id))).toEqual([["1", "3"], ["2"]]);
   });
 
+  it("a cancelada cai para o fim do grupo; o grupo só delas, para o fim da lista, em cinza", () => {
+    const cancelled = (id: string, names: string[]) => {
+      const own = card(id, names);
+      own.task = { ...own.task, outcome: "cancelada", pendingFields: ["responsavel"] };
+      return own;
+    };
+    const only = cancelled("1", ["PRES"]);
+    const inGroup = card("2", ["DA"]);
+    inGroup.task = { ...inGroup.task, outcome: "cancelada" };
+    const groups = responsibleGroups([only, inGroup, card("3", ["DA"])]);
+    expect(groups.map((g) => [g.responsible, g.pending, g.cards.map((c) => c.task.id)])).toEqual([
+      ["DA", false, ["3", "2"]],
+      ["PRES", false, ["1"]],
+    ]);
+    expect(groups[1].fill).toBe("#DCDCDC");
+  });
+
   it("a definir vem primeiro, mesmo com um provisório, sem se misturar ao grupo já definido", () => {
     const pending = card("2", ["DA"]);
     pending.task = { ...pending.task, pendingFields: ["responsavel"] };

@@ -1,6 +1,10 @@
+import { getSession } from "@/lib/server/session";
+import type { Metadata } from "next";
+import { cache } from "react";
 import { Link } from "@geas/ui/components/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
+import { amountTone } from "@/components/finance/amount-tone";
 import { AppHeader } from "@/components/finance/app-header";
 import { PageBody, PageHeader } from "@/components/finance/nav/page-header";
 import { EntryForm } from "@/components/finance/entries/entry-form";
@@ -92,7 +96,7 @@ function StatementLineItem({ line }: { line: LinkedLine }) {
         <span data-copy className="min-w-0 font-medium break-words" title={line.line_description}>
           {party.name ?? line.line_description}
         </span>
-        <span className={cn("shrink-0 num font-semibold", line.line_amount_cents < 0 && "text-destructive")}>
+        <span className={cn("shrink-0 num font-semibold", amountTone(line.line_amount_cents))}>
           {money(line.line_amount_cents / 100)}
         </span>
       </div>
@@ -232,7 +236,16 @@ function History({ items }: { items: HistoryItem[] }) {
   );
 }
 
-export const metadata = { title: "Lançamento · GEAS Financeiro" };
+/** Uma leitura por requisição, para o título e a página. */
+const loadEntry = cache(fetchEntry);
+
+/** Aba do navegador com o nome do registro: várias abertas ficam identificáveis. */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const [{ id }, { member }] = await Promise.all([params, getSession()]);
+  const entry =
+    member?.can("financeiro:ver-lancamentos") && z.uuid().safeParse(id).success ? await loadEntry(member.db, id) : null;
+  return { title: entry?.name ?? "Lançamento" };
+}
 
 export default async function EntryDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -240,7 +253,7 @@ export default async function EntryDetailPage({ params }: { params: Promise<{ id
   const { member, db, canEdit, catalogs } = await loadEntryContext();
   const [entry, statementLines, attachments, auditRows, receipts, signature, waiver, pendingDonation] =
     await Promise.all([
-      fetchEntry(db, id),
+      loadEntry(db, id),
       linkedStatementLines(db, id),
       ATTACHMENTS_ENABLED ? attachmentsData.listForEntry(db, id) : Promise.resolve([]),
       entryHistory(db, id),
@@ -310,11 +323,7 @@ export default async function EntryDetailPage({ params }: { params: Promise<{ id
           description={
             <>
               <span className="num">{dateBR(entry.date)}</span> ·{" "}
-              <span
-                className={
-                  entry.totalCents < 0 ? "num font-semibold text-destructive" : "num font-semibold text-foreground"
-                }
-              >
+              <span className={cn("num font-semibold", amountTone(entry.totalCents))}>
                 {money(entry.totalCents / 100)}
               </span>
               {" · "}
@@ -360,7 +369,15 @@ export default async function EntryDetailPage({ params }: { params: Promise<{ id
             party={receiptParty(statementLines)}
           />
         )}
-        {ATTACHMENTS_ENABLED && <EntryAttachments entryId={id} attachments={attachments} canEdit={canEdit} />}
+        {ATTACHMENTS_ENABLED && (
+          <EntryAttachments
+            entryId={id}
+            totalCents={entry.totalCents}
+            splits={entry.splits.map(({ id, description, amountCents }) => ({ id, description, amountCents }))}
+            attachments={attachments}
+            canEdit={canEdit}
+          />
+        )}
         <History items={history} />
       </PageBody>
     </div>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  tooOldForYouth,
   branchForAge,
   enrollmentChecks,
   enrollmentPending,
@@ -160,5 +161,12 @@ describe("outros", () => {
     expect(
       sameAsPerson({ name: "Ana Souza", birth: "2015-01-01" }, { name: "Bia Souza", birth_date: "2015-01-01" }),
     ).toBe(false);
+  });
+});
+
+describe("idade máxima do jovem", () => {
+  it("menos de 22 anos", () => {
+    expect(tooOldForYouth("2005-01-01", "2026-12-31")).toBe(false);
+    expect(tooOldForYouth("2004-12-31", "2026-12-31")).toBe(true);
   });
 });

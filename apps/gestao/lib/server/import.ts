@@ -1,7 +1,8 @@
 import { canExportAssociates, canImportAssociates } from "@/lib/associates/access";
 import { canImportInventory } from "@/lib/inventory/access";
 import { canExportFinance, canImportFinance } from "@/lib/finance/access";
-import type { ImportState, StateTaskEvent, StateTasks, StateTasksExtra } from "@/lib/import/state";
+import { EMPTY_GROUP_PLAN } from "@/lib/import/state";
+import type { ImportState, StateGroupPlan, StateTaskEvent, StateTasks, StateTasksExtra } from "@/lib/import/state";
 import * as taskCatalog from "@/lib/server/tasks/catalog";
 import * as taskEvents from "@/lib/server/tasks/events";
 import * as taskList from "@/lib/server/tasks/tasks";
@@ -12,7 +13,7 @@ import { batchPayload, type ResponsibleAliasRow } from "@/lib/import/task-respon
 import type { Db } from "@/lib/server/db";
 import { rows, rpc, run } from "@/lib/server/pg/db";
 import type { Json } from "@/lib/server/pg/schema";
-import type { Module } from "@/lib/import/contract";
+import { fileSpec, type FileKind, type Module } from "@/lib/import/contract";
 import type { Member } from "@/lib/server/session";
 import {
   accountsCsv,
@@ -47,10 +48,20 @@ import {
   tasksCsv,
   taskAreasCsv,
   taskBookingsCsv,
+  taskCommentsCsv,
   taskChecksCsv,
   taskOrganizersCsv,
   taskPlanCsv,
   taskSpacesCsv,
+  groupIndicatorsCsv,
+  groupPlansCsv,
+  groupPlanGoalsCsv,
+  groupPlanVersionsCsv,
+  forecastCsv,
+  saleItemsCsv,
+  trainingCoursesCsv,
+  trainingCsv,
+  trainingNeedsCsv,
   unitsCsv,
   type DivisionExport,
   type EntryExport,
@@ -100,6 +111,9 @@ export async function state(db: Db, groupId: string): Promise<ImportState> {
       attendancePeriods,
       attendanceSettings,
       movements,
+      forecast,
+      training,
+      sales,
     ] = await Promise.all([
       sql`select s.id, s.branch::text as branch, s.name, s.active from public.sections s where s.group_id = ${groupId} order by s.branch, s.name`,
       sql`select p.id, p.section_id as "sectionId", p.name, p.active from public.patrols p
@@ -143,7 +157,8 @@ export async function state(db: Db, groupId: string): Promise<ImportState> {
             (select count(*)::int from public.inventory_materials where group_id = ${groupId}) as materials,
             (select count(*)::int from public.inventory_lots where group_id = ${groupId}) as lots,
             (select count(*)::int from public.inventory_units where group_id = ${groupId}) as units,
-            (select count(*)::int from public.inventory_movements where group_id = ${groupId} and channel <> 'importacao') as "appMovements"`,
+            (select count(*)::int from public.inventory_movements where group_id = ${groupId} and channel <> 'importacao')
+              + (select count(*)::int from public.entry_sale_items where group_id = ${groupId}) as "appMovements"`,
       sql`select id, code, name, kind::text as kind, active, parent_id as "parentId", position, ledger_code as "ledgerCode",
             sells_items as "sellsItems", donation, transfer
           from public.categories where group_id = ${groupId} order by public.category_code_key(code)`,
@@ -192,6 +207,30 @@ export async function state(db: Db, groupId: string): Promise<ImportState> {
       sql`select associate_id as "associateId", movement_date::text as date, kind::text as kind, reason
           from public.associate_movements where group_id = ${groupId}
           order by associate_id, movement_date, created_at, (kind = 'saida'), id limit 100000`,
+      sql`select public.attendance_forecast_export(${groupId}) as forecast`,
+      // sem formacao:ver, nulo: a importação da formação avisa em vez de achar que tudo é novo
+      sql`select case when public.has_permission(${groupId}, 'formacao:ver') then jsonb_build_object(
+            'profiles', coalesce((select jsonb_agg(jsonb_build_object('associateId', associate_id, 'advisorId', advisor_id, 'notes', notes))
+              from public.training_profiles where group_id = ${groupId}), '[]'),
+            'lines', coalesce((select jsonb_agg(jsonb_build_object('associateId', associate_id, 'line', line, 'branch', branch,
+              'completed', completed, 'course', course) order by associate_id, position) from public.training_lines where group_id = ${groupId}), '[]'),
+            'needs', coalesce((select jsonb_agg(jsonb_build_object('id', n.id, 'associateId', n.associate_id, 'line', n.line, 'branch', n.branch,
+              'level', n.level, 'title', n.title, 'month', n.month, 'done', n.done, 'doneOn', n.done_on,
+              'events', coalesce((select jsonb_agg(jsonb_build_object('id', x.event_id, 'title', c->>'title', 'reviewed', x.reviewed) order by x.position)
+                from public.training_need_events x join jsonb_array_elements(y.courses) c on c->>'id' = x.event_id::text where x.need_id = n.id), '[]'))
+              order by n.associate_id, n.position) from public.training_needs n where n.group_id = ${groupId}), '[]'),
+            'courses', coalesce((select jsonb_agg(jsonb_build_object('id', c->>'id', 'title', c->>'title', 'startsOn', c->>'starts_on',
+              'price', c->'price_cents')) from jsonb_array_elements(y.courses) c), '[]'),
+            'participations', coalesce((select jsonb_agg(jsonb_build_object('eventId', event_id, 'associateId', associate_id, 'status', status,
+              'reason', reason, 'funded', funded)) from public.training_participations where group_id = ${groupId}), '[]')
+          ) end as training from (select public.training_year(${groupId}, null) as courses) y`,
+      sql`select i.entry_id as "entryId", i.debt_id as "debtId",
+            (select o.place from public.entry_splits_in_order(i.entry_id) o where o.id = i.split_id) as split, m.name as material,
+            p.path as location, l.variant, l.condition::text as condition, l.expires_on::text as expires,
+            l.unit_value_cents::int as "unitValue", i.quantity, i.unit_price_cents::int as price
+          from public.entry_sale_items i join public.inventory_lots l on l.id = i.lot_id
+          join public.inventory_materials m on m.id = i.material_id join public.inventory_location_paths p on p.id = l.location_id
+          where i.group_id = ${groupId} order by coalesce(i.entry_id, i.debt_id), 3, i.position, i.id`,
     ]);
     return {
       sections: [...sections],
@@ -218,6 +257,7 @@ export async function state(db: Db, groupId: string): Promise<ImportState> {
         entries: [...entries],
         fees: fees[0]?.fees,
         debts: [...debts],
+        sales: [...sales],
         agreements: Object.fromEntries(agreements.map((row) => [row.associateId, row.agreement])),
       },
       quarantined: quarantined.map((row) => row.name),
@@ -229,6 +269,8 @@ export async function state(db: Db, groupId: string): Promise<ImportState> {
         periods: [...attendancePeriods],
         highlight: attendanceSettings[0]?.highlight ?? null,
       },
+      forecast: forecast[0]?.forecast ?? undefined,
+      training: training[0]?.training ?? undefined,
     } as unknown as ImportState;
   });
 }
@@ -240,7 +282,27 @@ export async function tasksState(db: Db, groupId: string): Promise<StateTasks> {
     taskCatalog.organizers(db, groupId),
     taskCatalog.areas(db, groupId),
     taskCatalog.adults(db, groupId),
-    taskCatalog.indicators(db),
+    rows<{ codes: string[]; merged: Record<string, string>; plan: StateGroupPlan }>(
+      db,
+      (sql) => sql`
+      select array(select code from public.group_indicators where group_id = ${groupId} order by code) as codes,
+        (select coalesce(jsonb_object_agg(code, merged_into), '{}') from public.group_indicators
+          where group_id = ${groupId} and merged_into is not null) as merged, jsonb_build_object(
+        'indicators', coalesce((select jsonb_agg(jsonb_build_object('code', code, 'area', area, 'text', text, 'priority', priority,
+          'edition', edition, 'active', active) order by code) from public.group_indicators where group_id = ${groupId} and merged_into is null), '[]'),
+        'plans', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'startYear', p.year, 'status', p.status,
+          'indicators', coalesce((select jsonb_agg(jsonb_build_object('code', i.code, 'area', i.area, 'text', i.text, 'answer', i.answer,
+            'situation', i.situation) order by i.code) from public.group_plan_indicators i where i.plan_id = p.id), '[]'),
+          'goals', coalesce((select jsonb_agg(jsonb_build_object('id', g.id, 'statement', g.statement,
+            'verification', g.verification, 'continues', g.continues_id,
+            'area', (select a.short from public.task_areas a where a.id = g.area_id),
+            'codes', (select jsonb_agg(x.code order by x.code) from public.group_plan_goal_indicators x where x.goal_id = g.id))
+            order by g.position, g.id) from public.group_plan_goals g where g.plan_id = p.id), '[]'),
+          'versions', coalesce((select jsonb_agg(jsonb_build_object('number', v.number, 'label', v.label,
+            'createdAt', to_char(v.created_at at time zone 'America/Sao_Paulo', 'YYYY-MM-DD'), 'content', v.content) order by v.number)
+            from public.group_plan_versions v where v.plan_id = p.id), '[]'))
+          order by p.year) from public.task_plans p where p.group_id = ${groupId}), '[]')) as plan`,
+    ),
     taskEvents.list(db, groupId),
     taskList.list(db, groupId),
     rows<{ id: string; import_code: string; event: boolean }>(
@@ -256,7 +318,12 @@ export async function tasksState(db: Db, groupId: string): Promise<StateTasks> {
       select source_key, source, refs, pending from public.task_responsible_aliases where group_id = ${groupId}
       order by source`,
     ),
-    rows<{ extra: StateTasksExtra; events: Record<string, Json>; pending: Record<string, string[]> }>(
+    rows<{
+      extra: StateTasksExtra;
+      events: Record<string, Json>;
+      pending: Record<string, string[]>;
+      continues: Record<string, string>;
+    }>(
       db,
       (sql) => sql`
       select jsonb_build_object(
@@ -274,7 +341,7 @@ export async function tasksState(db: Db, groupId: string): Promise<StateTasks> {
         'organizers', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'name', name, 'short', short, 'external', external,
           'commemorative', commemorative, 'courses', courses) order by position, name) from public.task_organizers where group_id = ${groupId}), '[]'),
         'areas', coalesce((select jsonb_agg(jsonb_build_object('id', a.id, 'short', a.short, 'name', a.name, 'color', a.color,
-          'sectionId', a.section_id, 'membersFrom', a.members_from, 'directorates', a.control_directorates, 'alerts', a.home_alert_modules,
+          'sectionId', a.section_id, 'membersFrom', a.members_from, 'memberOrder', a.member_order, 'directorates', a.control_directorates, 'alerts', a.home_alert_modules,
           'members', coalesce((select jsonb_agg(m.associate_id order by m.position, m.associate_id) from public.task_area_members m where m.area_id = a.id), '[]'))
           order by a.position, a.short) from public.task_areas a where a.group_id = ${groupId}), '[]'),
         'spaces', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'name', name, 'needsRequest', needs_request, 'requestUrl', request_url)
@@ -283,6 +350,11 @@ export async function tasksState(db: Db, groupId: string): Promise<StateTasks> {
           'startsAt', to_char(starts_at, 'HH24:MI'), 'endsAt', to_char(ends_at, 'HH24:MI'), 'eventId', event_id, 'sectionId', section_id,
           'areaId', area_id, 'status', status, 'notes', notes) order by booked_on, starts_at nulls first, id)
           from public.task_space_bookings where group_id = ${groupId}), '[]'),
+        'comments', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'taskId', task_id, 'eventId', event_id, 'parentId', parent_id,
+          'associateId', author_associate_id, 'body', body,
+          'createdAt', to_char(created_at at time zone 'America/Sao_Paulo', 'YYYY-MM-DD"T"HH24:MI:SS'),
+          'editedAt', to_char(edited_at at time zone 'America/Sao_Paulo', 'YYYY-MM-DD"T"HH24:MI:SS')) order by created_at, id)
+          from public.task_comments where group_id = ${groupId}), '[]'),
         'checks', coalesce((select jsonb_agg(jsonb_build_object('taskId', task_id, 'period', period, 'stageId', stage_id,
           'sectionId', section_id, 'associateId', associate_id, 'value', value, 'doneOn', done_on, 'note', note)
           order by task_id, period nulls first, stage_id, section_id nulls first, associate_id)
@@ -293,9 +365,10 @@ export async function tasksState(db: Db, groupId: string): Promise<StateTasks> {
           order by starts_on, position) from public.task_event_parts where event_id = e.id), '[]'),
         'alternatives', coalesce((select jsonb_agg(jsonb_build_object('startsOn', starts_on, 'endsOn', ends_on) order by starts_on)
           from public.task_event_alternatives where event_id = e.id), '[]'),
-        'pendingFields', coalesce(to_jsonb(e.pending_fields), '[]'), 'outcome', e.outcome, 'color', e.color, 'holiday', e.holiday))
+        'pendingFields', coalesce(to_jsonb(e.pending_fields), '[]'), 'outcome', e.outcome, 'color', e.color, 'holiday', e.holiday, 'continues', e.continues_id))
         from public.task_events e where e.group_id = ${groupId}), '{}') as events,
-      coalesce((select jsonb_object_agg(t.id, coalesce(t.pending_fields, '{}')) from public.tasks t where t.group_id = ${groupId}), '{}') as pending`,
+      coalesce((select jsonb_object_agg(t.id, coalesce(t.pending_fields, '{}')) from public.tasks t where t.group_id = ${groupId}), '{}') as pending,
+      coalesce((select jsonb_object_agg(t.id, t.continues_id) from public.tasks t where t.group_id = ${groupId} and t.continues_id is not null), '{}') as continues`,
     ),
   ]);
   const eventExtra = (extras[0]?.events ?? {}) as Record<string, Partial<StateTaskEvent>>;
@@ -308,7 +381,9 @@ export async function tasksState(db: Db, groupId: string): Promise<StateTasks> {
     organizers: organizers.map((o) => ({ id: o.id, name: o.name, short: o.short })),
     areas: areas.map((a) => ({ id: a.id, short: a.short, name: a.name })),
     adults: adults.map((a) => ({ id: a.id, name: a.name, nickname: a.nickname, active: a.active })),
-    indicators: indicators.map((i) => i.code),
+    indicators: indicators[0]?.codes ?? [],
+    mergedIndicators: indicators[0]?.merged,
+    groupPlan: indicators[0]?.plan,
     events: events.map((e) => ({
       id: e.id,
       year: e.planYear,
@@ -355,6 +430,10 @@ export async function tasksState(db: Db, groupId: string): Promise<StateTasks> {
       origins: originsInput(t.origins),
       datePending: (taskPending[t.id] ?? []).includes("data"),
       color: t.color,
+      outcome: t.outcome,
+      outcomeNote: t.outcomeNote,
+      outcomeOn: t.outcomeOn,
+      continues: extras[0]?.continues[t.id] ?? null,
     })),
     aliases: aliases.map((a) => ({
       key: a.source_key,
@@ -692,6 +771,18 @@ const EXPORTERS: Record<ExportableKind, Exporter> = {
   mensalidades: async ({ db, groupId }) => feeRecordsCsv(await exportFeeRecords(db, groupId)),
   dividas: async ({ db, groupId }) => debtsCsv(await exportDebts(db, groupId)),
   lancamentos: async ({ db, groupId }) => entriesCsv(await exportEntries(db, groupId)),
+  "lojinha-vendas": async (source) => saleItemsCsv((await source.state()).finance),
+  "frequencia-previsao": async (source) => forecastCsv(await source.state()),
+  formacao: async (source) => trainingCsv(await source.state()),
+  "formacao-necessidades": async (source) => trainingNeedsCsv(await source.state()),
+  "formacao-cursos": async (source) => trainingCoursesCsv(await source.state()),
+  indicadores: async (source) => groupIndicatorsCsv((await source.tasks()).groupPlan ?? EMPTY_GROUP_PLAN),
+  "plano-de-grupo": async (source) => groupPlansCsv((await source.tasks()).groupPlan ?? EMPTY_GROUP_PLAN),
+  "plano-metas": async (source) => groupPlanGoalsCsv((await source.tasks()).groupPlan ?? EMPTY_GROUP_PLAN),
+  "plano-versoes": async (source) => {
+    const { groupPlan, areas } = await source.tasks();
+    return groupPlanVersionsCsv(groupPlan ?? EMPTY_GROUP_PLAN, areas);
+  },
   "acoes-eventos": async (source) => taskEventsCsv(await source.tasks(), (await source.state()).sections),
   acoes: async (source) => tasksCsv(await source.tasks(), (await source.state()).sections),
   "acoes-plano": async (source) => taskPlanCsv(await source.extra(), (await source.state()).sections),
@@ -708,6 +799,8 @@ const EXPORTERS: Record<ExportableKind, Exporter> = {
     ),
   "acoes-reservas": async (source) =>
     taskBookingsCsv(await source.extra(), await source.tasks(), (await source.state()).sections),
+  "acoes-comentarios": async (source) =>
+    taskCommentsCsv(await source.extra(), await source.tasks(), (await source.state()).people),
 };
 
 /** As mesmas de `can_import_tasks`: a planilha cria e muda ações, eventos, plano, áreas e órgãos, já revisados. */
@@ -743,4 +836,15 @@ export function canExport(member: Member, module: Module) {
       : module === "acoes"
         ? member.can("acoes:ver")
         : canExportAssociates(member);
+}
+
+/** Arquivo que pede mais do que o módulo dele (`FileSpec.needs`): formação, previsão, itens vendidos. */
+export function canImportFile(member: Member, kind: FileKind) {
+  const spec = fileSpec(kind);
+  return canImport(member, spec.module) && (spec.needs?.import ?? []).every(member.can);
+}
+
+export function canExportFile(member: Member, kind: FileKind) {
+  const spec = fileSpec(kind);
+  return canExport(member, spec.module) && (spec.needs?.export ?? []).every(member.can);
 }

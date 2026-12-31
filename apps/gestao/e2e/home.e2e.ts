@@ -66,7 +66,7 @@ test("Início mostra o que precisa de atenção e um cartão por módulo", async
   // o rótulo do módulo leva ao Resumo; o logo volta ao Início
   await page.getByRole("link", { name: "Grupo Escoteiro Albert Schweitzer — Início" }).click();
   await expect(page).toHaveURL((url) => url.pathname === "/");
-  await page.getByRole("link", { name: "Grupo todo", exact: true }).click();
+  await page.getByRole("button", { name: "Grupo todo", exact: true }).click();
   await page.getByRole("region", { name: "Financeiro" }).getByRole("link", { name: "Resumo", exact: true }).click();
   await expect(page).toHaveURL(/\/financeiro$/);
 });
@@ -91,7 +91,8 @@ test("lista do Início mostra as primeiras linhas e abre o resto no lugar", asyn
   try {
     await page.goto("/?avisos=grupo");
     const dates = page.getByRole("region", { name: "Aniversários e promessas" });
-    await expect(dates.getByRole("listitem")).toHaveCount(5);
+    // 5 linhas, ou mais quando a coluna tem sobra (lib/home-layout.ts)
+    await expect(dates.getByRole("listitem").nth(4)).toBeVisible();
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(dates.getByRole("listitem")).toHaveCount(3);
     await dates.getByRole("button", { name: /^Mostrar todos/ }).click();
@@ -193,7 +194,7 @@ test("Início registra entrega e passagem pelos avisos", async ({ page }) => {
   }
 });
 
-test("cadastro provisório aparece em Vencimentos de registro até virar definitivo", async ({ page }) => {
+test("cadastro provisório aparece em Vencimentos até virar definitivo", async ({ page }) => {
   const name = uniqueName("Registro provisório");
   await page.goto("/associados/novo");
   await page.getByLabel("Nome").fill(name);
@@ -207,7 +208,7 @@ test("cadastro provisório aparece em Vencimentos de registro até virar definit
     await expect(page.getByText("Prazo do registro provisório", { exact: true })).toBeVisible();
     await page.goto("/?avisos=grupo");
     const reminder = page
-      .getByRole("region", { name: "Vencimentos de registro" })
+      .getByRole("region", { name: "Vencimentos" })
       .getByRole("link")
       .filter({
         hasText: /Registro provisório ·/i,
@@ -231,7 +232,7 @@ test("cadastro provisório aparece em Vencimentos de registro até virar definit
   }
 });
 
-test("Vencimentos de registro usa as configurações do Financeiro e abre os controles", async ({ page }) => {
+test("Vencimentos usa as configurações do Financeiro e abre os controles", async ({ page }) => {
   const name = uniqueName("Registro");
   const displayedName = name.toLocaleUpperCase("pt-BR");
   const group = psql(`
@@ -294,10 +295,7 @@ test("Vencimentos de registro usa as configurações do Financeiro e abre os con
 
     const openFromHome = async (label: string) => {
       await page.goto("/?avisos=grupo");
-      const row = page
-        .getByRole("region", { name: "Vencimentos de registro" })
-        .getByRole("listitem")
-        .filter({ hasText: name });
+      const row = page.getByRole("region", { name: "Vencimentos" }).getByRole("listitem").filter({ hasText: name });
       await row.getByText(displayedName, { exact: true }).click({ button: "right" });
       await page.getByRole("menuitem", { name: label, exact: true }).click();
     };
@@ -338,10 +336,7 @@ test("Vencimentos de registro usa as configurações do Financeiro e abre os con
     psql(`update public.control_statuses set valid_until = current_date + 12
       where associate_id = ${literal(id)} and valid_until is not null;`);
     await page.goto("/?avisos=grupo");
-    const upcoming = page
-      .getByRole("region", { name: "Vencimentos de registro" })
-      .getByRole("listitem")
-      .filter({ hasText: name });
+    const upcoming = page.getByRole("region", { name: "Vencimentos" }).getByRole("listitem").filter({ hasText: name });
     await expect(upcoming).toContainText("vence em 12 dias");
 
     await openFromHome("Atualizar validade");
@@ -351,7 +346,7 @@ test("Vencimentos de registro usa as configurações do Financeiro e abre os con
     await validity.getByLabel("Data", { exact: true }).fill(future);
     await validity.getByRole("button", { name: "Salvar situação" }).click();
     await expect(
-      page.getByRole("region", { name: "Vencimentos de registro" }).getByText(displayedName, { exact: true }),
+      page.getByRole("region", { name: "Vencimentos" }).getByText(displayedName, { exact: true }),
     ).toHaveCount(0);
   } finally {
     psql(`

@@ -11,6 +11,8 @@ import { PermissionsSummary } from "../permissions-summary";
 import { UsersTabs } from "../users-tabs";
 import { DeletePresetButton } from "./delete-preset";
 
+export const metadata = { title: "Modelos de permissão" };
+
 /** Modelos de permissões do grupo: listas prontas para preencher a de uma pessoa. */
 export default async function PresetsPage() {
   const { member } = await pageSession();
@@ -41,6 +43,7 @@ export default async function PresetsPage() {
           </SectionHeader>
           {presets.length === 0 ? (
             <EmptyState
+              art="start"
               title="Nenhum modelo."
               description="Crie um para cada função que se repete no Grupo, como tesouraria ou chefe de seção."
               action={create}

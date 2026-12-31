@@ -5,6 +5,7 @@ import {
   attachmentProblem,
   attachmentType,
   cleanFileName,
+  defaultAttachmentKind,
   fileSize,
 } from "./attachments";
 
@@ -26,14 +27,14 @@ describe("attachmentType", () => {
 });
 
 describe("attachmentProblem", () => {
-  it("aceita arquivo válido até 10 MB", () => {
+  it("aceita arquivo válido até 3 MB", () => {
     expect(attachmentProblem({ name: "a.pdf", type: "application/pdf", size: ATTACHMENT_MAX_BYTES })).toBeNull();
   });
   it("explica tipo, vazio e tamanho", () => {
     expect(attachmentProblem({ name: "a.doc", type: "application/msword", size: 10 })).toMatch(/não é PDF/);
     expect(attachmentProblem({ name: "a.pdf", type: "application/pdf", size: 0 })).toMatch(/vazio/);
     expect(attachmentProblem({ name: "a.pdf", type: "application/pdf", size: ATTACHMENT_MAX_BYTES + 1 })).toMatch(
-      /limite é 10 MB/,
+      /limite é 3 MB/,
     );
   });
 });
@@ -57,6 +58,13 @@ describe("fileSize", () => {
   it("formata em pt-BR", () => {
     expect(fileSize(512)).toBe("512 B");
     expect(fileSize(1536)).toBe("1,5 KB");
-    expect(fileSize(ATTACHMENT_MAX_BYTES)).toBe("10 MB");
+    expect(fileSize(ATTACHMENT_MAX_BYTES)).toBe("3 MB");
+  });
+});
+
+describe("defaultAttachmentKind", () => {
+  it("segue o sinal do lançamento", () => {
+    expect(defaultAttachmentKind(-100)).toBe("pagamentos");
+    expect(defaultAttachmentKind(100)).toBe("demais");
   });
 });

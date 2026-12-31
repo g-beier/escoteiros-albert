@@ -28,6 +28,8 @@ import {
   kindShapeErrors,
   type DueKind,
   type TaskKind,
+  ORIGIN_NAME_MAX,
+  type TaskOrigin,
 } from "@/lib/tasks/model";
 
 /** Evento conhecido durante o plano: do app ou de uma linha anterior de acoes-eventos.csv do mesmo envio. */
@@ -212,7 +214,14 @@ const EVENT_LABELS: Record<string, string> = {
   outcome: "resultado",
   color: "cor",
   holiday: "feriado",
+  continues: "continua o evento",
 };
+
+/** Ano que já estava encerrado no app: só para consulta, também para a importação (`task_year_check`). */
+export const CLOSED = (year: number) =>
+  `o ano de ${year} está encerrado: desfaça o encerramento no Plano de Grupo para mudar`;
+export const isClosedYear = (tasks: StateTasks, year: number | undefined) =>
+  !!tasks.extra?.plans.some((plan) => plan.year === year && plan.status === "encerrado");
 
 /**
  * Ano sem Programa de Grupo: a importação cria o plano (rascunho, acompanhamento desde novembro do ano anterior, como
@@ -271,6 +280,13 @@ export function planTaskEvents(file: ReadFile, ctx: Ctx): PlannedFile {
     const finalParts = parts ?? current?.parts ?? [];
     const finalAlternatives = alternatives ?? current?.alternatives ?? [];
     if (finalParts.length && finalAlternatives.length) errors.push("evento com partes não tem datas alternativas");
+    const continues = str(v, "continues") ?? current?.continues ?? null;
+    if (
+      continues &&
+      !file.rows.some((other) => str(other.values, "id") === continues) &&
+      !state.events.some((item) => item.id === continues)
+    )
+      errors.push("o evento que continua não existe");
     if (errors.length || !year || !title) {
       plan.rows.push(errorRow(row, label, errors));
       continue;
@@ -312,6 +328,7 @@ export function planTaskEvents(file: ReadFile, ctx: Ctx): PlannedFile {
       outcome: str(v, "outcome") ?? current?.outcome ?? "",
       color: str(v, "color") ?? current?.color ?? "",
       holiday: bool(v, "holiday") ?? current?.holiday ?? suggestedHoliday,
+      continues,
     };
     if (!merged.startsOn) {
       plan.rows.push(errorRow(row, label, ["informe o início"]));
@@ -331,10 +348,15 @@ export function planTaskEvents(file: ReadFile, ctx: Ctx): PlannedFile {
           outcome: current.outcome ?? "",
           color: current.color ?? "",
           holiday: current.holiday ?? false,
+          continues: current.continues ?? null,
         }
       : null;
     const changes = diff(before, merged, EVENT_LABELS);
     const action: RowAction = !current ? "nova" : changes.length ? "atualiza" : "igual";
+    if (action !== "igual" && isClosedYear(state, year)) {
+      plan.rows.push(errorRow(row, label, [CLOSED(year)]));
+      continue;
+    }
     ctx.plannedEvents.push({
       id: current?.id ?? id,
       year,
@@ -358,7 +380,11 @@ export function planTaskEvents(file: ReadFile, ctx: Ctx): PlannedFile {
         location: merged.location,
         theme: merged.theme,
         section_ids: ids,
-        ...(bool(v, "superSaturday") !== undefined ? { super_saturday: bool(v, "superSaturday") } : {}),
+        // "não" só tira o supersábado do mês se este evento era dele: os de fora do grupo no mesmo dia saem "não" na
+        // exportação e não podem desfazer o que veio de acoes-plano.csv
+        ...(bool(v, "superSaturday") === true || (bool(v, "superSaturday") === false && current?.superSaturday)
+          ? { super_saturday: bool(v, "superSaturday") }
+          : {}),
         registration_until: merged.registrationUntil,
         link: merged.link,
         notes: merged.notes,
@@ -374,6 +400,7 @@ export function planTaskEvents(file: ReadFile, ctx: Ctx): PlannedFile {
           ? { color: str(v, "color") }
           : {}),
         ...(merged.holiday !== (current?.holiday ?? false) ? { holiday: merged.holiday } : {}),
+        ...(continues ? { continues } : {}),
       });
   }
   return plan;
@@ -412,7 +439,39 @@ const TASK_LABELS: Record<string, string> = {
   importCode: "código",
   datePending: "data a definir",
   color: "cor",
+  outcome: "situação",
+  outcomeNote: "observação da situação",
+  outcomeOn: "situação em",
+  continues: "continua a ação",
 };
+
+/**
+ * Origens da célula. Nos arquivos antigos, "outros" não dizia nada e sai, "calendário" ganha a maiúscula e "Doc01 C185" vira
+ * Doc01, com o resto (`rest`) na observação da ação. Códigos unidos (`merged`) são um indicador só, o principal.
+ */
+function readOrigins(
+  text: string,
+  current = "",
+  merged: Record<string, string> = {},
+): { origins: TaskOrigin[]; rest: string[] } {
+  const rest: string[] = [];
+  const origins = new Map<string, TaskOrigin>();
+  for (const origin of parseOrigins(text)) {
+    if (origin.kind === "indicador") {
+      const code = merged[origin.code] ?? origin.code;
+      origins.set(code, { kind: "indicador", code });
+    } else {
+      const [, document, detail] = /^(doc\s?\d+)\s+(\S.*)$/i.exec(origin.name) ?? [];
+      if (detail) rest.push(detail);
+      const name =
+        nameKey(origin.name) === "calendario" && !current.includes(origin.name)
+          ? "Calendário"
+          : (document ?? origin.name);
+      if (nameKey(name) !== "outros") origins.set(nameKey(name), { ...origin, name });
+    }
+  }
+  return { origins: [...origins.values()], rest };
+}
 
 const sameCode = (a: string | null | undefined, b: string) => !!a && a.toLowerCase() === b.toLowerCase();
 
@@ -452,6 +511,12 @@ export function parseMonths(text: string): number[] | null {
   }
   return [...out].sort((a, b) => a - b);
 }
+
+/** O que saiu do nome da origem vai para o começo da observação, uma vez só. */
+const withRest = (notes: string | null, rest: string[]) => {
+  const missing = rest.filter((text) => !notes?.includes(text));
+  return missing.length ? [missing.join("; "), notes].filter(Boolean).join("\n") : notes;
+};
 
 /** Rótulos dos responsáveis na prévia, com "a definir" no fim quando marcado. */
 const responsibleLabels = (state: StateTasks, refs: string[], pending: boolean) => [
@@ -603,10 +668,25 @@ export function planTasks(file: ReadFile, ctx: Ctx): PlannedFile {
     if (finalKind === "sem_data" && str(v, "startsOn"))
       errors.push("na ação sem data fixa, os meses marcados dizem quando começa (deixe início vazio)");
     const originsText = str(v, "origins") ?? current?.origins ?? "";
-    const origins = parseOrigins(originsText);
-    for (const o of origins)
+    const { origins, rest } = readOrigins(originsText, current?.origins, state.mergedIndicators);
+    for (const o of origins) {
       if (o.kind === "indicador" && !state.indicators.includes(o.code))
         errors.push(`indicador ${o.code} não existe no catálogo`);
+      if (o.kind === "outra" && o.name.length > ORIGIN_NAME_MAX)
+        errors.push(`origem "${o.name}" tem mais de ${ORIGIN_NAME_MAX} letras`);
+    }
+    const outcome = str(v, "outcome") ?? current?.outcome ?? null;
+    if (!outcome && (str(v, "outcomeNote") || str(v, "outcomeOn")))
+      errors.push("a observação e o dia da situação precisam da situação (cancelada)");
+    if (outcome && finalKind === "evento" && (event || current?.eventId))
+      errors.push("a ação de um evento segue o evento: use a situação em acoes-eventos.csv");
+    const continues = str(v, "continues") ?? current?.continues ?? null;
+    if (
+      continues &&
+      !file.rows.some((other) => str(other.values, "id") === continues) &&
+      !state.tasks.some((item) => item.id === continues)
+    )
+      errors.push("a ação que continua não existe");
     if (errors.length || !year || !title || !finalKind || !cadence || !refs || !months) {
       plan.rows.push(errorRow(row, label, errors));
       continue;
@@ -629,7 +709,7 @@ export function planTasks(file: ReadFile, ctx: Ctx): PlannedFile {
       sections: sectionNames(ctx, secIds),
       origins: originsInput(origins),
       remindDays: pick(num(v, "remindDays"), current?.remindDays),
-      notes: pick(str(v, "notes"), current?.notes),
+      notes: withRest(pick(str(v, "notes"), current?.notes), rest),
       unit,
       groupLine,
       stages: cadence === "etapas" && year ? stagesText(stages, year) : "",
@@ -638,6 +718,10 @@ export function planTasks(file: ReadFile, ctx: Ctx): PlannedFile {
       importCode: code && !sameCode(current?.importCode, code) ? code : (current?.importCode ?? code ?? null),
       datePending: bool(v, "datePending") ?? current?.datePending ?? false,
       color: str(v, "color") ?? current?.color ?? "",
+      outcome,
+      outcomeNote: pick(str(v, "outcomeNote"), current?.outcomeNote),
+      outcomeOn: pick(str(v, "outcomeOn"), current?.outcomeOn),
+      continues,
     };
     const before = current
       ? {
@@ -664,10 +748,18 @@ export function planTasks(file: ReadFile, ctx: Ctx): PlannedFile {
           importCode: current.importCode,
           datePending: current.datePending ?? false,
           color: current.color ?? "",
+          outcome: current.outcome ?? null,
+          outcomeNote: current.outcomeNote ?? null,
+          outcomeOn: current.outcomeOn ?? null,
+          continues: current.continues ?? null,
         }
       : null;
     const changes = diff(before, merged, TASK_LABELS);
     const action: RowAction = !current ? "nova" : changes.length ? "atualiza" : "igual";
+    if (action !== "igual" && isClosedYear(state, year)) {
+      plan.rows.push(errorRow(row, label, [CLOSED(year)]));
+      continue;
+    }
     ctx.plannedTasks?.push({ id: current?.id ?? id, year, code: merged.importCode, title });
     plan.rows.push({ line: row.line, action, label, changes, errors: [], warnings: [] });
     if (action !== "igual")
@@ -705,6 +797,8 @@ export function planTasks(file: ReadFile, ctx: Ctx): PlannedFile {
         ...(!current && id ? { presetId: id } : {}),
         ...(bool(v, "datePending") !== undefined ? { date_pending: merged.datePending } : {}),
         ...(merged.color !== (current?.color ?? "") ? { color: merged.color } : {}),
+        ...(outcome ? { outcome, outcome_note: merged.outcomeNote, outcome_on: merged.outcomeOn } : {}),
+        ...(continues ? { continues } : {}),
       });
   }
   return plan;

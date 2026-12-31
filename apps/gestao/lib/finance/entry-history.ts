@@ -1,5 +1,6 @@
+import { ATTACHMENT_KINDS, COMMON_ATTACHMENT, type AttachmentKind } from "@/lib/finance/attachments";
 import { upperCaseName } from "@geas/ui/lib/text";
-import { dbErrorText } from "@/lib/db-errors";
+import { savedErrorText } from "@/lib/db-errors";
 import { dateBR, money } from "@/lib/format";
 import { receiptNumber } from "./receipts";
 
@@ -150,7 +151,11 @@ export function describeEntryEvent(row: AuditRow, names: HistoryNames): { title:
             ? "Rateios desagrupados em lançamentos próprios"
             : details.reason === "em lote"
               ? "Lançamento alterado em lote"
-              : "Lançamento alterado";
+              : details.reason === "conciliação"
+                ? "Corrigido pelo extrato ao conciliar"
+                : details.reason === "conciliação desfeita"
+                  ? "Dados de antes da conciliação devolvidos"
+                  : "Lançamento alterado";
       return { title: changes.length ? title : "Lançamento salvo sem alterações", changes };
     }
     case "ledger_entry.document_filed":
@@ -198,6 +203,21 @@ export function describeEntryEvent(row: AuditRow, names: HistoryNames): { title:
     }
     case "ledger_entry.attachment_added":
       return { title: "Anexo adicionado", changes: [{ label: "Arquivo", after: text(details.file_name) }] };
+    case "ledger_entry.attachment_updated": {
+      const side = (value: unknown) => {
+        const item = (value ?? {}) as { kind?: string; split?: string | null };
+        return {
+          kind: ATTACHMENT_KINDS[item.kind as AttachmentKind] ?? item.kind ?? "—",
+          split: item.split ?? COMMON_ATTACHMENT,
+        };
+      };
+      const before = side(details.before);
+      const after = side(details.after);
+      const changes: HistoryChange[] = [{ label: "Arquivo", after: text(details.file_name) }];
+      if (before.kind !== after.kind) changes.push({ label: "Tipo", before: before.kind, after: after.kind });
+      if (before.split !== after.split) changes.push({ label: "Comprova", before: before.split, after: after.split });
+      return { title: "Anexo alterado", changes };
+    }
     case "ledger_entry.attachment_removed":
       return { title: "Anexo removido", changes: [{ label: "Arquivo", before: text(details.file_name) }] };
     case "ledger_entry.category_merged": {
@@ -218,7 +238,7 @@ export function describeEntryEvent(row: AuditRow, names: HistoryNames): { title:
       return {
         title: "Tentativa de exclusão em lote falhou",
         changes: [
-          ...(typeof details.error === "string" ? [{ label: "Motivo", after: dbErrorText(details.error) }] : []),
+          ...(typeof details.error === "string" ? [{ label: "Motivo", after: savedErrorText(details.error) }] : []),
           ...(typeof details.note === "string"
             ? [
                 {

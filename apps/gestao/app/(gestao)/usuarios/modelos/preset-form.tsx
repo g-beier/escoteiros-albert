@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { useRouter } from "next/navigation";
+import { FormFooter } from "@geas/ui/components/form-footer";
 import { ActionForm } from "@geas/ui/components/action-form";
 import { Button } from "@geas/ui/components/button";
 import { Input } from "@geas/ui/components/input";
@@ -51,18 +52,23 @@ export function PresetForm({ preset }: { preset?: PermissionPreset }) {
         </div>
       </div>
       <PermissionFields selected={selected} onChange={setSelected} />
-      <div className="sticky bottom-0 mt-4 flex items-center justify-end gap-3 border-t bg-background py-3">
-        <span className="text-xs text-muted-foreground" role="status">
-          {selected.size === 0
-            ? "Escolha ao menos uma permissão"
-            : selected.size === 1
-              ? "1 permissão"
-              : `${selected.size} permissões`}
-        </span>
-        <Button type="submit" disabled={pending || selected.size === 0}>
+      <FormFooter
+        sticky
+        className="mx-0 mt-4 mb-0 bg-background px-0"
+        start={
+          <span className="text-xs text-muted-foreground" role="status">
+            {selected.size === 0
+              ? "Escolha ao menos uma permissão"
+              : selected.size === 1
+                ? "1 permissão"
+                : `${selected.size} permissões`}
+          </span>
+        }
+      >
+        <Button type="submit" size="lg" disabled={pending || selected.size === 0}>
           {pending ? "Salvando…" : "Salvar modelo"}
         </Button>
-      </div>
+      </FormFooter>
     </ActionForm>
   );
 }

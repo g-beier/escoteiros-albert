@@ -35,8 +35,9 @@ export async function items(db: Db, groupId: string): Promise<ControlItem[]> {
             value_kind: controlValueKind(row.value_kind),
           };
         } catch (error) {
+          console.error("item de controle", error);
           throw new DataError(
-            `Formato inválido no item de controle "${String(row.name)}": ${error instanceof Error ? error.message : "valor desconhecido"}.`,
+            `O item de controle "${String(row.name)}" está com um formato que o app não conhece. Avise um administrador do Gestão.`,
           );
         }
       }),

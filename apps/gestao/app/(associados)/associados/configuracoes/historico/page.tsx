@@ -7,6 +7,8 @@ import { SetupNeeded } from "@/components/shell/setup-needed";
 import { canReadAssociatesHistory } from "@/lib/associates/access";
 import { pageSession } from "@/lib/server/session";
 
+export const metadata = { title: "Configurações: histórico" };
+
 /** Histórico de alterações do Associados (067). */
 export default async function AssociatesAuditPage({
   searchParams,

@@ -121,7 +121,7 @@ export async function serviceMonths(
 export async function savePlan(
   db: Db,
   groupId: string,
-  plan: { id: string | null; year: number; title: string; startsOn: string; status: PlanStatus; notes: string },
+  plan: { id: string | null; year: number; title: string; startsOn: string; notes: string },
 ) {
   return rpc(db, "task_plan_save", {
     p_group_id: groupId,
@@ -129,7 +129,6 @@ export async function savePlan(
     p_year: plan.year,
     p_title: plan.title,
     p_starts_on: plan.startsOn,
-    p_status: plan.status,
     p_notes: plan.notes,
   });
 }
@@ -299,9 +298,15 @@ export async function adults(db: Db, groupId: string): Promise<Adult[]> {
   }));
 }
 
-export type Indicator = { code: string; area: string; text: string };
-export async function indicators(db: Db): Promise<Indicator[]> {
-  return rows<Indicator>(db, (sql) => sql`select code, area, text from public.planning_indicators order by code`);
+/** Nomes de origem já usados pelo grupo, que não são indicador: as sugestões do campo Origem, dos mais usados. */
+export async function originNames(db: Db, groupId: string): Promise<string[]> {
+  const list = await rows<{ label: string }>(
+    db,
+    (sql) => sql`
+      select label from public.task_origins where group_id = ${groupId} and label is not null
+      group by label order by count(*) desc, label`,
+  );
+  return list.map((row) => row.label);
 }
 
 export async function saveOrganizer(

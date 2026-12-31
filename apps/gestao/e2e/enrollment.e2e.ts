@@ -314,6 +314,15 @@ test("familiar já no grupo: escolher da lista fica escolhido e deixa avançar",
   await expect(page.getByRole("heading", { name: "Documentação antes de participar" })).toBeVisible();
 });
 
+test("22 anos ou mais não é jovem: vai para a inscrição de voluntário", async ({ page }) => {
+  await page.goto("/associados/inscricao/nova");
+  await page.getByLabel("Nome completo").fill(visitor);
+  await page.getByLabel("Nascimento").fill(psql("select (current_date - interval '22 years')::date;"));
+  await expect(page.getByText(/precisa ter menos de 22 anos/)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Inscrever voluntário" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Continuar" })).toBeDisabled();
+});
+
 test("visitante só orienta: nada gravado", async ({ page }) => {
   await triage(page, visitor, openSection, "Visitante");
   await page.getByRole("button", { name: "Seguir como visitante" }).click();

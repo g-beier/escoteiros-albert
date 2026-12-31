@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { firstIssue } from "@/lib/zod-messages";
 
 /**
  * Validação, no servidor, do que a tela de importação envia. As linhas chegam já
@@ -68,8 +69,7 @@ export function parseStatementLines(lines: unknown[]): { lines: StatementLineInp
   const parsed: StatementLineInput[] = [];
   for (const [index, line] of lines.entries()) {
     const result = statementLineSchema.safeParse(line);
-    if (!result.success)
-      return { error: `Linha ${index + 1}: ${result.error.issues[0]?.message ?? "dados inválidos."}` };
+    if (!result.success) return { error: `Linha ${index + 1}: ${firstIssue(result.error, "dados inválidos.")}` };
     parsed.push(result.data);
   }
   return { lines: parsed };

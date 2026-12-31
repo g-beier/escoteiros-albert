@@ -6,6 +6,7 @@ import { ActionForm } from "@geas/ui/components/action-form";
 import { Button } from "@geas/ui/components/button";
 import { Input } from "@geas/ui/components/input";
 import { Label } from "@geas/ui/components/label";
+import { Link } from "@geas/ui/components/link";
 import { OptionSelect } from "@geas/ui/components/option-controls";
 import { SectionCard, SectionHeader } from "@geas/ui/components/section-card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
@@ -14,21 +15,23 @@ import { useActionToast } from "@geas/ui/lib/use-action-toast";
 import { cn } from "@geas/ui/lib/utils";
 import { savePlan, savePlanMonths } from "@/app/(acoes)/acoes/actions";
 import { Field } from "@/components/tasks/fields";
+import { PlanStatusBadge } from "@/components/tasks/plan-status-badge";
 import { monthHeading, monthName, saturdays } from "@/lib/tasks/dates";
-import { PLAN_STATUSES, PLAN_STATUS_LABELS, type PlanMonth, type SectionInfo, type TaskPlan } from "@/lib/tasks/model";
+import type { PlanMonth, SectionInfo, TaskPlan } from "@/lib/tasks/model";
 
 /** Criar ou alterar o Programa de Grupo de um ano. */
 export function PlanForm({ plan, canManage }: { plan: TaskPlan | null; canManage: boolean }) {
+  const yearFixed = !!plan && plan.status !== "rascunho";
   const [state, action, pending] = useActionState(savePlan, {});
   useActionToast(state);
-  const [status, setStatus] = useState<string>(plan?.status ?? "rascunho");
   const id = (name: string) => `plan-${plan?.id ?? "new"}-${name}`;
   return (
     <SectionCard>
       <SectionHeader title={plan ? `Plano de ${plan.year}` : "Novo plano"} />
       <ActionForm action={action} result={state} className="grid gap-3 p-4">
         <input type="hidden" name="planId" value={plan?.id ?? ""} />
-        <input type="hidden" name="status" value={status} />
+        {/* campo desativado não vai no envio; aprovado, o ano não muda mais (task_plan_save) */}
+        {yearFixed && <input type="hidden" name="year" value={plan.year} />}
         <Field id={id("year")} name="year" label="Ano" inline>
           <Input
             id={id("year")}
@@ -39,7 +42,7 @@ export function PlanForm({ plan, canManage }: { plan: TaskPlan | null; canManage
             defaultValue={plan?.year}
             required
             className="num sm:w-24"
-            disabled={!canManage}
+            disabled={!canManage || yearFixed}
           />
         </Field>
         <Field
@@ -58,16 +61,20 @@ export function PlanForm({ plan, canManage }: { plan: TaskPlan | null; canManage
             disabled={!canManage}
           />
         </Field>
-        <Field id={id("status")} name="status" label="Situação" inline>
-          <OptionSelect
-            id={id("status")}
-            value={status}
-            onValueChange={setStatus}
-            options={PLAN_STATUSES.map((s) => ({ value: s, label: PLAN_STATUS_LABELS[s] }))}
-            className="sm:w-fit"
-            disabled={!canManage}
-          />
-        </Field>
+        {plan && (
+          <div className="grid gap-1.5 sm:grid-cols-[11rem_minmax(0,1fr)] sm:items-center sm:gap-4">
+            <span className="text-xs font-medium">Situação</span>
+            <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+              <PlanStatusBadge status={plan.status} />
+              <Link
+                href={`/acoes/plano-de-grupo?plano=${plan.year}`}
+                className="text-primary underline-offset-2 hover:underline"
+              >
+                Aprovar, reabrir ou encerrar no Plano de Grupo
+              </Link>
+            </span>
+          </div>
+        )}
         <Field
           id={id("starts")}
           name="startsOn"

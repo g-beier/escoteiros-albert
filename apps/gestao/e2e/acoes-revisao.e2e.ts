@@ -60,3 +60,21 @@ test("Editor confirma o que passou da data e revisa em lote", async ({ page }) =
   await page.getByRole("button", { name: /Aceitar/ }).click();
   await expect(page.getByText("Nada para revisar ou confirmar.")).toBeVisible();
 });
+
+test("editar uma ação para revisar já a aceita, a menos que se desligue a caixinha", async ({ page }) => {
+  const own = `group_id = ${group} and title = ${literal(TASK)}`;
+  const status = () => psql(`select review_status from public.tasks where ${own};`);
+  psql(`update public.tasks set review_status = 'para_revisar', pending_fields = '{responsavel}' where ${own};`);
+  await page.goto(`/acoes/${psql(`select id from public.tasks where ${own};`)}`);
+  for (const keep of [true, false]) {
+    await page.getByRole("button", { name: `Mais ações de ${TASK}` }).click();
+    await page.getByRole("menuitem", { name: "Editar…", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Editar ação" });
+    const reviewed = dialog.getByRole("checkbox", { name: "Marcar como revisado" });
+    await expect(reviewed).toBeChecked();
+    if (keep) await reviewed.click();
+    await dialog.getByRole("button", { name: "Salvar alterações" }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(status()).toBe(keep ? "para_revisar" : "revisado");
+  }
+});

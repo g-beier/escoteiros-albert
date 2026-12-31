@@ -47,9 +47,10 @@ function Label({
  * entrar no texto do rótulo (o nome do campo para leitor de tela e testes); o `required` do controle diz o resto.
  * O texto alternativo vazio (`/ ''`) é preciso além do aria-hidden: com uma lista aberta, o rótulo inteiro fica oculto e
  * o navegador monta o nome do campo também com as partes ocultas ("Responsáveis*").
+ * `leading-0`: maior que o rótulo, sem aumentar a linha; senão o campo ao lado, sem asterisco, fica mais alto.
  */
 function RequiredMark() {
-  return <span aria-hidden className="ml-0.5 text-sm leading-none font-bold text-primary after:content-['*'_/_'']" />;
+  return <span aria-hidden className="ml-0.5 text-sm leading-0 font-bold text-primary after:content-['*'_/_'']" />;
 }
 
 /** Legenda do asterisco, uma vez por formulário. */

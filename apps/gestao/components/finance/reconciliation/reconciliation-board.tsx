@@ -18,6 +18,7 @@ import {
 } from "@/app/(financeiro)/financeiro/extrato/actions";
 import { Alert, AlertDescription } from "@geas/ui/components/alert";
 import { Button } from "@geas/ui/components/button";
+import { Checkbox } from "@geas/ui/components/checkbox";
 import { EmptyState } from "@geas/ui/components/empty-state";
 import { Link } from "@geas/ui/components/link";
 import type { Option } from "@geas/ui/components/option-controls";
@@ -32,9 +33,11 @@ import {
   type MonthStatus,
   type OpenEntry,
   type OpenLine,
+  type ResolveMode,
   type Suggestions,
 } from "@/lib/finance/reconciliation";
 import { dateBR } from "@/lib/format";
+import { idRange } from "@/lib/id-range";
 import { BULK_BATCH, BulkCreateDialog } from "./bulk-create-dialog";
 import { LineList } from "./line-list";
 import { MoveDialog } from "./move-dialog";
@@ -134,6 +137,15 @@ export function ReconciliationBoard({ data }: { data: BoardData }) {
   const [view, setView] = useLineView();
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [checked, setChecked] = useState<Set<string>>(new Set());
+  const [markedMode, setMarkedMode] = useState<ResolveMode | null>(null);
+  /** Troca as marcadas; sem nenhuma, o modo escolhido para elas também se vai. */
+  const mark = (ids: Iterable<string>) => {
+    const next = new Set(ids);
+    setChecked(next);
+    if (!next.size) setMarkedMode(null);
+  };
+  /** Última linha clicada, de onde parte o Shift+clique; sem ela, a que está aberta no painel. */
+  const anchor = useRef<string | null>(null);
   /** No celular, o painel ocupa o lugar da lista. */
   const [paneOpen, setPaneOpen] = useState(false);
   // cada pedido leva o foco ao título do painel, mesmo quando a linha aberta já era aquela
@@ -203,18 +215,41 @@ export function ReconciliationBoard({ data }: { data: BoardData }) {
       open.map((l) => l.id),
       resolved,
     );
-    setChecked(new Set());
+    mark([]);
     setCurrentId(next);
     focusPane();
     if (!next) setPaneOpen(false);
   }
 
   function openLine(id: string) {
-    setChecked(new Set());
+    mark([]);
+    anchor.current = id;
     setCurrentId(id);
     setPaneOpen(true);
     // no celular a lista some: o foco vai para o painel; no computador, fica na lista
     if (window.matchMedia("(width < 48rem)").matches) focusPane();
+  }
+
+  /** Abertas entre a última linha clicada e esta, na ordem mostrada. */
+  function rangeTo(id: string) {
+    const ids = shown.map((l) => l.id);
+    const from = anchor.current && ids.includes(anchor.current) ? anchor.current : (current?.id ?? null);
+    return idRange(ids, from, id).filter((other) => open.some((l) => l.id === other));
+  }
+
+  /** A caixa: com Shift, a faixa toda fica como esta linha ficou (marcada ou não). */
+  function checkLine(id: string, range: boolean) {
+    const ids = range ? rangeTo(id) : [id];
+    anchor.current = id;
+    mark(checked.has(id) ? [...checked].filter((other) => !ids.includes(other)) : [...checked, ...ids]);
+  }
+
+  /** Shift+clique no corpo da linha marca a faixa, sem abrir a linha. */
+  function extendTo(id: string) {
+    const ids = rangeTo(id);
+    if (!ids.length) return openLine(id);
+    anchor.current = id;
+    mark([...checked, ...ids]);
   }
 
   const markOutside = (entry: OpenEntry) =>
@@ -263,7 +298,7 @@ export function ReconciliationBoard({ data }: { data: BoardData }) {
               onValueChange={(value) => {
                 if (!value[0]) return;
                 setView(value[0] as LineView);
-                setChecked(new Set());
+                mark([]);
               }}
             >
               {(Object.keys(VIEW_LABELS) as LineView[]).map((key) => (
@@ -272,15 +307,6 @@ export function ReconciliationBoard({ data }: { data: BoardData }) {
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>
-            {view !== "resolvidas" && open.length > 1 && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setChecked(allMarked ? new Set() : new Set(open.map((l) => l.id)))}
-              >
-                {allMarked ? "Desmarcar todas" : "Marcar todas"}
-              </Button>
-            )}
             {suggestions.exact.length > 0 && (
               <Button
                 size="sm"
@@ -302,18 +328,38 @@ export function ReconciliationBoard({ data }: { data: BoardData }) {
           </div>
           <div className="grid grid-cols-1 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
             <div className={cn("min-w-0", paneOpen && "max-md:hidden")}>
+              {view !== "resolvidas" && open.length > 1 && (
+                // mesma coluna (w-10) das caixas das linhas
+                <label className="flex min-h-9 cursor-pointer items-center border-b text-xs text-muted-foreground hover:bg-muted">
+                  <span className="flex w-10 shrink-0 justify-center">
+                    <Checkbox
+                      checked={allMarked}
+                      indeterminate={marked.length > 0 && !allMarked}
+                      onCheckedChange={() => mark(allMarked ? [] : open.map((l) => l.id))}
+                      aria-label="Marcar todas as pendentes"
+                    />
+                  </span>
+                  {marked.length ? (
+                    <span className="num">
+                      {marked.length} de {plural(open.length, "marcada", "marcadas")}
+                    </span>
+                  ) : view === "todas" ? (
+                    "Marcar todas as pendentes"
+                  ) : (
+                    "Marcar todas"
+                  )}
+                  {marked.length === 1 && (
+                    <span className="ml-auto pr-4 pointer-coarse:hidden">Shift + clique marca até outra linha</span>
+                  )}
+                </label>
+              )}
               <LineList
                 lines={shown}
                 currentId={current?.id ?? null}
                 checked={checked}
                 onOpen={openLine}
-                onCheck={(id) =>
-                  setChecked((set) => {
-                    const next = new Set(set);
-                    if (!next.delete(id)) next.add(id);
-                    return next;
-                  })
-                }
+                onExtend={extendTo}
+                onCheck={checkLine}
                 links={links}
                 suggestions={suggestions}
                 entryById={entryById}
@@ -355,9 +401,12 @@ export function ReconciliationBoard({ data }: { data: BoardData }) {
                   }
                   entryMenu={entryMenu}
                   pending={pending}
-                  onLink={(entryIds) =>
+                  chosenMode={marked.length ? markedMode : null}
+                  onMode={(mode) => marked.length && setMarkedMode(mode)}
+                  onUncheck={(ids) => mark([...checked].filter((id) => !ids.includes(id)))}
+                  onLink={(entryIds, names) =>
                     run(
-                      () => linkReconciliation(targetIds, entryIds),
+                      () => linkReconciliation(targetIds, entryIds, names),
                       () => advance(targetIds),
                       () => unlinkReconciliation(targetIds[0]),
                     )
@@ -471,7 +520,7 @@ export function ReconciliationBoard({ data }: { data: BoardData }) {
                 `${plural(created, "lançamento criado e conciliado", "lançamentos criados e conciliados")}. Recategorize em Lançamentos › Detalhamento.`,
               );
             setCreating(null);
-            setChecked((set) => new Set([...set].filter((id) => !done.has(id))));
+            mark([...checked].filter((id) => !done.has(id)));
           })
         }
       />

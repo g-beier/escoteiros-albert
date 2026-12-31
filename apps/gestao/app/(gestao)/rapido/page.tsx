@@ -15,6 +15,8 @@ import { searchAll } from "@/lib/server/search";
 import { canListAssociates } from "@/lib/associates/access";
 import { pageSession } from "@/lib/server/session";
 
+export const metadata = { title: "Registro rápido" };
+
 const UUID = /^[0-9a-f-]{36}$/i;
 
 /** Link do aviso de confirmação: abrir o que acabou de ser registrado. */
@@ -123,7 +125,7 @@ export default async function QuickHome({
             {can.associados && (
               <RegisterLink
                 href="/rapido/associado"
-                title="Associado novo"
+                title="Novo associado"
                 text="Nome, ramo e datas; quem revisa completa."
               />
             )}
@@ -153,7 +155,7 @@ export default async function QuickHome({
             {can.material && (
               <RegisterLink
                 href="/rapido/inventario/novo"
-                title="Material novo"
+                title="Novo material"
                 text="Cadastro com a primeira entrada; para um material que já existe, busque acima."
               />
             )}

@@ -32,6 +32,8 @@ function typeLabel(type: ColumnType): string {
       return type.choices.map((choice) => `\`${choice.label}\``).join(", ");
     case "situacao_controle":
       return "situação, ano ou data";
+    case "json":
+      return "JSON escrito pelo app";
   }
 }
 

@@ -4,7 +4,8 @@ import { encodeCsv, isCsvEncoding, toCsv } from "@/lib/finance/export/csv";
 import { recordExport } from "@/lib/server/exports";
 import { ExportTooLargeError, fetchAllLedgerRows, fetchAllSplitRows } from "@/lib/server/finance/reports";
 import { periodBounds } from "@/lib/finance/export/period";
-import { csvResponse, errorResponse, exportContext, xlsxResponse } from "@/lib/finance/export/route-helpers";
+import { csvResponse, exportContext, xlsxResponse } from "@/lib/finance/export/route-helpers";
+import { errorResponse } from "@/lib/server/error-response";
 import { ledgerWorkbook, splitWorkbook } from "@/lib/finance/export/xlsx";
 
 /**

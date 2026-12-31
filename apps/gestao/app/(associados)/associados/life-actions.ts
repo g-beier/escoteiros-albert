@@ -70,7 +70,7 @@ export async function deletePeriod(_previous: ActionResult, formData: FormData):
     async ({ db }) => {
       await life.deletePeriod(db, id(formData, "periodId"));
       revalidate();
-      return "Período apagado.";
+      return "Período excluído.";
     },
   );
 }
@@ -163,7 +163,7 @@ export async function deleteEvent(_previous: ActionResult, formData: FormData): 
     async ({ db }) => {
       await life.deleteEvent(db, id(formData, "eventId"));
       revalidate();
-      return "Evento apagado.";
+      return "Evento excluído.";
     },
   );
 }
@@ -208,7 +208,7 @@ export async function deleteExclusion(_previous: ActionResult, formData: FormDat
     async ({ db }) => {
       await life.deleteExclusion(db, id(formData, "exclusionId"));
       revalidate();
-      return "Período não contabilizado apagado: volta a contar.";
+      return "Período não contabilizado excluído: volta a contar.";
     },
   );
 }

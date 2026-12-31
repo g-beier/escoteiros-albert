@@ -9,7 +9,6 @@ import {
   IconClockQuestion,
   IconClipboardCheck,
   IconHourglassLow,
-  IconListCheck,
   IconPlugConnectedX,
   IconPlus,
 } from "@tabler/icons-react";
@@ -21,6 +20,7 @@ import { cn } from "@geas/ui/lib/utils";
 import { AssociateBulkEdit, AssociateSelect, AssociateSelectAll } from "@/components/associates/bulk-edit";
 import { AssociateFilters } from "@/components/associates/associate-filters";
 import { AppHeader } from "@/components/associates/app-header";
+import { EnrollMenu } from "@/components/associates/enrollment/enroll-menu";
 import { ProvisionalBadge } from "@/components/associates/provisional-badge";
 import { ReportsDialog } from "@/components/associates/reports-dialog";
 import { HEAD_TRIGGER, HeadIcons } from "@/components/shell/column-head";
@@ -249,6 +249,7 @@ export default async function AssociatesPage({ searchParams }: { searchParams: P
   const list =
     rows.length === 0 ? (
       <EmptyState
+        art={filtersOn ? "filtered" : "start"}
         title={
           filtersOn
             ? "Nenhum associado com estes filtros."
@@ -327,11 +328,7 @@ export default async function AssociatesPage({ searchParams }: { searchParams: P
           actions={
             <>
               <ReportsDialog reports={permittedReports(member)} toReview={toReview} />
-              {member.can("associados:inscrever") && (
-                <Link href="/associados/inscricao/nova" className={buttonVariants({ variant: "outline", size: "lg" })}>
-                  <IconListCheck data-icon="inline-start" /> Inscrever jovem
-                </Link>
-              )}
+              {member.can("associados:inscrever") && <EnrollMenu />}
               {member.can("associados:editar-cadastro") && (
                 <Link href="/associados/novo" className={buttonVariants({ size: "lg" })}>
                   <IconPlus data-icon="inline-start" /> Novo associado

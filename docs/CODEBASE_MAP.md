@@ -119,7 +119,8 @@ graph TB
 | `components/app-menu.tsx`, `user-menu.tsx`, `header-panel.tsx` | Menu with every module (columns; accordion below 1024px); account menu; the panel both open from a header button (`floating` = small menu under the button) |
 | `components/option-controls.tsx` | `OptionSelect`, `OptionCombobox` — string value, `""` = unset, **no `name`**: forms add a hidden input |
 | `components/tree-drag.tsx` | `useTreeDrag({dropError, onDrop})`, `DragHandle`, `DROP_CLASS`; HTML5 DnD only (no touch) |
-| `components/section-card.tsx`, `stat-card.tsx` | `SectionCard/Header/Body/Count`, `StatCard`, `ListCard` |
+| `components/section-card.tsx`, `stat-card.tsx` | `SectionCard/Header/Body/Count`, `StatStrip`/`Stat` (resumo em números), `ListCard` |
+| `components/form-footer.tsx` | `FormFooter`: pé dos formulários de tela inteira |
 | `lib/use-action-toast.ts` | `ActionResult {error?, success?, tone?}` → sonner toast |
 | other `components/*` | shadcn base-mira on **Base UI** (use `render={...}`, never `asChild`) |
 
@@ -154,7 +155,9 @@ No `app/layout.tsx`. Three root layouts, each `RootHtml module=...` (`components
 | `/espacos/configuracao` | `app/(gestao)/espacos/configuracao` | `espacos:configurar` | Register the spaces (account menu › Administração) |
 | `/acoes/{mes/[aaaa-mm],lista,[id],calendario,eventos}` | `app/(acoes)/acoes/*` | `pageSession` + layout `requireModule("acoes")`; actions `tasks*OrError` (SQL checks "mine") | month page with carried tracking, Gantt |
 | `/presenca`, `/rapido/presenca` | `gst/presenca`, `gst/rapido/presenca` | `pageSession`; action `memberOrError` (SQL checks own column or module admin) | attendance forecast on the adults' sessions |
-| `/acoes/configuracoes/{plano,areas,orgaos}`, `/acoes/relatorios/[relatorio]` | `app/(acoes)/acoes/*` | by permission; PDFs `tasksReaderOrError` | |
+| `/acoes/plano-de-grupo[/{novo,indicadores,alteracoes,balanco,encerrar,trazer}]` | `app/(acoes)/acoes/plano-de-grupo/*` | `pageSession`; edits `acoes:planejar`, approved plan `acoes:corrigir-plano-de-grupo` | Doc 02: diagnosis, goals, year's actions, version diff, balance, closing the year and bringing from the previous one; `?plano=` |
+| `/menu/avisos` | `app/(gestao)/menu/avisos` | `acoes:ver` | JSON for the header bell: unread comment notices, `?lista=1` for the list (`lib/server/tasks/comments.ts`) |
+| `/acoes/configuracoes/{plano,indicadores,areas,orgaos}`, `/acoes/relatorios/[relatorio]` | `app/(acoes)/acoes/*` | by permission; PDFs `tasksReaderOrError` | |
 
 Redirects: area roots → first tab; `/financeiro/configuracoes/associados` → `/associados`; `next.config.ts` 308s `/(lancamentos|extrato|mensalidades|configuracoes|exportar)/*` → `/financeiro/...` keeping the query.
 

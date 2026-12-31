@@ -28,6 +28,7 @@ const event = (id: string, startsOn: string, endsOn: string | null = null, organ
   id,
   planId: "p",
   planYear: 2027,
+  planStatus: "rascunho",
   organizerId,
   organizerName: organizerId,
   organizerShort: null,
@@ -173,6 +174,24 @@ describe("cor do evento", () => {
   });
 });
 
+describe("ações do evento", () => {
+  const task = (over: Partial<TaskRow>) =>
+    ({ kind: "mes", eventId: "a", responsibles: [], origins: [], ...over }) as TaskRow;
+  const itemOf = (tasks: TaskRow[]) =>
+    timelineRows({
+      columns: timelineColumns(plan),
+      organizers: [organizer("geas", 0)],
+      events: [event("a", "2027-05-08")],
+      tasks,
+    })[0]!.lanes.flat()[0]!;
+  it("separa a que acompanha das vinculadas, também sem acompanhamento", () => {
+    const linked = [task({ id: "t2", title: "Comprar lona" }), task({ id: "t3", title: "De outro", eventId: "b" })];
+    const tracking = task({ id: "t1", kind: "evento", title: "Evento a" });
+    expect(itemOf([...linked, tracking])).toMatchObject({ prepTaskId: "t1", linkedActions: ["Comprar lona"] });
+    expect(itemOf(linked)).toMatchObject({ prepTaskId: null, linkedActions: ["Comprar lona"] });
+  });
+});
+
 describe("bloco do evento", () => {
   it("nome maior que a semana: na tela fica nela; no PDF avança para a esquerda, alinhado na data", () => {
     const columns = timelineColumns(plan);
@@ -200,6 +219,40 @@ describe("tachado e ações do mês", () => {
     });
     const items = rows.flatMap((r) => r.lanes.flat());
     expect(Object.fromEntries(items.map((i) => [i.id, i.struck]))).toEqual({ cde: true, natal: false, agg: false });
+  });
+
+  it("cancelado: cinza, tachado, sem preparação e nas últimas linhas do órgão", () => {
+    const prep = { id: "t", kind: "evento", eventId: "fora", startsOn: "2027-03-01", responsibles: [], origins: [] };
+    const cancelled = {
+      ...event("fora", "2027-05-01"),
+      outcome: "cancelado" as const,
+      color: "verde" as const,
+      pendingFields: ["data" as const],
+      registrationUntil: "2027-04-20",
+    };
+    const [row] = timelineRows({
+      columns,
+      organizers: [organizer("geas", 0)],
+      events: [cancelled, event("depois", "2027-09-04")],
+      tasks: [prep as unknown as TaskRow],
+      today: "2027-02-10",
+    });
+    expect(row.lanes.map((lane) => lane.map((i) => i.id))).toEqual([["depois"], ["fora"]]);
+    const [item] = row.lanes[1];
+    expect(item).toMatchObject({ struck: true, hasPrep: false, pending: [], registrationLabel: "", name: "FORA" });
+    expect(item.fill).toBe(AREA_COLOR_FILL.cinza);
+    expect(item.title).toBe("Evento fora (cancelado)");
+  });
+  it("cinza é só o cancelado: responsável cinza não pinta o evento", () => {
+    const responsibles = [{ label: "X", color: "cinza", sectionId: null }];
+    const prep = { id: "t", kind: "evento", eventId: "a", startsOn: null, responsibles, origins: [] };
+    const [row] = timelineRows({
+      columns,
+      organizers: [organizer("geas", 0)],
+      events: [event("a", "2027-05-01")],
+      tasks: [prep as unknown as TaskRow],
+    });
+    expect(row.lanes[0][0].fill).toBe(AREA_COLOR_FILL.azul);
   });
 
   it("ações do mês; no PDF, também as ligadas a eventos com indicador, com os dias", () => {
@@ -629,7 +682,10 @@ describe("preparação oculta e lista do celular", () => {
       eventId,
       startsOn: "2027-01-01",
       responsibles: [{ label: "DME" }],
-      origins: [{ kind: "indicador", code: "127" }, { kind: "calendario" }],
+      origins: [
+        { kind: "indicador", code: "127" },
+        { kind: "outra", name: "Calendário" },
+      ],
     }) as unknown as TaskRow;
   const input = {
     columns,
@@ -646,7 +702,7 @@ describe("preparação oculta e lista do celular", () => {
       hasPrep: false,
       prepLabel: "DME",
       prepStartsOn: "2027-01-01",
-      origin: "127; calendário",
+      origin: "(127) · Calendário",
     });
   });
   it("lista por mês em ordem de data; o que começou antes do período entra no primeiro mês", () => {

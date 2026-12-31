@@ -1,8 +1,8 @@
 {
   "acoes/acao-formulario.webp": {
     "width": 576,
-    "height": 840,
-    "hash": "421c2a2c41",
+    "height": 861,
+    "hash": "c3b1205f65",
     "sources": [
       "components/tasks/event-dialog.tsx",
       "components/tasks/task-dialog.tsx",
@@ -10,9 +10,9 @@
     ]
   },
   "acoes/acompanhamento-celula.webp": {
-    "width": 855,
+    "width": 847,
     "height": 430,
-    "hash": "42ac619f6e",
+    "hash": "834c85841e",
     "sources": [
       "components/tasks/task-card.tsx",
       "components/tasks/check-grid.tsx",
@@ -20,9 +20,9 @@
     ]
   },
   "acoes/acompanhamento-pendencias.webp": {
-    "width": 852,
-    "height": 388,
-    "hash": "38a2e0cb24",
+    "width": 837,
+    "height": 408,
+    "hash": "3af7d19d76",
     "sources": [
       "components/tasks/task-card.tsx",
       "components/tasks/check-grid.tsx",
@@ -43,7 +43,7 @@
   "acoes/calendario-cartao.webp": {
     "width": 392,
     "height": 315,
-    "hash": "1284d95fbd",
+    "hash": "974e302301",
     "sources": [
       "components/tasks/timeline.tsx",
       "components/tasks/timeline-",
@@ -64,8 +64,8 @@
   },
   "acoes/evento-formulario.webp": {
     "width": 576,
-    "height": 1248,
-    "hash": "730556a6e0",
+    "height": 1287,
+    "hash": "77d3ecfdff",
     "sources": [
       "components/tasks/event-dialog.tsx",
       "components/tasks/task-dialog.tsx",
@@ -152,18 +152,18 @@
     ]
   },
   "associados/frequencia-celular.webp": {
-    "width": 382,
+    "width": 367,
     "height": 529,
-    "hash": "c724b8cbab",
+    "hash": "715e66ec55",
     "sources": [
       "components/associates/attendance/",
       "app/(gestao)/rapido/frequencia/"
     ]
   },
   "associados/frequencia-jovens.webp": {
-    "width": 974,
+    "width": 959,
     "height": 544,
-    "hash": "ec18858440",
+    "hash": "bd391bc7fe",
     "sources": [
       "components/associates/attendance/",
       "app/(associados)/associados/frequencia/"

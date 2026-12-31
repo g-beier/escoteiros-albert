@@ -6,6 +6,10 @@ import { ActionForm } from "@geas/ui/components/action-form";
 import { Alert, AlertDescription } from "@geas/ui/components/alert";
 import { Button, buttonVariants } from "@geas/ui/components/button";
 import { Checkbox } from "@geas/ui/components/checkbox";
+import { Input } from "@geas/ui/components/input";
+import { Label } from "@geas/ui/components/label";
+import { Link } from "@geas/ui/components/link";
+import { CreatableCombobox, OptionSelect } from "@geas/ui/components/option-controls";
 import {
   Field as ChoiceField,
   FieldContent,
@@ -13,10 +17,6 @@ import {
   FieldLabel,
   FieldTitle,
 } from "@geas/ui/components/field";
-import { Input } from "@geas/ui/components/input";
-import { Label } from "@geas/ui/components/label";
-import { Link } from "@geas/ui/components/link";
-import { CreatableCombobox, OptionSelect } from "@geas/ui/components/option-controls";
 import { RadioGroup, RadioGroupItem } from "@geas/ui/components/radio-group";
 import { Textarea } from "@geas/ui/components/textarea";
 import { WizardFooter, WizardPanel, WizardSteps } from "@geas/ui/components/wizard";
@@ -36,6 +36,7 @@ import {
   monthsOld,
   normalizeName,
   sameAsPerson,
+  tooOldForYouth,
   VISITOR,
   type EnrollmentCheck,
   type EnrollmentOrigin,
@@ -62,7 +63,7 @@ import {
   type Relative,
 } from "@/lib/associates/relatives";
 import { dateBR } from "@/lib/format";
-import { CheckList, CheckRow, SpeechNotes, StepBody, StepMeta } from "./parts";
+import { CheckList, CheckRow, ChoiceGroup, GROUP_LABEL, SpeechNotes, StepBody, StepMeta } from "./parts";
 
 type Modality = "provisorio" | "definitivo" | "visitante";
 type Person = { id: string; name: string; birth_date: string | null; active: boolean; branch: ScoutBranch };
@@ -198,6 +199,7 @@ export function NewEnrollmentWizard({
   const triageReady =
     name.trim().length >= 2 &&
     !!birth &&
+    !tooOldForYouth(birth, today) &&
     (modality === "visitante" ||
       (!!chosenBranch && !!sectionId && (!full || (overCapacity && capacityNote.trim().length > 2)))) &&
     !activeMatch;
@@ -319,7 +321,16 @@ export function NewEnrollmentWizard({
                       · ramo sugerido: <strong>{branchLabels[suggestion.branch]}</strong>
                     </>
                   ) : null}
-                  {suggestion.note && <span className="block text-xs text-muted-foreground">{suggestion.note}</span>}
+                  {tooOldForYouth(birth, today) ? (
+                    <span className="block text-destructive">
+                      {suggestion.note}{" "}
+                      <Link href="/associados/voluntarios/nova" className="font-semibold underline underline-offset-2">
+                        Inscrever voluntário
+                      </Link>
+                    </span>
+                  ) : (
+                    suggestion.note && <span className="block text-xs text-muted-foreground">{suggestion.note}</span>
+                  )}
                   {suggestion.alternative && (
                     <span className="block text-xs text-muted-foreground">
                       Caso limítrofe: ouvir o jovem e a família e preferir o seguinte (
@@ -754,53 +765,6 @@ export function NewEnrollmentWizard({
 }
 
 /** Rótulo de um grupo de escolhas: o mesmo corpo e espaço do `Label` de um campo, para as linhas alinharem. */
-const GROUP_LABEL = "text-xs leading-none font-medium";
-
-function ChoiceGroup({
-  legend,
-  value,
-  onChange,
-  options,
-  columns,
-}: {
-  legend: string;
-  value: string;
-  onChange: (value: string) => void;
-  options: { value: string; title: string; hint: string }[];
-  columns: 2 | 3;
-}) {
-  const slug = legend.toLowerCase().replace(/\W+/g, "-");
-  return (
-    <div className="grid gap-1.5">
-      <span id={`${slug}-label`} className={GROUP_LABEL}>
-        {legend}
-      </span>
-      <RadioGroup
-        value={value}
-        onValueChange={(next) => onChange(String(next))}
-        className={cn("grid gap-2", columns === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2")}
-        aria-labelledby={`${slug}-label`}
-      >
-        {options.map((option) => (
-          <FieldLabel
-            key={option.value}
-            htmlFor={`${slug}-${option.value}`}
-            className="has-data-checked:border-primary"
-          >
-            <ChoiceField orientation="horizontal">
-              <FieldContent>
-                <FieldTitle>{option.title}</FieldTitle>
-                <FieldDescription>{option.hint}</FieldDescription>
-              </FieldContent>
-              <RadioGroupItem value={option.value} id={`${slug}-${option.value}`} />
-            </ChoiceField>
-          </FieldLabel>
-        ))}
-      </RadioGroup>
-    </div>
-  );
-}
-
 const familyValid = (rows: FamilyDraft[], minor: boolean) =>
   !minor ||
   rows.every(

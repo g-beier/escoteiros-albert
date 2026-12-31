@@ -12,7 +12,7 @@ select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
 
 select lives_ok(format($$select public.import_batch(%L, %L::jsonb)$$, :'gid_a', format($j$[
   {"kind":"acoes-plano","rows":[
-    {"line":2,"year":2025,"title":"Programa 2025","startsOn":"2024-11-01","status":"em_execucao","month":"2024-11-01","serviceId":"%1$s","notes":"Começo"},
+    {"line":2,"year":2025,"title":"Programa 2025","startsOn":"2024-11-01","status":"aprovado","month":"2024-11-01","serviceId":"%1$s","notes":"Começo"},
     {"line":3,"year":2025,"month":"2025-03-01","superSaturday":"2025-03-08","notes":"Março"}
   ]},
   {"kind":"acoes-orgaos","rows":[{"line":2,"id":null,"name":"Órgão Exportado","short":"OE","external":true,"commemorative":false,"courses":true}]},
@@ -47,7 +47,7 @@ select lives_ok(format($$select public.import_batch(%L, %L::jsonb)$$, :'gid_a', 
 select id as plan from public.task_plans where group_id = :'gid_a' and year = 2025 \gset
 -- plano
 select is((select title || '|' || starts_on || '|' || status from public.task_plans where id = :'plan'),
-  'Programa 2025|2024-11-01|em_execucao', 'plano criado com título, início e situação');
+  'Programa 2025|2024-11-01|aprovado', 'plano criado com título, início e situação');
 select is((select service_section_id from public.task_plan_months where plan_id = :'plan' and month = '2024-11-01'),
   :'section_a'::uuid, 'seção de serviço do mês');
 select is((select notes from public.task_plan_months where plan_id = :'plan' and month = '2025-03-01'), 'Março', 'observação do mês');

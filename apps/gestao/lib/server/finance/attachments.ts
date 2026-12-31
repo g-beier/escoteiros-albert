@@ -6,6 +6,7 @@ import {
   attachmentType,
   cleanFileName,
   type Attachment,
+  type AttachmentKind,
 } from "@/lib/finance/attachments";
 import { DataError, type Db } from "@/lib/server/db";
 import { fileProperties, removeFiles, signedDownloadUrl, signedUploadUrl } from "@/lib/server/files";
@@ -17,7 +18,7 @@ export async function listForEntry(db: Db, entryId: string): Promise<Attachment[
   return rows<Attachment>(
     db,
     (sql) => sql`
-    select id, file_name, content_type, size_bytes, created_at from public.entry_attachments where entry_id = ${entryId} order by created_at, id`,
+    select id, file_name, content_type, size_bytes, created_at, kind, split_id from public.entry_attachments where entry_id = ${entryId} order by created_at, id`,
   );
 }
 
@@ -40,7 +41,15 @@ export async function prepareUpload(db: Db, groupId: string, entryId: string, fi
  * 2º passo: registra o arquivo enviado, com tipo e tamanho lidos no Blob. Se o registro falhar, apaga o arquivo
  * (só dentro da pasta do lançamento).
  */
-export async function register(db: Db, groupId: string, entryId: string, path: string, fileName: string) {
+export async function register(
+  db: Db,
+  groupId: string,
+  entryId: string,
+  path: string,
+  fileName: string,
+  /** Sem tipo, o banco escolhe pelo sinal do lançamento. */
+  target: { kind?: AttachmentKind; splitId?: string | null } = {},
+) {
   try {
     const { contentType, size } = await fileProperties(ATTACHMENT_BUCKET, path);
     await rpc(db, "add_entry_attachment", {
@@ -49,12 +58,23 @@ export async function register(db: Db, groupId: string, entryId: string, path: s
       p_file_name: cleanFileName(fileName),
       p_content_type: contentType,
       p_size_bytes: size,
+      p_kind: target.kind ?? null,
+      p_split_id: target.splitId ?? null,
     });
   } catch (error) {
     if (path.startsWith(`${groupId}/${entryId}/`))
       await removeFiles(db, ATTACHMENT_BUCKET, [path]).catch(() => undefined);
     throw error;
   }
+}
+
+/** Muda o tipo e o que o arquivo comprova (`splitId` nulo = o lançamento inteiro). */
+export async function update(db: Db, attachmentId: string, target: { kind: AttachmentKind; splitId: string | null }) {
+  await rpc(db, "update_entry_attachment", {
+    p_attachment_id: attachmentId,
+    p_kind: target.kind,
+    p_split_id: target.splitId,
+  });
 }
 
 /** Exclui o registro e depois o arquivo (falha no arquivo só vai para o log: o registro já saiu). */

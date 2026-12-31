@@ -139,7 +139,7 @@ components:
 
 O Gestão é o arquivo oficial do grupo: onde ficam o caixa, o cadastro de associados e o inventário, e de onde saem os documentos que a diretoria imprime. O visual precisa transmitir confiança de registro. O fundo é branco, as linhas são cinza-claras e neutras, os números ficam alinhados em colunas tabulares e as tabelas são sóbrias e iguais em todos os módulos. Um lançamento do Financeiro, um material do Inventário e um jovem do Associados ocupam a mesma página do mesmo livro.
 
-A marca entra como as cores do Manual de Identidade Visual, na mesma escala do site `escoteirosalbert.com.br`. O roxo é a voz das ações. Verde, laranja e amarelo aparecem só como formas e realces: as formas geométricas nas laterais da moldura, as faixas das diretorias e o fundo das pílulas. Nunca aparecem como texto. Não há tema escuro nem cor diferente por módulo.
+A marca entra como as cores do Manual de Identidade Visual, na mesma escala do site `escoteirosalbert.com.br`. O roxo é a voz das ações. Verde, laranja e amarelo aparecem só como formas e realces: as peças do login, dos estados vazios e das telas de status, as faixas das diretorias, o fundo das pílulas e as barras de receita e despesa. Nunca aparecem como texto. Não há tema escuro nem cor diferente por módulo.
 
 Os componentes são firmes e amigáveis. A densidade é de escritório (botões de 28px, controles de 13px, corpo de 15px), com cantos arredondados e botões em pílula que tiram a frieza de planilha. No toque, tudo cresce: botões de 36 a 40px, e campos de 44px com texto de 16px nas telas de registro rápido.
 
@@ -159,7 +159,7 @@ A paleta é o Manual de Identidade Visual sobre papel branco, com uma camada fun
 - **Violeta do Manual** (manual-violet): o roxo oficial do manual (roxo 300). É o anel de foco (4:1 sobre o branco), as formas da marca e a primeira cor dos gráficos.
 
 ### Secondary
-- **Verde, Laranja e Amarelo do Manual** (manual-green, manual-orange, manual-yellow): só formas e realces, como os recortes geométricos nas laterais da moldura, as faixas das diretorias na matriz de controle e as séries de gráfico. Nenhum deles passa 3:1 como texto sobre o branco.
+- **Verde, Laranja e Amarelo do Manual** (manual-green, manual-orange, manual-yellow): só formas e realces, como as peças do login, dos estados vazios e das telas de status, as faixas das diretorias na matriz de controle e as séries de gráfico. Nenhum deles passa 3:1 como texto sobre o branco.
 - **Tons suaves do manual** (manual-*-soft): fundo de faixas, pílulas e destaques (`bg-brand-*-soft`).
 
 ### Neutral
@@ -171,12 +171,15 @@ A paleta é o Manual de Identidade Visual sobre papel branco, com uma camada fun
 - **Contorno de Campo** (field-stroke): borda de inputs, no limite de 3:1.
 
 ### Status
-- **Sucesso** (success / success-soft): pago, ativo, OK, receitas.
-- **Destrutivo** (destructive / destructive-soft): despesas, exclusão, erro.
+- **Sucesso** (success / success-soft): pago, ativo, OK.
+- **Destrutivo** (destructive / destructive-soft): atraso, exclusão, erro. Nunca despesa.
+- **Dinheiro** (income / expense, com `-soft` e `-fill`): receita verde, despesa laranja.
 - **Aviso** (warning / warning-soft), **Informação** (info / info-soft) e **Pendente** (caution / caution-soft): situações de controle, convites e avisos.
 - Há também um âmbar de "atenção" (`attention-*`, em OKLCH no `theme.css`) para campo alterado, item novo e mensalidade em atenção.
 
 ### Named Rules
+**The Verde-Entra Laranja-Sai Rule.** A mesma do site: receita é verde (`income`), despesa é laranja (`expense`), e negativo é laranja com o sinal, para a cor nunca ser a única pista. Barras e amostras usam `*-fill` (cores do manual). Saldo positivo fica neutro. Em componentes do Financeiro, `amountTone`.
+
 **The Brand-as-Shape Rule.** As cores MIV (verde, laranja, amarelo e o roxo 300) são formas e realces, nunca texto. Para texto use os papéis (`primary`, `success`, `destructive`, `warning`…). O ESLint recusa hex cru e classes da paleta do Tailwind em `app/` e `components/`.
 
 **The One Palette Rule.** Financeiro, Inventário e Associados usam exatamente as mesmas cores. Só o nome no cabeçalho identifica o módulo, nunca o tom.
@@ -191,6 +194,8 @@ A paleta é o Manual de Identidade Visual sobre papel branco, com uma camada fun
 
 **Character:** uma sans geométrica e amigável em uma família só. A hierarquia vem do peso (400 → 600 → 750 → 800) e da caixa alta com espaçamento nos rótulos, não da troca de fonte.
 
+**Gestão × site:** as letras são diferentes de propósito. O Gestão é trabalho com tabelas, com Outfit em tudo; o site é leitura e convite, com Agency nos títulos e Poppins no texto. O que liga os dois é o logo, a escala de cores e as peças do manual. Não misture as famílias.
+
 ### Hierarchy
 - **Display** (700, 32px, 1.25): só o título da tela de login, com espaçamento de -0.025em.
 - **Headline** (750, 20px, 1.25): título da página (`PageHeader`), um por tela.
@@ -198,6 +203,7 @@ A paleta é o Manual de Identidade Visual sobre papel branco, com uma camada fun
 - **Body** (400, 15px, 1.5): células de tabela, textos e listas.
 - **Control** (500, 13px): botões, campos, abas, migalhas e descrições de página. Sobe para 16px nos campos de toque (iOS).
 - **Label** (600, 12px, 0.025em, caixa alta): cabeçalho de coluna de tabela.
+- **Grade** (`text-2xs`, 11px): só em grades densas, selos e teclas de atalho. Texto de leitura começa em 13px.
 - **Module mark** (800, 12px, 0.16em, caixa alta): nome do módulo ao lado do logo ("FINANCEIRO").
 
 ### Named Rules
@@ -207,11 +213,11 @@ A paleta é o Manual de Identidade Visual sobre papel branco, com uma camada fun
 
 ## Layout
 
-- A moldura tem um cabeçalho fixo de 60px (marca, áreas do módulo, engrenagem de configurações, "Registro rápido" e conta), translúcido com desfoque. Abaixo de 1024px as áreas vão para um botão de menu; abaixo de 640px, "Registro rápido" fica só com o ícone.
+- A moldura tem um cabeçalho fixo de 60px (marca, áreas do módulo, engrenagem de configurações, "Registro rápido" e conta), de fundo branco opaco. Abaixo de 1024px as áreas vão para um botão de menu; abaixo de 640px, "Registro rápido" fica só com o ícone.
 - O corpo da página (`PageBody`) tem 16px de margem e 20px entre blocos. Larguras: inteira (listas), `narrow` (72rem, cadastros e perfis) e `compact` (42rem, uma coluna para as telas de celular).
 - O cabeçalho da página tem sempre a mesma ordem: migalhas (exceto no Início), título com abas ao lado, ações à direita (secundárias de contorno primeiro, no máximo uma primária por último), descrição e, por fim, as linhas de filtro.
 - Dentro dos cartões, o cabeçalho tem 16 × 10px, o corpo 12px e as células de tabela 12 × 6px. Formulários em grade de duas colunas usam `items-start`.
-- O Início é um painel: a data como título; avisos por assunto e, abaixo, os números dos módulos (saldo grande e barras de receitas e despesas por mês) na coluna larga; calendário de quatro semanas em células quadradas (só roxo e neutro: hoje cheio, dia marcado em contorno, sábado em faixa cinza, previsão de presença no pé), prazos e aniversários na estreita; depois, pessoas a acompanhar e links úteis. As listas mostram 5 linhas (3 no celular) e abrem o resto no lugar; as vazias viram uma linha "Sem novidades".
+- O Início é um painel: a data como título; avisos por assunto e, abaixo, os números dos módulos (saldo grande e barras de receitas e despesas por mês) na coluna larga; calendário de quatro semanas em células quadradas (só roxo e neutro: hoje cheio, dia marcado em contorno, sábado em faixa cinza, previsão de presença no pé), prazos e aniversários na estreita; depois, pessoas a acompanhar e links úteis, encaixados para as três colunas terminarem juntas (a sobra grande leva as peças da marca). As listas mostram 5 linhas (3 no celular) e abrem o resto no lugar; as vazias viram uma linha "Sem novidades".
 - A faixa da barra de rolagem fica reservada (`scrollbar-gutter: stable`). Tabelas largas usam `scroll-x-reserved`.
 
 ## Elevation & Depth
@@ -229,8 +235,8 @@ O sistema é plano em repouso. A profundidade vem de bordas de 1px na Linha de P
 
 - O raio-base é de 10px, em uma escala de 6, 8, 10, 14 e 18px. Os cartões usam 14px (`rounded-xl`, via `surface`), campos 8px, popovers e menus 10px.
 - Botões, abas em pílula, pílulas de situação e chips são totalmente arredondados. Essa é a assinatura "amigável" do sistema.
-- A moldura das telas autenticadas tem os recortes geométricos da marca: um quarto de círculo laranja à esquerda e um quadrado verde à direita, fixos e atrás do conteúdo.
 - As telas de status (não encontrada, erro, sem acesso) escrevem o código (404, 500, 403) com as peças da marca em grade, peças justapostas, sem vão, e boa parte dos quadrados com um triângulo ou quarto de círculo de outra cor por cima (a sobreposição das artes do grupo), cada peça numa cor do manual sem vizinhas iguais; peças que caíram ficam no chão e o lugar delas, tracejado (`BrandMosaic`). Só aqui as formas viram figura central.
+- O estado vazio da lista principal de uma tela leva as peças nos cantos (`EmptyState` com `art`); em lugar estreito, uma fileira acima do texto. Quando os filtros esconderam tudo, falta uma peça: o lugar dela fica tracejado. Cartões pequenos, diálogos e listas secundárias ficam só com o texto.
 - O login tem as peças do manual empilhadas no pé da tela (`BrandFloor`): mais altas nos cantos, soltas no meio, em grade de 15 colunas (6 no celular). Elas pousam uma vez ao abrir. Nada sobre o conteúdo, sem cartão e sem ícones nas peças; o centro fica livre para entrar.
 - As divisórias internas são `border-b` de 1px. Grades densas, como a matriz de controle, desenham as linhas com sombra interna para evitar chanfro nos cantos.
 
@@ -238,10 +244,13 @@ O sistema é plano em repouso. A profundidade vem de bordas de 1px na Linha de P
 
 ### Buttons
 - **Shape:** pílula (9999px), 28px de altura e controle de 13px. No toque: 36px (`default`) e 40px (`lg`).
-- **Primary:** Violeta de Ação com texto branco. No hover fica a 80%.
+- **Primary:** Violeta de Ação com texto branco. No hover escurece para o roxo 500 (`primary-hover`).
 - **Outline:** a ação secundária padrão, com fundo de cartão, Contorno de Campo e Faixa no hover.
 - **Destructive:** fundo vermelho suave e texto vermelho nas ações que ainda pedem confirmação. Vermelho cheio (`destructive-solid`) só no passo que executa: o botão que confirma na janela (`confirmAction` com `destructive`) e o final de um assistente ("Desligar").
 - **Focus:** anel de 2px no Violeta do Manual com afastamento de 1px. No clique, afunda 1px.
+
+- **Pé do formulário** (`FormFooter`): à direita, Cancelar e a ação principal por último, as duas em `lg`; à esquerda, a exclusão ou a situação. Em formulário longo, preso ao pé da tela.
+- **Verbos:** "Excluir" para registros, "Remover" para vínculos e acessos, "Limpar" para marcas e filtros. "Apagar" não aparece em botão.
 
 ### Chips / Badges
 - **Style:** pílula de 20px. Nas tabelas, a "pílula de situação" tem 13px em medium.
@@ -253,6 +262,9 @@ O sistema é plano em repouso. A profundidade vem de bordas de 1px na Linha de P
 - **Shadow Strategy:** nenhuma (veja Elevation & Depth).
 - **Border:** 1px na Linha de Pauta.
 - **Internal Padding:** cabeçalho de 16 × 10px com título de 16px, descrição de 13px e ações à direita; corpo de 12px.
+
+### Resumo em números
+Uma faixa só (`StatStrip` com `Stat`), com os indicadores separados por fios, igual em todas as abas; nunca um cartão por número.
 
 ### Inputs / Fields
 - **Style:** 28px, borda no Contorno de Campo, raio de 8px, fundo de cartão e texto de 13px (16px abaixo de `md` e no toque).

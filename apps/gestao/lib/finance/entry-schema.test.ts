@@ -63,6 +63,9 @@ describe("toRpcSplits", () => {
       items: [],
     });
   });
+  it("leva o id do rateio já gravado", () => {
+    expect(toRpcSplits([{ ...base.splits[1], id }])[0]).toMatchObject({ id });
+  });
   it("linhas de dívida vão depois, como kind divida", () => {
     const rpc = toRpcSplits(base.splits, [
       { debtId: null, categoryId: id, description: "Lenço", associateId: id, amountCents: 2000 },

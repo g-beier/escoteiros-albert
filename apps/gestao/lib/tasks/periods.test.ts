@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addMonths, fromToday, longDates, monthRange, monthsLabel, saturdays, shortRange } from "@/lib/tasks/dates";
-import { joinPt, originsLabel, parseOrigins, sectionFill, serviceResolver } from "@/lib/tasks/labels";
+import { joinPt, originNameIssue, originsLabel, parseOrigins, sectionFill, serviceResolver } from "@/lib/tasks/labels";
 import { AREA_COLOR_FILL, type TaskCheck, type TaskPlan, type TaskRow } from "@/lib/tasks/model";
 import { cellText, monthBlocks, monthCard, monthsWithActions } from "@/lib/tasks/monthly";
 import {
@@ -25,6 +25,7 @@ const base = {
   eventStartsOn: null as string | null,
   eventEndsOn: null as string | null,
   planYear: 2027,
+  planStatus: "rascunho" as const,
 };
 const check = (c: Partial<TaskCheck>): TaskCheck => ({
   taskId: "t1",
@@ -87,11 +88,27 @@ describe("rótulos", () => {
       { kind: "indicador", code: "069" },
       { kind: "indicador", code: "070" },
       { kind: "indicador", code: "071" },
-      { kind: "calendario" },
-      { kind: "documento", label: "Doc01" },
+      { kind: "outra", name: "calendário" },
+      { kind: "outra", name: "Doc01" },
       { kind: "indicador", code: "059" },
     ]);
-    expect(originsLabel(origins)).toBe("(069-070-071-059) · (calendário) · Doc01");
+    expect(
+      originsLabel([
+        { kind: "outra", name: "Calendário" },
+        { kind: "indicador", code: "069", merged: ["070", "071"] },
+        { kind: "indicador", code: "059" },
+      ]),
+    ).toBe("(069-070-071) · (059) · Calendário");
+  });
+  it("vírgula e hífen só separam indicadores: o nome da origem fica inteiro", () => {
+    expect(parseOrigins("Assembleia, 2ª reunião; Pré-Indaba; 59, 60")).toEqual([
+      { kind: "outra", name: "Assembleia, 2ª reunião" },
+      { kind: "outra", name: "Pré-Indaba" },
+      { kind: "indicador", code: "059" },
+      { kind: "indicador", code: "060" },
+    ]);
+    expect(originNameIssue("Assembleia")).toBeNull();
+    for (const name of ["059", "g1", "Um; dois", "(outros)"]) expect(originNameIssue(name)).not.toBeNull();
   });
 });
 
@@ -342,7 +359,7 @@ describe("acompanhamento mensal", () => {
 
   it("reúne ações do plano do ano e da transição no mesmo mês civil", () => {
     const plans: TaskPlan[] = [
-      { ...plan, id: "plan", title: "Plano 2027", status: "em_execucao", notes: null },
+      { ...plan, id: "plan", title: "Plano 2027", status: "aprovado", notes: null },
       { ...plan, id: "next", year: 2028, startsOn: "2027-12-01", title: "Plano 2028", status: "rascunho", notes: null },
     ];
     const tasks: TaskRow[] = [
@@ -592,5 +609,52 @@ describe("mês padrão", () => {
     expect(defaultMonth(plan, "2026-10-05")).toBe("2026-11-01");
     expect(defaultMonth(plan, "2027-03-05")).toBe("2027-03-01");
     expect(defaultMonth(plan, "2028-01-05")).toBe("2027-12-01");
+  });
+});
+
+describe("cancelada", () => {
+  const months = monthRange("2026-11-01", "2027-12-01");
+  const shown = (task: Parameters<typeof visibleIn>[0]) =>
+    months.filter((month) => visibleIn(task, month, new Map(), plan)).map((month) => Number(month.slice(5, 7)));
+  const single = { ...base, kind: "mes", cadence: "unica", dueKind: "mes", dueOn: "2027-03-31" } as const;
+
+  it("sai das pendências: sem atraso, sem meses a marcar", () => {
+    expect(taskState(single, new Map(), plan, today)).toBe("atrasada");
+    const cancelled = { ...single, outcome: "cancelada", outcomeOn: "2027-02-10" } as const;
+    expect(taskState(cancelled, new Map(), plan, today)).toBe("cancelada");
+    const grid = taskGrid(cancelled, "2027-12-01", new Map(), plan, today);
+    expect(grid.cells.flat().some((cell) => cell.late)).toBe(false);
+    const continuous = { ...base, kind: "continua", cadence: "continua", months: [1, 2, 3, 4, 5, 6] } as const;
+    const list = { ...continuous, months: [...continuous.months] };
+    expect(missingMonths(list, new Map(), plan, today).length).toBeGreaterThan(0);
+    expect(missingMonths({ ...list, outcome: "cancelada", outcomeOn: "2027-03-10" }, new Map(), plan, today)).toEqual(
+      [],
+    );
+  });
+
+  it("fica no mês dela e não passa adiante", () => {
+    expect(shown(single)).toContain(12);
+    expect(shown({ ...single, outcome: "cancelada", outcomeOn: "2027-02-10" })).toEqual([3]);
+    // cancelada depois do prazo: aparece até o mês em que isso foi decidido
+    expect(shown({ ...single, outcome: "cancelada", outcomeOn: "2027-05-02" })).toEqual([3, 4, 5]);
+  });
+
+  it("contínua: até o mês do cancelamento", () => {
+    const task = { ...base, kind: "continua", cadence: "continua", months: [2, 3, 4, 5, 6] } as const;
+    expect(shown({ ...task, months: [...task.months], outcome: "cancelada", outcomeOn: "2027-04-20" })).toEqual([
+      2, 3, 4,
+    ]);
+  });
+
+  it("a ação de um evento segue o evento", () => {
+    const task = {
+      ...base,
+      kind: "evento",
+      cadence: "mensal",
+      startsOn: "2027-02-01",
+      eventStartsOn: "2027-04-10",
+    } as const;
+    expect(taskState({ ...task, eventOutcome: "cancelado" }, new Map(), plan, today)).toBe("cancelada");
+    expect(taskState({ ...task, eventOutcome: "realizado" }, new Map(), plan, today)).not.toBe("cancelada");
   });
 });

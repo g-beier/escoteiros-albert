@@ -232,8 +232,9 @@ resource blobService 'Microsoft.Storage/storageAccounts/blobServices@2024-01-01'
   parent: storage
   name: 'default'
   properties: {
-    deleteRetentionPolicy: { enabled: true, days: 7 }
-    containerDeleteRetentionPolicy: { enabled: true, days: 7 }
+    // O backup do Postgres não leva os arquivos: esta é a única volta de um anexo apagado por engano.
+    deleteRetentionPolicy: { enabled: true, days: 90 }
+    containerDeleteRetentionPolicy: { enabled: true, days: 90 }
     cors: {
       corsRules: [
         {

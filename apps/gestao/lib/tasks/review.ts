@@ -11,6 +11,7 @@ import {
   type TaskCheck,
   type TaskRow,
 } from "@/lib/tasks/model";
+import { closedAs } from "@/lib/tasks/periods";
 
 /** Marca prevista cuja data passou: pede "aconteceu?". No próprio dia já dá para confirmar, mas ainda não cobra. */
 export function checkToConfirm(check: Pick<TaskCheck, "planned" | "doneOn"> | null | undefined, today: string) {
@@ -52,7 +53,10 @@ export function reviewQueue(input: {
   /** Quem revisa as Ações vê tudo; os outros veem só o que é deles para confirmar. */
   canReview: boolean;
 }) {
-  const { tasks, events, checks, today, commemorative, sectionName, canReview } = input;
+  const { checks, today, commemorative, sectionName, canReview } = input;
+  // ano encerrado não muda mais: nada a revisar nem a confirmar nele
+  const tasks = input.tasks.filter((t) => t.planStatus !== "encerrado");
+  const events = input.events.filter((e) => e.planStatus !== "encerrado");
   const taskById = new Map(tasks.map((t) => [t.id, t]));
   const mineEvent = new Set(tasks.filter((t) => t.mine && t.kind === "evento" && t.eventId).map((t) => t.eventId!));
   const checkDetail = (c: TaskCheck, task: TaskRow) => {
@@ -109,7 +113,10 @@ export function reviewQueue(input: {
     .filter((e) => eventToConfirm(e, today, commemorative) && (canReview || mineEvent.has(e.id)))
     .map((e) => ({ event: e, detail: eventDetail(e) }));
   const confirmChecks = checks
-    .filter((c) => checkToConfirm(c, today) && (canReview || taskById.get(c.taskId)?.mine))
+    .filter((c) => {
+      const task = taskById.get(c.taskId);
+      return task && !closedAs(task) && checkToConfirm(c, today) && (canReview || task.mine);
+    })
     .flatMap((c) => checkItem(c) ?? []);
   return { toReview, confirmEvents, confirmChecks };
 }

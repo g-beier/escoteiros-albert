@@ -19,12 +19,14 @@ import { Button, buttonVariants } from "@geas/ui/components/button";
 import { Link } from "@geas/ui/components/link";
 import { Popover, PopoverContent, PopoverTitle } from "@geas/ui/components/popover";
 import { cn } from "@geas/ui/lib/utils";
-import { loadTrackingCard } from "@/app/(acoes)/acoes/actions";
+import { loadTrackingCards } from "@/app/(acoes)/acoes/actions";
 import { EventDialog } from "@/components/tasks/event-dialog";
+import { useEventCancel } from "@/components/tasks/task-moves";
 import type { TaskFormContext } from "@/components/tasks/task-dialog";
-import { TimelineTrackingButton } from "@/components/tasks/timeline-tracking";
+import { TrackingButton } from "@/components/tasks/tracking-dialog";
 import { dayMonth, fromToday, longDates, longDay } from "@/lib/tasks/dates";
 import { holidaySaturdays } from "@/lib/tasks/holidays";
+import { commentsLabel } from "@/lib/tasks/comments";
 import { eventDatesLabel, joinPt } from "@/lib/tasks/labels";
 import { PART_MODE_LABELS, pendingLabel, personShortName, type EventRow, type TaskRow } from "@/lib/tasks/model";
 import type { TimelineItem } from "@/lib/tasks/timeline";
@@ -52,12 +54,15 @@ export function TimelineCards({
   context,
   year,
   editableIds,
+  canCancel,
   children,
 }: {
   context: TaskFormContext;
   year: number;
   /** Eventos que quem vê pode editar. */
   editableIds: string[];
+  /** Pode cancelar eventos do ano, e desfazer (`canCancelEvent`). */
+  canCancel: boolean;
   children: ReactNode;
 }) {
   const root = useRef<HTMLDivElement>(null);
@@ -121,13 +126,13 @@ export function TimelineCards({
     // a página não leva as ações inteiras: pede a do evento, que o mesmo diálogo edita
     const taskId = item.prepTaskId;
     startEdit(async () => {
-      const result = await loadTrackingCard(taskId);
-      if (!result.card) {
+      const result = await loadTrackingCards({ taskId });
+      if (!result.cards) {
         toast.error(result.error ?? "Não foi possível abrir o evento. Tente de novo.");
         return;
       }
       close();
-      setEditing({ event, task: result.card.card.task });
+      setEditing({ event, task: result.cards[0]!.card.task });
     });
   };
 
@@ -176,6 +181,7 @@ export function TimelineCards({
               returnFocus={() => trigger.current as HTMLButtonElement | null}
               onEdit={editable.has(shown.item.eventId) ? () => edit(shown.item) : undefined}
               editPending={loadingEdit}
+              canRestore={canCancel && shown.item.cancelled}
             />
           )}
         </PopoverContent>
@@ -221,6 +227,7 @@ function CardBody({
   returnFocus,
   onEdit,
   editPending,
+  canRestore,
 }: {
   item: TimelineItem;
   context: TaskFormContext;
@@ -229,7 +236,9 @@ function CardBody({
   returnFocus: () => HTMLButtonElement | null;
   onEdit?: () => void;
   editPending: boolean;
+  canRestore: boolean;
 }) {
+  const { restore, pending: restoring } = useEventCancel(close);
   const { areas, adults, today } = context;
   // a definir: só o campo em vermelho
   const pending = (field: TimelineItem["pending"][number]) => item.pending.includes(field);
@@ -250,6 +259,7 @@ function CardBody({
     year,
   );
   const saturdays = item.holiday ? holidaySaturdays(item) : [];
+  const actions = item.linkedActions.length + (item.prepTaskId ? 1 : 0);
   const closed = item.registrationUntil && today && item.registrationUntil < today;
   const rows = [
     item.parts.length > 0 && (
@@ -313,6 +323,13 @@ function CardBody({
         <span className="num">{item.origin}</span>
       </Row>
     ),
+    item.linkedActions.length > 0 && (
+      <Row key="linked" label={item.linkedActions.length > 1 ? "Ações vinculadas" : "Ação vinculada"}>
+        {item.linkedActions.map((title, index) => (
+          <span key={index}>{title}</span>
+        ))}
+      </Row>
+    ),
     item.holiday && (
       <Row key="holiday" label="Feriado">
         {saturdays.length === 0
@@ -333,7 +350,12 @@ function CardBody({
           className={cn("mt-1 size-3.5 rounded-sm", !item.painted && "border border-input")}
           style={{ background: item.painted ? item.fill : undefined }}
         />
-        <PopoverTitle className="text-base leading-snug font-semibold text-balance wrap-anywhere">
+        <PopoverTitle
+          className={cn(
+            "text-base leading-snug font-semibold text-balance wrap-anywhere",
+            item.cancelled && "text-muted-foreground line-through",
+          )}
+        >
           {item.title}
         </PopoverTitle>
         <Button variant="ghost" size="icon" className="-mt-0.5" aria-label="Fechar" onClick={close}>
@@ -345,22 +367,31 @@ function CardBody({
         </p>
         <p className="col-start-2 m-0 text-muted-foreground">
           {item.organizer}
-          {today && ` · ${fromToday(today, item.startsOn, last)}`}
+          {today && !item.cancelled && ` · ${fromToday(today, item.startsOn, last)}`}
         </p>
       </div>
       {rows.length > 0 && (
         <dl className="m-0 grid grid-cols-[6rem_minmax(0,1fr)] gap-x-3 gap-y-2 border-t px-4 py-3">{rows}</dl>
       )}
       <div className="flex flex-wrap items-center gap-2 border-t px-4 py-3">
-        {item.prepTaskId && (
-          <TimelineTrackingButton
-            taskId={item.prepTaskId}
-            returnFocus={returnFocus}
-            onOpen={close}
-            className={buttonVariants()}
-          >
-            Acompanhar ação
-          </TimelineTrackingButton>
+        {actions > 0 && (
+          <TrackingButton eventId={item.eventId} returnFocus={returnFocus} onOpen={close} className={buttonVariants()}>
+            {actions > 1 ? `Acompanhar ${actions} ações` : "Acompanhar ação"}
+          </TrackingButton>
+        )}
+        <TrackingButton
+          eventId={item.eventId}
+          comments
+          returnFocus={returnFocus}
+          onOpen={close}
+          className={buttonVariants({ variant: "outline" })}
+        >
+          {item.comments ? commentsLabel(item.comments) : "Comentar"}
+        </TrackingButton>
+        {canRestore && (
+          <Button variant="outline" disabled={restoring} onClick={() => restore(item.eventId)}>
+            Desfazer o cancelamento
+          </Button>
         )}
         {onEdit && (
           <Button

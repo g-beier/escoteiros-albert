@@ -10,7 +10,9 @@ import { Textarea } from "@geas/ui/components/textarea";
 import { saveTask } from "@/app/(acoes)/acoes/actions";
 import { ActionDialog } from "@/components/shell/action-dialog";
 import { KindChoice } from "@/components/tasks/kind-choice";
+import { OriginField, type OriginChoices } from "@/components/tasks/origin-field";
 import { StagesEditor } from "@/components/tasks/stages-editor";
+import { TaskTitleField } from "@/components/tasks/task-title-field";
 import {
   adultOption,
   CheckList,
@@ -18,12 +20,14 @@ import {
   MultiPicker,
   PendingToggle,
   responsibleOptions,
+  ReviewedToggle,
 } from "@/components/tasks/fields";
+import type { formAccess } from "@/lib/tasks/access";
 import { addMonths, monthName, monthOf } from "@/lib/tasks/dates";
 import {
   eventDatesLabel,
   eventThemeLabel,
-  originsInput,
+  parseOrigins,
   scouterBranches,
   shortTitle,
   taskFill,
@@ -63,9 +67,11 @@ export type TaskFormContext = {
   today: string;
   /** Supersábado de cada mês do plano ("2027-02-01" → "2027-02-20"). */
   superSaturdays?: Record<string, string>;
-  /** Quem planeja: marca o supersábado do mês pelo diálogo do evento. */
-  canManagePlan?: boolean;
-};
+  /** O que o campo Origem oferece. */
+  origins: OriginChoices;
+  /** Origem já preenchida no cadastro novo (o indicador do Plano de Grupo). */
+  defaultOrigins?: string;
+} & ReturnType<typeof formAccess>;
 
 /** Tipos que uma ação muda entre si ao editar (o evento é a ação do evento: se edita no próprio evento). */
 export const TASK_ONLY_KINDS = ["mes", "sem_data", "continua"] as const satisfies readonly TaskKind[];
@@ -150,15 +156,13 @@ export function TaskFields({
       {kind === "mes" && <input type="hidden" name="color" value={color} />}
 
       <Field id={id("title")} name="title" label="Descrição da ação" required className="sm:col-span-2">
-        <Input
+        <TaskTitleField
           id={id("title")}
           name="title"
           data-autofocus
           defaultValue={task?.title}
           className="placeholder:text-muted-foreground/85"
           placeholder={TITLE_EXAMPLE[kind]}
-          maxLength={160}
-          required
         />
       </Field>
 
@@ -339,20 +343,12 @@ export function TaskFields({
         </Field>
       )}
 
-      <Field
+      <OriginField
         id={id("origins")}
-        name="origins"
-        label="Origem"
-        hint="Indicador (059), calendário, documento (Doc01) ou outros."
+        choices={context.origins}
+        value={task ? task.origins : parseOrigins(context.defaultOrigins ?? "")}
         className="sm:col-span-2"
-      >
-        <Input
-          id={id("origins")}
-          name="origins"
-          defaultValue={task ? originsInput(task.origins) : ""}
-          placeholder="Ex.: 059; calendário"
-        />
-      </Field>
+      />
 
       <div className="sm:col-span-2">
         <Button type="button" variant="ghost" size="sm" onClick={() => setMore((v) => !v)} aria-expanded={more}>
@@ -457,6 +453,7 @@ export function TaskDialog({
       hidden={{}}
       validate={taskIssues}
       marksRequired
+      footerStart={context.canReview && task.toReview && <ReviewedToggle />}
     >
       {kinds.length > 1 && (
         <KindChoice value={kind} onValueChange={setKind} kinds={kinds} idPrefix={`task-${task.id}`} />

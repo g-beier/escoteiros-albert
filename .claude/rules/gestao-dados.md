@@ -42,12 +42,19 @@ Infrastructure, roles and Azure runbook: `apps/gestao/db/README.md`.
 ## Error messages
 
 - SQL never carries user-facing text: `raise exception 'chave'`, or `raise exception '%', public.err('chave', jsonb_build_array(a, b))`. The text lives in `lib/db-errors.json` (`{1}`, `{2}`); a new key goes in both (a test checks). pgTAP asserts keys, not text. Error text stored as data is a key too.
+- What Postgres itself writes (English, table and constraint names) goes to the log; `dbErrorText` answers with a general sentence by SQLSTATE. Text saved or nested in another message goes through `savedErrorText`.
+- Only `InputError` and `DataError` carry text for people, so a `DataError` never names a function, a variable or a setting. Anything else: `actionError(error)` in actions, `errorText(error)` in reads, never `error.message` (`lib/error-leaks.test.ts`). `runAction` catches unexpected errors too, so the form keeps what was typed.
+- zod without a message of its own answers in English: read issues with `firstIssue`/`zodFailure`/`zodInputError`, never `issues[0].message`.
 
 ## Schema
 
 - `db/init/` = `roles.sql` + `schema.sql` (the complete current schema); no migration system. A change edits `schema.sql` **and** adds `db/changes/AAAA-MM-DD-N-assunto.sql`: idempotent, own begin/commit, applied in name order (local `psql -f`; Azure `node scripts/maintenance.mjs apply <file>` over SSH, by the user). `db:init` works only on an empty database.
 - Numbers in parentheses in old notes and comments (049, 065…) are historical feature tags, not files.
 - SQL tests in `db/tests/*.sql` run in a rolled-back transaction; pgTAP lives in schema `extensions`, only in local/CI.
+
+## Fuso horário das conexões
+
+- Garantias: `scripts/db.mjs init` faz `alter database … set timezone to 'America/Sao_Paulo'` (idempotente, roda também em banco já inicializado), `lib/server/pg/client.ts` manda `TimeZone` em toda conexão do app, `psql` dos e2e (`e2e/support/db.ts`) e `pg_prove` (`db.mjs test`) passam `PGOPTIONS=-c timezone=America/Sao_Paulo`.
 
 ## Tests must pass on any day
 

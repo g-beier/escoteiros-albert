@@ -13,7 +13,7 @@ export function confirmRemoveSession({ linked, label, date }: Removable) {
   const what = `${label ? `${label} · ` : ""}${date}`;
   return confirmAction({
     title: linked ? `Retirar evento da frequência?` : `Excluir lançamento?`,
-    description: `${what}. As marcas de frequência e as previsões da linha serão apagadas.${linked ? " O evento continua no Ações." : ""}`,
+    description: `${what}. As marcas de frequência e as previsões da linha serão excluídas.${linked ? " O evento continua no Ações." : ""}`,
     confirmLabel: linked ? "Retirar" : "Excluir",
     destructive: true,
   });

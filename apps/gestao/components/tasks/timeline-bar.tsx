@@ -40,7 +40,8 @@ export function TimelineBar({
   const block = cn(
     // os vãos entre os blocos deixam o clique passar para o que estiver embaixo
     "pointer-events-auto absolute inset-y-0 truncate rounded-md px-1.5 leading-7 group-hover/bar:brightness-95",
-    item.painted ? "font-semibold" : "font-medium",
+    item.painted && !item.cancelled ? "font-semibold" : "font-medium",
+    item.cancelled && "text-muted-foreground",
     item.struck && "line-through",
   );
   const week = (column: number, joined = false): CSSProperties => ({
@@ -101,7 +102,8 @@ export function TimelineBar({
         style={{ ...week(item.start, item.hasPrep), background: item.painted ? item.fill : undefined }}
       >
         <EventDays pending={pendingDate}>{item.days}</EventDays> –{" "}
-        <span className="group-hover/bar:underline">{item.name}</span>
+        <span className={cn(!item.struck && "group-hover/bar:underline")}>{item.name}</span>
+        {item.cancelled && <span className="sr-only"> (cancelado)</span>}
       </span>
       {item.partSpans.map((part) => (
         <span
@@ -118,7 +120,7 @@ export function TimelineBar({
           className={block}
           style={{ ...week(alt.start), background: item.painted ? fadedFill(item.fill) : undefined }}
         >
-          <EventDays pending>{alt.days}</EventDays>
+          <EventDays pending={!item.cancelled}>{alt.days}</EventDays>
         </span>
       ))}
       {/* foco: por dentro, no contorno exato da faixa com o bloco */}

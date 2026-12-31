@@ -2,12 +2,14 @@ import type { ReactNode } from "react";
 import { PageBody, PageHeader } from "@geas/ui";
 import { AttentionLink } from "@geas/ui/components/attention-link";
 import { IconAlertTriangle } from "@tabler/icons-react";
+import { ClearParams } from "@/components/shell/clear-params";
 import { SetupNeeded } from "@/components/shell/setup-needed";
 import { AppHeader } from "@/components/tasks/app-header";
 import { EventFilters } from "@/components/tasks/event-filters";
 import { EventsTable, type EventLine } from "@/components/tasks/events-table";
 import { NewTaskButton } from "@/components/tasks/new-task-button";
 import { NoPlan } from "@/components/tasks/no-plan";
+import { TrackingDialog } from "@/components/tasks/tracking-dialog";
 import { PlanSelect } from "@/components/tasks/plan-select";
 import { isIsoDate } from "@/lib/finance/export/period";
 import { pageSession } from "@/lib/server/session";
@@ -16,7 +18,9 @@ import * as tasksData from "@/lib/server/tasks/tasks";
 import { taskPendingFields, type EventRow, type TaskRow } from "@/lib/tasks/model";
 import { searchTerms } from "@/lib/inventory/search";
 import { eventMatches } from "@/lib/tasks/search";
-import { canEditEvent, canEditTask } from "@/lib/tasks/access";
+import { canCancelEvent, canEditEvent, canEditTask, formAccess, lockedYearNote } from "@/lib/tasks/access";
+
+export const metadata = { title: "Eventos" };
 
 /**
  * Eventos do Programa de Grupo numa lista só, por data: os do grupo e os de outros órgãos (Distrito, Região, Nacional,
@@ -32,6 +36,7 @@ export default async function EventsPage({
     de?: string;
     ate?: string;
     definir?: string;
+    conversa?: string;
   }>;
 }) {
   const search = await searchParams;
@@ -51,7 +56,12 @@ export default async function EventsPage({
     <PageHeader
       title="Eventos"
       crumbs={[{ label: "Ações", href: "/acoes" }, { label: "Eventos" }]}
-      description="Eventos do grupo e de outros órgãos, em ordem de data."
+      description={[
+        "Eventos do grupo e de outros órgãos, em ordem de data.",
+        ctx.plan && lockedYearNote(member, ctx.plan),
+      ]
+        .filter(Boolean)
+        .join(" ")}
       actions={
         <>
           <PlanSelect plans={ctx.plans} current={ctx.plan?.year ?? null} href={yearHref} />
@@ -97,6 +107,7 @@ export default async function EventsPage({
   // (responsável, data): o mesmo critério da lista de Ações, que herda os campos do evento
   const trackingOf = (event: EventRow) => (tasksByEvent.get(event.id) ?? []).find((t) => t.kind === "evento");
   const isPending = (event: EventRow) => {
+    if (event.outcome === "cancelado") return false;
     const task = trackingOf(event);
     return task ? taskPendingFields(task).size > 0 : event.pendingFields.length > 0;
   };
@@ -123,7 +134,8 @@ export default async function EventsPage({
           .filter((t) => t.id !== task?.id)
           .map((t) => ({ id: t.id, title: t.title, canDelete: canDeleteAction(t) })),
         past: (e.endsOn ?? e.startsOn) < ctx.today && !commemorative.has(e.organizerId),
-        canEdit: canEditEvent(member, { mine: linked.some((t) => t.mine), createdBy: e.createdBy }),
+        canEdit: canEditEvent(member, { ...e, mine: linked.some((t) => t.mine) }),
+        canCancel: canCancelEvent(member, e.planStatus),
         canDeleteTracking: Boolean(task && canDeleteAction(task)),
       };
     });
@@ -136,14 +148,15 @@ export default async function EventsPage({
     organizers: ctx.organizers,
     today: ctx.today,
     superSaturdays: ctx.superSaturdays,
-    canManagePlan: member.can("acoes:planejar"),
+    origins: ctx.origins,
+    ...formAccess(member, ctx.plan.status),
   };
   return (
     <div className="shell">
       <AppHeader current="/acoes/eventos" member={member} />
       <PageBody>
         {headerWith(
-          member.can("acoes:criar") && <NewTaskButton context={context} defaultKind="evento" />,
+          <NewTaskButton context={context} defaultKind="evento" />,
           <EventFilters
             key={ctx.plan.year}
             organizers={ctx.organizers}
@@ -165,14 +178,23 @@ export default async function EventsPage({
             }
           />,
         )}
-        <EventsTable
-          events={rows}
+        <TrackingDialog
           context={context}
-          organizers={ctx.organizers}
-          canCreate={member.can("acoes:criar")}
-          showRegistration={rows.some((e) => e.registrationUntil)}
-          filtered={filtered}
-        />
+          userId={member.user.id}
+          initialEventId={ctx.events.find((event) => event.id === search.conversa)?.id}
+        >
+          {search.conversa && <ClearParams names={["conversa"]} />}
+          <EventsTable
+            events={rows}
+            context={context}
+            organizers={ctx.organizers}
+            canCreate={context.creates.includes("evento")}
+            canFlag={member.can("acoes:criar") && ctx.plan?.status !== "encerrado"}
+            canReview={member.can("acoes:revisar-acoes")}
+            showRegistration={rows.some((e) => e.registrationUntil)}
+            filtered={filtered}
+          />
+        </TrackingDialog>
       </PageBody>
     </div>
   );

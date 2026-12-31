@@ -79,6 +79,7 @@ test("gestor: divisões, família, material por quantidade com lote, transferên
   await page.getByRole("button", { name: "Cadastrar material" }).click();
   await expect(page).toHaveURL(/\/inventario\/materiais\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { name: lotMaterial })).toBeVisible();
+  await expect(page).toHaveTitle(`${lotMaterial} · GEAS Inventário`);
   await expect(lotRow(page, root)).toContainText("R$ 1.234,56");
   await page.getByRole("button", { name: `Editar lote em ${root}` }).click();
   await expect(page.getByRole("dialog", { name: "Editar dados de entrada" })).toBeVisible();

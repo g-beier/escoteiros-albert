@@ -11,6 +11,7 @@ import {
   type EventPendingField,
   type EventRow,
   type EventOutcome,
+  type PlanStatus,
 } from "@/lib/tasks/model";
 
 // Eventos (do grupo e de outros órgãos) (032).
@@ -19,6 +20,7 @@ type Raw = {
   id: string;
   plan_id: string;
   plan_year: number;
+  plan_status: PlanStatus;
   organizer_id: string;
   organizer_name: string;
   organizer_short: string | null;
@@ -44,6 +46,7 @@ type Raw = {
   outcome: EventOutcome | null;
   color: string | null;
   holiday: boolean;
+  comments: number;
 };
 
 export type PartRow = { mode: string; starts_on: string; ends_on: string | null; location: string };
@@ -57,6 +60,7 @@ const toEvent = (e: Raw): EventRow => ({
   id: e.id,
   planId: e.plan_id,
   planYear: Number(e.plan_year),
+  planStatus: e.plan_status,
   organizerId: e.organizer_id,
   organizerName: e.organizer_name,
   organizerShort: e.organizer_short,
@@ -82,6 +86,7 @@ const toEvent = (e: Raw): EventRow => ({
   outcome: e.outcome,
   color: isFillColor(e.color) ? e.color : null,
   holiday: e.holiday,
+  comments: Number(e.comments),
 });
 
 export async function list(
@@ -161,6 +166,15 @@ export async function save(db: Db, groupId: string, e: EventInput, pending: Even
 export const remove = (db: Db, id: string, deleteTaskIds: string[] = []) =>
   rpc(db, "task_event_delete", { p_event_id: id, p_delete_task_ids: deleteTaskIds });
 
+/** Cópias do evento, uma por data, todas ou nenhuma. Devolve quantas criou. */
+export async function duplicate(db: Db, id: string, copies: { startsOn: string; pending: boolean }[]) {
+  const created = await rpc(db, "task_event_duplicate", {
+    p_event_id: id,
+    p_copies: copies.map((copy) => ({ starts_on: copy.startsOn, date_pending: copy.pending })),
+  });
+  return created.length;
+}
+
 /** Datas alternativas de um evento (substitui a lista; vazia = só a data do evento). */
 export const setAlternatives = (db: Db, id: string, dates: DateOption[]) =>
   rpc(db, "task_event_alternatives_set", {
@@ -194,6 +208,9 @@ export async function holidays(db: Db, groupId: string, from: string, to: string
   );
   return list.map((h) => ({ title: h.title, startsOn: h.starts_on, endsOn: h.ends_on }));
 }
+
+/** Sinaliza o evento para alguém revisar. */
+export const flagReview = (db: Db, eventId: string) => rpc(db, "task_event_flag_review", { p_event_id: eventId });
 
 /** Realização do evento depois da data (050): realizado, cancelado ou de volta a previsto. */
 export async function setOutcome(db: Db, eventId: string, outcome: EventOutcome | null) {

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { errorResponse } from "@/lib/finance/export/route-helpers";
+import { errorResponse } from "@/lib/server/error-response";
 import * as receipts from "@/lib/server/finance/receipts";
 import { permissionOrError } from "@/lib/server/session";
 

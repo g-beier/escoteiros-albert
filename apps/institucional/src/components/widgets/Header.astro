@@ -3,11 +3,9 @@ import { Icon } from 'astro-icon/components';
 import Logo from '~/components/ui/Logo.astro';
 import ToggleTheme from '~/components/common/ToggleTheme.astro';
 import ToggleMenu from '~/components/common/ToggleMenu.astro';
-import Button from '~/components/ui/Button.astro';
 
 import { getHomePermalink } from '~/utils/permalinks';
 import { trimSlash, getAsset } from '~/utils/permalinks';
-import type { CallToAction } from '~/types';
 import SocialLink from '../ui/SocialLink.astro';
 
 interface Link {
@@ -16,8 +14,6 @@ interface Link {
   ariaLabel?: string;
   icon?: string;
 }
-
-type ActionLink = CallToAction;
 
 interface MenuLink extends Link {
   links?: Array<MenuLink>;
@@ -31,7 +27,8 @@ export interface Props {
   id?: string;
   links?: Array<MenuLink>;
   socialLinks?: Array<IconLink>;
-  actions?: Array<ActionLink>;
+  /** Acessos de quem já é do grupo: texto pequeno, sem botão. */
+  quietLinks?: Array<Link>;
   isSticky?: boolean;
   isDark?: boolean;
   isFullWidth?: boolean;
@@ -45,7 +42,7 @@ const {
   id = 'header',
   links = [],
   socialLinks = [],
-  actions = [],
+  quietLinks = [],
   isSticky = false,
   isFullWidth = false,
   showToggleTheme = false,
@@ -135,11 +132,9 @@ const currentPath = `/${trimSlash(new URL(Astro.url).pathname)}`;
           ))
         }
         {
-          /* no celular a ação entra na lista do menu: a barra de baixo fica atrás do aviso de cookies */
-          actions.map(({ text, href, icon }) => (
-            <li class="lg:hidden">
-              <a class="hover:text-link flex items-center gap-2 px-4 py-3" href={href}>
-                {icon && <Icon name={icon} class="h-5 w-5" />}
+          quietLinks.map(({ text, href }) => (
+            <li class="mt-4 lg:hidden">
+              <a class="text-muted hover:text-link block px-4 py-3 text-base font-normal" href={href}>
                 {text}
               </a>
             </li>
@@ -178,18 +173,14 @@ const currentPath = `/${trimSlash(new URL(Astro.url).pathname)}`;
           }
         </div>
         {
-          actions?.length ? (
-            <span class="ml-4 hidden lg:inline rtl:mr-4 rtl:ml-0">
-              {actions.map((btnProps) => (
-                <Button
-                  {...btnProps}
-                  class="ml-2 w-auto px-5 py-2.5 text-sm font-semibold whitespace-nowrap shadow-none"
-                />
-              ))}
-            </span>
-          ) : (
-            ''
-          )
+          quietLinks.map(({ text, href }) => (
+            <a
+              class="text-muted hover:text-link ml-4 hidden py-2 text-xs whitespace-nowrap underline-offset-4 hover:underline lg:inline"
+              href={href}
+            >
+              {text}
+            </a>
+          ))
         }
       </div>
     </div>

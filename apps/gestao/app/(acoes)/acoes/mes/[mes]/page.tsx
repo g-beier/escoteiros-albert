@@ -21,10 +21,11 @@ import * as tasksData from "@/lib/server/tasks/tasks";
 import { trainingMonth } from "@/lib/server/tasks/training";
 import { pageSession } from "@/lib/server/session";
 import { monthSlug, monthTitle, parseMonthSlug } from "@/lib/tasks/dates";
-import type { TaskRow } from "@/lib/tasks/model";
 import { monthBlocks, monthsWithActions, trainingGroup } from "@/lib/tasks/monthly";
-import { canEditTask, canMarkTask } from "@/lib/tasks/access";
+import { cardAccess, formAccess, lockedYearNote } from "@/lib/tasks/access";
 import { MONTH_GROUPING } from "@/lib/view-cookies";
+
+export const metadata = { title: "Acompanhamento" };
 
 type Search = { ano?: string; minhas?: string; agrupar?: string; q?: string };
 
@@ -83,8 +84,6 @@ export default async function MonthPage({
   // por responsável é o padrão (como o Doc 04); vale o da URL (um link), senão o último escolhido no aparelho
   const byResponsible = (search.agrupar ?? (await cookies()).get(MONTH_GROUPING.name)?.value) !== "tipo";
   const sectionName = new Map(ctx.sections.map((s) => [s.id, s.name]));
-  const canMark = (task: TaskRow) => canMarkTask(member, task);
-  const canEdit = (task: TaskRow) => canEditTask(member, task);
   const blocks: BoardBlock[] = monthBlocks({
     tasks: filtered ?? allTasks,
     checks,
@@ -105,7 +104,11 @@ export default async function MonthPage({
     label: block.label,
     pinned: block.pinned,
     byResponsible: block.byResponsible,
-    cards: block.cards.map((card) => ({ ...card, canMark: canMark(card.task), canEdit: canEdit(card.task) })),
+    cards: block.cards.map((card) => ({
+      ...card,
+      ...cardAccess(member, card.task),
+      questions: ctx.questions(card.task.origins, card.task.planYear),
+    })),
   }));
 
   const query = (changes: Record<string, string | null>) => {
@@ -138,7 +141,8 @@ export default async function MonthPage({
     organizers: ctx.organizers,
     today: ctx.today,
     superSaturdays: ctx.superSaturdays,
-    canManagePlan: member.can("acoes:planejar"),
+    origins: ctx.origins,
+    ...formAccess(member, plan.status),
   };
 
   return (
@@ -158,7 +162,7 @@ export default async function MonthPage({
                   continuas: `ano=${plan.year}`,
                 }}
               />
-              {primary && member.can("acoes:criar") && (
+              {primary && (
                 <NewTaskButton
                   context={context}
                   label={monthPlans.length > 1 ? `Novo · Plano ${plan.year}` : undefined}
@@ -166,11 +170,15 @@ export default async function MonthPage({
               )}
             </>
           }
-          description={
-            member.can("acoes:criar")
-              ? "Selecione uma célula para registrar o resultado, a data de realização ou uma observação."
-              : "Você pode consultar o acompanhamento."
-          }
+          description={[
+            plan.status !== "encerrado" &&
+              (member.can("acoes:marcar-minhas")
+                ? "Selecione uma célula para registrar o resultado, a data de realização ou uma observação."
+                : "Você pode consultar o acompanhamento."),
+            lockedYearNote(member, plan),
+          ]
+            .filter(Boolean)
+            .join(" ")}
         >
           <TaskFilters
             groupParam="agrupar"
@@ -191,6 +199,7 @@ export default async function MonthPage({
         {(onlyMine || search.q?.trim()) && !hasTraining && blocks.every((block) => block.cards.length === 0) ? (
           <div className="surface">
             <EmptyState
+              art="filtered"
               title="Nenhuma ação com esses filtros neste mês."
               description="Ajuste ou limpe os filtros para ampliar a busca."
             />
@@ -203,7 +212,7 @@ export default async function MonthPage({
             context={context}
             plans={monthPlans}
             events={[...ctx.events, ...otherEvents.flat()]}
-            canCreate={Boolean(primary) && member.can("acoes:criar") && !byResponsible}
+            canCreate={Boolean(primary) && context.creates.length > 0 && !byResponsible}
             training={
               hasTraining ? (
                 <TrainingMonthCard

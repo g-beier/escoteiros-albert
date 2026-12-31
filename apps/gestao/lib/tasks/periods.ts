@@ -9,14 +9,38 @@
 //   unidade   grupo (uma linha), secao (uma por seção, + a do grupo com `groupLine`), pessoa (uma por pessoa)
 
 import { addDays, addMonths, monthOf, monthRange } from "@/lib/tasks/dates";
-import type { TaskCheck, TaskPlan, TaskRow } from "@/lib/tasks/model";
+import type { TaskCheck, TaskOutcome, TaskPlan, TaskRow } from "@/lib/tasks/model";
 
 export type Task = Pick<
   TaskRow,
   "id" | "cadence" | "startsOn" | "dueOn" | "months" | "sectionIds" | "eventStartsOn" | "eventEndsOn" | "planYear"
 > &
-  Partial<Pick<TaskRow, "kind" | "eventRegistrationUntil" | "unit" | "groupLine" | "stages" | "dueKind" | "people">>;
+  Partial<
+    Pick<
+      TaskRow,
+      | "kind"
+      | "eventRegistrationUntil"
+      | "unit"
+      | "groupLine"
+      | "stages"
+      | "dueKind"
+      | "people"
+      | "outcome"
+      | "outcomeOn"
+      | "eventOutcome"
+    >
+  >;
 type Plan = Pick<TaskPlan, "startsOn" | "year">;
+
+/**
+ * Fora do acompanhamento: cancelada; a ação de um evento cancelado também. Continua nas
+ * listas com a situação, mas não atrasa, não avisa e não recebe marcas (`task_check_set`).
+ */
+export function closedAs(
+  task: { kind?: string } & Partial<Pick<TaskRow, "outcome" | "eventOutcome">>,
+): TaskOutcome | null {
+  return task.outcome ?? (task.kind === "evento" && task.eventOutcome === "cancelado" ? "cancelada" : null);
+}
 
 /** Último mês do plano (dezembro do ano). */
 export const planEndMonth = (plan: Pick<TaskPlan, "year">) => `${plan.year}-12-01`;
@@ -220,11 +244,20 @@ function spanVisible(task: Task, period: Period, units: Unit[], index: Map<strin
  * - contínua: no ano do plano, a partir do primeiro mês que se aplica;
  * - sem data fixa feita uma vez: nos meses marcados; depois de um mês marcado que passou sem ficar feita, também nos
  *   meses seguintes, marcados ou não (fica "em aberto"), até o mês em que ficou feita (ou até dezembro);
- * - etapas e única: nos meses de cada período; depois do fim, enquanto não ficou feito (feito, até o mês em que ficou).
+ * - etapas e única: nos meses de cada período; depois do fim, enquanto não ficou feito (feito, até o mês em que ficou);
+ * - cancelada: nos meses dela, sem passar adiante depois do mês em que foi cancelada.
  */
 export function visibleIn(task: Task, month: string, checks: Map<string, TaskCheck>, plan: Plan): boolean {
   if (month < monthOf(plan.startsOn) || month > planEndMonth(plan)) return false;
   const selected = selectedSingleMonths(task, plan);
+  if (closedAs(task)) {
+    const until = task.outcomeOn ? monthOf(task.outcomeOn) : "";
+    const spans = taskPeriods(task, plan).filter((p) => !p.na);
+    if (task.cadence === "continua") return spans.length > 0 && month >= spans[0].start && month <= until;
+    if (!spans.some((p) => month >= p.start)) return false;
+    if (month <= until) return true;
+    return hasSingleMonths(task) ? selected.includes(month) : spans.some((p) => month >= p.start && month <= p.end);
+  }
   if (hasSingleMonths(task)) {
     if (!selected.length || month < selected[0]) return false;
     const period = taskPeriods(task, plan)[0];
@@ -277,12 +310,13 @@ export function taskGrid(task: Task, month: string, checks: Map<string, TaskChec
     .filter((p) => !p.na && p.start <= month)
     .map((p) => ({ ...p, current: p.start <= month && month <= p.end }));
   const date = taskDate(task);
+  const closed = closedAs(task) !== null;
   const cells = units.map((u) =>
     columns.map((p) => {
       const check = cellCheck(task, p, u, checks) ?? null;
       const done = p.na || isDone(check ?? undefined);
       const overdue = p.kind === "unico" ? !!date && date < today : p.end < current;
-      return { check, na: p.na, done, late: !done && overdue };
+      return { check, na: p.na, done, late: !done && !closed && overdue };
     }),
   );
   return { columns, rows: units, cells };
@@ -290,16 +324,18 @@ export function taskGrid(task: Task, month: string, checks: Map<string, TaskChec
 
 // Situação -------------------------------------------------------------------------------------------------------------
 
-export type TaskState = "feita" | "atrasada" | "sem_marca" | "em_dia";
+export type TaskState = "feita" | "atrasada" | "sem_marca" | "em_dia" | TaskOutcome;
 export const TASK_STATE_LABELS: Record<TaskState, string> = {
   feita: "Feita",
   atrasada: "Atrasada",
   sem_marca: "Sem marca",
   em_dia: "Em dia",
+  cancelada: "Cancelada",
 };
 
 /**
  * Situação da ação hoje:
+ * - cancelada: foi tirada do acompanhamento (`closedAs`), qualquer que seja a marca;
  * - feita: todas as células de todos os períodos feitas (mensal: o mês da data feito em todas as linhas: OK, "-----"
  *   ou data feita);
  * - atrasada: única ou por etapas com algum período encerrado (ou o prazo vencido) sem marca;
@@ -307,6 +343,8 @@ export const TASK_STATE_LABELS: Record<TaskState, string> = {
  * - em_dia: o resto.
  */
 export function taskState(task: Task, checks: Map<string, TaskCheck>, plan: Plan, today: string): TaskState {
+  const closed = closedAs(task);
+  if (closed) return closed;
   const units = taskUnits(task);
   const periods = taskPeriods(task, plan);
   if (task.cadence === "mensal" && periods.length > 0) {
@@ -325,6 +363,7 @@ export function taskState(task: Task, checks: Map<string, TaskCheck>, plan: Plan
  * data fixa feita uma vez: os meses marcados que já passaram enquanto ela não está feita.
  */
 export function missingMonths(task: Task, checks: Map<string, TaskCheck>, plan: Plan, today: string): string[] {
+  if (closedAs(task)) return [];
   const current = monthOf(today);
   const units = taskUnits(task);
   if (hasSingleMonths(task)) {

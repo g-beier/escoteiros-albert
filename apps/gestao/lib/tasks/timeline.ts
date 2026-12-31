@@ -7,10 +7,10 @@
 import { addDays, addMonths, dayMonth, monthOf, rangeDays, weekday } from "@/lib/tasks/dates";
 import { FILL_COLOR_HEX as AREA_COLOR_FILL } from "@geas/ui/lib/fill-colors";
 import {
-  originsInput,
   originsLabel,
   resolveService,
   responsiblesLabel,
+  eventFill,
   sectionFill,
   shortTitle,
   taskFill,
@@ -27,7 +27,7 @@ import {
   type Responsible,
   type TaskRow,
 } from "@/lib/tasks/model";
-import type { TaskState } from "@/lib/tasks/periods";
+import { closedAs, TASK_STATE_LABELS, type TaskState } from "@/lib/tasks/periods";
 
 /** Medidas da grade na tela (px): a semana, como na planilha do grupo, e a coluna dos órgãos. */
 export const WEEK_WIDTH = 190;
@@ -122,7 +122,7 @@ export type TimelineItem = {
   prepStartsOn: string | null;
   /** A faixa da preparação aparece: item pintado, com preparação começando semanas antes, e sem ocultá-la. */
   hasPrep: boolean;
-  /** Origem da ação do evento ("127; calendário; Doc01"), para o cartão. */
+  /** Origem da ação do evento ("(127-128) · Calendário"), para o cartão. */
   origin: string;
   startsOn: string;
   endsOn: string | null;
@@ -134,6 +134,10 @@ export type TimelineItem = {
   link: string | null;
   /** Ação de preparação (link). */
   prepTaskId: string | null;
+  /** Títulos das outras ações vinculadas ao evento, para o cartão; a janela de acompanhamento mostra todas. */
+  linkedActions: string[];
+  /** Comentários do evento, para o cartão. */
+  comments: number;
   /** Datas alternativas do evento ("17 ou 24"), para o cartão. */
   alternatives: DateOption[];
   /** Colunas (inclusive): início da preparação (ou do evento), início do evento e fim da peça (partes e alternativas). */
@@ -153,7 +157,9 @@ export type TimelineItem = {
   blockStart: number;
   /** Evento de outro órgão (a aba "Outros órgãos" em Eventos). */
   external: boolean;
-  /** Já passou (tachado), exceto datas comemorativas. */
+  /** Cancelado: cinza, tachado, sem a faixa da preparação e nas últimas linhas do órgão. */
+  cancelled: boolean;
+  /** Já passou, exceto datas comemorativas, ou cancelado: tachado. */
   struck: boolean;
   /** Prazo de inscrição ("inscr. até 3.1"), na faixa da preparação; vazio sem prazo ou depois que ele passou. */
   registrationLabel: string;
@@ -217,8 +223,13 @@ export function timelineRows(input: {
   if (columns.length === 0) return [];
   const { first: firstDay, last: lastDay } = columnsRange(columns);
   const preps = new Map<string, TaskRow>();
+  const linked = new Map<string, string[]>();
   for (const t of tasks) {
-    if (t.kind !== "evento" || !t.eventId) continue;
+    if (!t.eventId) continue;
+    if (t.kind !== "evento") {
+      linked.set(t.eventId, [...(linked.get(t.eventId) ?? []), t.title]);
+      continue;
+    }
     const current = preps.get(t.eventId);
     if (!current || (t.startsOn ?? "9999") < (current.startsOn ?? "9999")) preps.set(t.eventId, t);
   }
@@ -254,6 +265,7 @@ export function timelineRows(input: {
       if (last?.start === column) last.days += ` · ${days}`;
       else partGroups.push({ start: column, days });
     }
+    const cancelled = e.outcome === "cancelado";
     const name = shortTitle(e);
     // só no PDF o texto avança para a esquerda; o de uma parte não passa do bloco anterior
     const textStart = (column: number, text: string, min: number) =>
@@ -274,13 +286,13 @@ export function timelineRows(input: {
     const prepColumn = prepStart
       ? Math.min(start, columnOf(columns, prepStart < firstDay ? firstDay : prepStart) ?? start)
       : start;
-    const hasPrep = painted && prepColumn < start && !input.hidePreparation;
+    const hasPrep = painted && !cancelled && prepColumn < start && !input.hidePreparation;
     const from = hasPrep ? prepColumn : start;
     const days = partGroups.length
       ? partGroups[0].days
       : [e, ...together].map((o) => rangeDays(o.startsOn, o.endsOn)).join(" ou ");
     const label = `${days} – ${name}`;
-    const registrationOpen = e.registrationUntil && !(today && e.registrationUntil < today);
+    const registrationOpen = !cancelled && e.registrationUntil && !(today && e.registrationUntil < today);
     const registrationLabel = registrationOpen ? `inscr. até ${dayMonth(e.registrationUntil!)}` : "";
     const blockStart = textStart(start, registrationLabel ? `${registrationLabel} · ${label}` : label, 0);
     const first = Math.min(from, blockStart);
@@ -291,19 +303,21 @@ export function timelineRows(input: {
       days,
       name,
       painted,
-      fill: e.color
-        ? AREA_COLOR_FILL[e.color]
-        : responsibles.length
-          ? taskFill(responsibles, branchOf, scouterBranchOf)
-          : e.sectionIds.length
-            ? sectionFill(branchOf(e.sectionIds[0]))
-            : AREA_COLOR_FILL.azul,
-      title: e.title,
+      fill: cancelled
+        ? AREA_COLOR_FILL.cinza
+        : e.color
+          ? AREA_COLOR_FILL[e.color]
+          : responsibles.length
+            ? eventFill(taskFill(responsibles, branchOf, scouterBranchOf))
+            : e.sectionIds.length
+              ? sectionFill(branchOf(e.sectionIds[0]))
+              : AREA_COLOR_FILL.azul,
+      title: cancelled ? `${e.title} (cancelado)` : e.title,
       prepLabel: prep ? responsiblesLabel(responsibles) : null,
       responsibles,
       prepStartsOn: prepStart,
       hasPrep,
-      origin: prep ? originsInput(prep.origins) : "",
+      origin: prep ? originsLabel(prep.origins) : "",
       startsOn: e.startsOn,
       endsOn: e.endsOn,
       organizer: e.organizerName,
@@ -311,9 +325,11 @@ export function timelineRows(input: {
       theme: e.theme,
       alternatives,
       parts: e.parts ?? [],
-      registrationUntil: e.registrationUntil,
+      registrationUntil: cancelled ? null : e.registrationUntil,
       link: e.link,
       prepTaskId: prep?.id ?? null,
+      linkedActions: linked.get(e.id) ?? [],
+      comments: e.comments ?? 0,
       from: first,
       start,
       end,
@@ -326,12 +342,14 @@ export function timelineRows(input: {
         ...alternativeSpans.map((a): [number, number] => [a.start, a.start]),
       ],
       external: e.external,
-      struck: !!today && endDate < today && !commemorative.has(e.organizerId),
+      cancelled,
+      struck: cancelled || (!!today && endDate < today && !commemorative.has(e.organizerId)),
       registrationLabel,
       sectionIds: e.sectionIds,
       superSaturday: e.superSaturday,
       holiday: e.holiday,
-      pending: [...new Set<PendingField>([...e.pendingFields, ...(prep?.pendingFields ?? [])])],
+      // cancelado: nada mais a decidir
+      pending: cancelled ? [] : [...new Set<PendingField>([...e.pendingFields, ...(prep?.pendingFields ?? [])])],
     };
     items.set(e.organizerId, [...(items.get(e.organizerId) ?? []), item]);
   }
@@ -339,7 +357,11 @@ export function timelineRows(input: {
   const byDay = (a: TimelineItem, b: TimelineItem) => a.startsOn.localeCompare(b.startsOn);
   return organizers
     .filter((o) => items.has(o.id))
-    .map((organizer) => ({ organizer, lanes: packLanes(items.get(organizer.id)!.sort(byDay)) }));
+    .map((organizer) => {
+      const all = items.get(organizer.id)!.sort(byDay);
+      const lanesOf = (cancelled: boolean) => packLanes(all.filter((item) => item.cancelled === cancelled));
+      return { organizer, lanes: [...lanesOf(false), ...lanesOf(true)] };
+    });
 }
 
 /**
@@ -384,7 +406,7 @@ export type MonthNote = {
   /** Dias do evento, quando a nota é da ação ligada a um evento do calendário; vazio nas ações do mês. */
   eventDays: string;
   title: string;
-  /** "Resp.: DME e chefias". */
+  /** "Resp.: DME e Chefias". */
   responsible: string;
   /** Indicadores: "(127-128-129)". */
   origin: string;
@@ -392,6 +414,8 @@ export type MonthNote = {
   fill: string;
   /** Tachada: a ação do mês está feita; a ligada a um evento, o evento já passou. */
   struck: boolean;
+  /** "Cancelada": cinza e tachada, vai para o fim, sem contar entre as feitas. */
+  closed: string | null;
   /** Ação do mês cujo mês terminou sem ela estar feita. */
   late: boolean;
   /** Campos a definir da ação (o responsável fica em vermelho). */
@@ -419,14 +443,17 @@ export function monthNotes(input: {
   const notes = new Map<string, MonthNote[]>();
   const inMonths = new Set(input.months);
   const label = (t: TaskRow, month: string) => {
+    const closed = closedAs(t);
     const responsibles = resolveService(t.responsibles, input.service?.(t.planId, month) ?? null);
     return {
       responsible: responsiblesLabel(responsibles),
       origin: originsLabel(t.origins.filter((o) => o.kind === "indicador")),
-      fill:
-        t.kind === "mes" && t.color
+      fill: closed
+        ? AREA_COLOR_FILL.cinza
+        : t.kind === "mes" && t.color
           ? AREA_COLOR_FILL[t.color]
           : taskFill(responsibles, input.branchOf ?? (() => null), input.scouterBranchOf ?? (() => null)),
+      closed: closed && TASK_STATE_LABELS[closed],
     };
   };
   for (const month of input.months) notes.set(month, []);
@@ -453,6 +480,7 @@ export function monthNotes(input: {
   }
   // ações do mês (sem data fixa, dentro do mês)
   const done: [string, MonthNote][] = [];
+  const closed: [string, MonthNote][] = [];
   for (const t of input.tasks) {
     if (t.dueKind !== "mes" || !t.dueOn) continue;
     const month = monthOf(t.dueOn);
@@ -467,10 +495,11 @@ export function monthNotes(input: {
       late: state === "atrasada",
       pending: [...taskPendingFields(t)],
     };
-    if (note.struck) done.push([month, note]);
+    if (note.closed) closed.push([month, note]);
+    else if (note.struck) done.push([month, note]);
     else notes.get(month)!.push(note);
   }
-  for (const [month, note] of done) notes.get(month)!.push(note);
+  for (const [month, note] of [...done, ...closed]) notes.get(month)!.push(note);
   return notes;
 }
 
@@ -481,7 +510,7 @@ export type AgendaMonth = { month: string; items: TimelineItem[]; notes: MonthNo
 
 /**
  * O mesmo calendário em lista, mês a mês, para o celular: os eventos em ordem de data (o que começou antes do período
- * entra no primeiro mês) e as ações do mês.
+ * entra no primeiro mês) e as ações do mês. Os cancelados ficam no fim do mês.
  */
 export function agendaMonths(
   columns: TimelineColumn[],
@@ -491,7 +520,12 @@ export function agendaMonths(
 ): AgendaMonth[] {
   const items = rows
     .flatMap((row) => row.lanes.flat())
-    .sort((a, b) => a.startsOn.localeCompare(b.startsOn) || a.title.localeCompare(b.title, "pt-BR"));
+    .sort(
+      (a, b) =>
+        Number(a.cancelled) - Number(b.cancelled) ||
+        a.startsOn.localeCompare(b.startsOn) ||
+        a.title.localeCompare(b.title, "pt-BR"),
+    );
   const first = columns[0]?.month ?? "";
   const monthOfItem = (item: TimelineItem) => (item.startsOn < first ? first : monthOf(item.startsOn));
   return monthBands(columns, months).map(({ month, serviceSectionId }) => ({

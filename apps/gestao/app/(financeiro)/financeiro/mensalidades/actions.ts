@@ -1,10 +1,10 @@
 "use server";
 
-import { zodFailure } from "@/lib/action";
+import { actionError, zodFailure } from "@/lib/action";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { parseMoneyToCents } from "@/lib/money";
-import { DataError, type Db } from "@/lib/server/db";
+import type { Db } from "@/lib/server/db";
 import * as debts from "@/lib/server/finance/debts";
 import * as fees from "@/lib/server/finance/fees";
 import type { Permission } from "@/lib/permissions";
@@ -31,8 +31,7 @@ async function write(
   try {
     await work(ctx.db, ctx.groupId);
   } catch (error) {
-    if (error instanceof DataError) return error.message;
-    throw error;
+    return actionError(error).error;
   }
 }
 

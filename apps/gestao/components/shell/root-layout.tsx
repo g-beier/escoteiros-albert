@@ -12,8 +12,13 @@ import { AppInteractions } from "@/components/shell/app-interactions";
 /** Módulo do Gestão: cada um tem o próprio layout raiz, que marca o <html> com a cor de destaque (`theme.css`). */
 export type GestaoModule = "gestao" | "financeiro" | "inventario" | "associados" | "acoes";
 
+/** Título da aba do navegador: cada página diz o seu nome (`metadata.title`) e o layout do módulo completa com o dele. */
+export function moduleTitle(name: string) {
+  return { default: `GEAS ${name}`, template: `%s · GEAS ${name}` };
+}
+
 export const baseMetadata: Metadata = {
-  title: "GEAS Gestão",
+  title: moduleTitle("Gestão"),
   description: "Gestão financeira, de materiais, de associados e do programa de ações do grupo escoteiro",
   icons: {
     // arquivo importado: a URL leva o hash do conteúdo, então o cache de 1 ano nunca mostra ícone velho

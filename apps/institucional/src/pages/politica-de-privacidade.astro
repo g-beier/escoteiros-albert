@@ -1,0 +1,79 @@
+---
+import Layout from '~/layouts/PageLayout.astro';
+import Button from '~/components/ui/Button.astro';
+import PageHead from '~/components/pagina/PageHead.astro';
+import { CONTACT_EMAIL, GESTAO_URL } from '~/navigation';
+
+const metadata = {
+  title: 'Política de privacidade',
+  description: 'O que o site do Grupo Escoteiro Albert Schweitzer guarda, para quê, e como mudar de ideia.',
+};
+---
+
+<Layout metadata={metadata}>
+  <PageHead
+    title="Política de privacidade"
+    lede="Este site não tem cadastro nem formulário. Veja o que fica no seu navegador, o que outros serviços recebem e como mudar de ideia."
+  />
+
+  <div class="border-t border-gray-200">
+    <div
+      class="prose prose-headings:font-heading prose-headings:text-heading prose-a:text-primary text-page mx-auto max-w-7xl px-4 py-14 sm:px-6 md:py-20 [&>*]:max-w-[62ch]"
+    >
+      <h2>Contagem de visitas</h2>
+      <p>
+        Se você aceitar, usamos o Google Analytics para saber quantas pessoas visitam o site e quais páginas elas abrem.
+        Ele grava cookies no seu navegador (os que começam com <code class="before:content-none after:content-none"
+          >_ga</code
+        >) e envia ao Google dados da visita, como páginas abertas, tipo de aparelho e região aproximada.
+      </p>
+      <p>
+        Sem o seu aceite, nada é enviado ao Google Analytics. Não usamos cookies de publicidade, e os recursos de
+        anúncios do Google ficam sempre desligados.
+      </p>
+      <p>Você pode mudar a sua resposta quando quiser. Ao recusar, apagamos esses cookies deste navegador.</p>
+      <p>
+        <Button type="button" data-rever-cookies class="no-underline">Rever minha escolha</Button>
+      </p>
+
+      <h2>O que fica no seu navegador</h2>
+      <p>
+        Guardamos no próprio navegador a sua resposta ao aviso de cookies e, quando há um anúncio de evento no topo da
+        página, que você já o fechou. Esses dados não são enviados para nós.
+      </p>
+
+      <h2>Conteúdo de outros serviços</h2>
+      <p>Algumas páginas mostram conteúdo de fora, que recebe o seu endereço IP e pode usar cookies próprios:</p>
+      <ul>
+        <li><strong>Google Fonts</strong>, para as letras do site.</li>
+        <li><strong>Google Maps</strong>, no mapa da sede.</li>
+        <li><strong>YouTube</strong>, nos vídeos.</li>
+        <li>
+          <strong>Planilhas Google</strong>, na Transparência, só quando as contas publicadas pelo grupo não carregam.
+        </li>
+      </ul>
+      <p>
+        A Transparência também busca as contas e o número de associados no sistema do grupo. São só totais, sem nomes.
+      </p>
+
+      <h2>Quando você fala com a gente</h2>
+      <p>
+        Os botões de WhatsApp, Facebook, Instagram e e-mail abrem esses serviços, e a conversa segue as regras de cada
+        um. Usamos o que você nos escrever para responder e organizar a sua visita.
+      </p>
+
+      <h2>Associados</h2>
+      <p>
+        Os dados dos associados não ficam neste site. O sistema interno do grupo tem a <a
+          href={`${GESTAO_URL}privacidade`}>própria política de privacidade</a
+        >.
+      </p>
+
+      <h2>Seus direitos</h2>
+      <p>
+        A Lei Geral de Proteção de Dados (LGPD) garante o direito de saber que dados temos sobre você, corrigi-los e
+        pedir a exclusão. Escreva para <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
+      </p>
+    </div>
+  </div>
+</Layout>

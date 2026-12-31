@@ -27,7 +27,7 @@ export function QuarantineList({ items, today }: { items: QuarantinedAssociate[]
         </SectionCount>
       </SectionHeader>
       {items.length === 0 ? (
-        <EmptyState title="Nenhum cadastro em quarentena." />
+        <EmptyState art="start" title="Nenhum cadastro em quarentena." />
       ) : (
         <div className="overflow-x-auto">
           <Table className="min-w-[640px]">

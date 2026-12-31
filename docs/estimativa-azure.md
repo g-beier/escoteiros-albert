@@ -10,12 +10,12 @@ Estimativa de 16/12/2026, **versão 6**, para os voluntários do grupo.
 
 ## Em resumo
 
-- **O que é:** o Gestão é o sistema interno do grupo, com Financeiro, Inventário, Associados e Ações. Os serviços já estão criados e em **teste com dados fictícios**; os dados reais entram em 2027.
+- **O que é:** o Gestão é o sistema interno do grupo, com Financeiro, Inventário, Associados e Ações. Está no ar com os **dados reais** do grupo.
 - **Onde ficaria:** na nuvem da Microsoft (Azure), com os dados em São Paulo.
 - **Quando começa:** todos os dados começam em **2027**. Não serão importados anos anteriores.
 - **Quanto custa:** cerca de **US$ 60 por mês** até 16/11/2027 (o banco está na franquia gratuita) e cerca de **US$ 93 por mês** depois, sempre o mesmo valor, use-se muito ou pouco.
 - **Quem paga:** o crédito de **US$ 2.000 por ano** que a Microsoft dá a organizações sem fins lucrativos, já ativo para o grupo até novembro de 2027. Do início (14/12/2026) até o fim deste crédito, o sistema usa cerca de **US$ 665, 33%** dele. Num crédito renovado, sem a franquia, seriam cerca de **US$ 1.115 por ano, 56%**. Se o crédito não for renovado, o valor sai do cartão cadastrado.
-- **O que falta:** terminar o teste com dados fictícios e cadastrar os dados de 2027.
+- **O que falta:** conferir o custo depois de 30 dias de uso com os dados reais.
 
 ## O que o sistema faz
 

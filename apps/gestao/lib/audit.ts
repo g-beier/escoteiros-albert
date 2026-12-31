@@ -1,6 +1,8 @@
 import { statusLabels as trainingStatusLabels } from "@/lib/associates/training";
 import { FILL_COLOR_LABELS } from "@geas/ui/lib/fill-colors";
 import { upperCaseName } from "@geas/ui/lib/text";
+import { functionKindLabels } from "@/lib/associates/controls";
+import { VOLUNTEER_CHECK_LABELS, volunteerOriginLabels } from "@/lib/associates/volunteer";
 import { ENROLLMENT_CHECK_LABELS, enrollmentFlowLabels, enrollmentOriginLabels } from "@/lib/associates/enrollment";
 import { directorateLabels, statusLabels } from "@/lib/associates/controls";
 import { branchLabels } from "@/lib/associates/model";
@@ -101,8 +103,12 @@ export const AUDIT_ENTITY_TYPES: Record<AuditModule, Record<string, string>> = {
     areas: "Áreas",
     task_organizer: "Órgão",
     task_space: "Espaço",
+    task_comment: "Comentário",
     task_booking: "Reserva",
     task_responsible_alias: "Responsável importado",
+    group_indicator: "Indicador",
+    group_plan: "Plano de Grupo",
+    group_plan_goal: "Meta",
     group: "Grupo",
   },
 };
@@ -154,6 +160,13 @@ const ACTION_TITLES: Record<string, string> = {
   "enrollment.updated": "Alterou datas da inscrição",
   "enrollment.finished": "Concluiu inscrição",
   "enrollment.payment": "Anotou pagamento do registro (inscrição)",
+  "enrollment.volunteer_started": "Abriu inscrição de voluntário (POP 03)",
+  "enrollment.volunteer_checked": "Assinalou item da inscrição de voluntário",
+  "enrollment.volunteer_unchecked": "Desmarcou item da inscrição de voluntário",
+  "enrollment.volunteer_updated": "Alterou datas da inscrição de voluntário",
+  "enrollment.volunteer_enrolled": "Cadastrou o voluntário no grupo",
+  "enrollment.volunteer_trial": "Registrou a experiência do voluntário (ATV)",
+  "enrollment.volunteer_finished": "Encerrou a inscrição de voluntário",
   "control_status.set": "Registrou situação",
   "control_status.cleared": "Limpou situação",
   "attendance.youth_set": "Lançou frequência dos jovens",
@@ -225,10 +238,19 @@ const ACTION_TITLES: Record<string, string> = {
   "inventory.variants_ordered": "Ordenou as variações",
   "inventory.reviewed": "Marcou revisado",
   "task.checked": "Marcou acompanhamento",
+  "task.outcome": "Mudou a situação",
   "tasks.reordered": "Reordenou",
   "tasks.reviewed": "Marcou revisados",
   "task_event.outcome": "Confirmou se aconteceu",
+  "task_event.flagged": "Sinalizou para revisar",
   "task_event.attendance": "Respondeu presença",
+  "group_indicator.retired": "Aposentou",
+  "group_indicator.reactivated": "Reativou",
+  "group_plan.status_set": "Mudou a situação",
+  "group_plan.indicator_added": "Incluiu indicador no plano",
+  "group_plan.indicator_removed": "Tirou indicador do plano",
+  "group_plan.diagnosis_saved": "Alterou o diagnóstico",
+  "group_plan.version_saved": "Guardou uma versão",
   "task_plan.month_saved": "Alterou meses do plano",
   "task_plan.saturday_saved": "Alterou o local do sábado",
   "task_booking.status": "Mudou a situação da reserva",
@@ -327,6 +349,7 @@ const FIELD_LABELS: Record<string, string> = {
   link: "Link",
   months: "Meses",
   outcome: "Resultado",
+  outcome_note: "Observação da situação",
   year: "Ano",
   month: "Mês",
   date: "Data",
@@ -350,6 +373,9 @@ const FIELD_LABELS: Record<string, string> = {
   medical_due_on: "Ficha médica até",
   welcome_on: "Acolhida",
   board_approved_on: "Aprovação da Diretoria",
+  interview_on: "Entrevista",
+  trial_start: "Início da experiência",
+  trial_end: "Término da experiência",
   members: "Membros",
   advisor: "APF",
   training_lines: "Situação formativa",
@@ -373,7 +399,7 @@ const VALUE_LABELS: Record<string, Record<string, string>> = {
   branch: branchLabels,
   condition: CONDITION_LABELS,
   tracking: TRACKING_LABELS,
-  origin: { ...ORIGIN_LABELS, ...enrollmentOriginLabels },
+  origin: { ...ORIGIN_LABELS, ...enrollmentOriginLabels, ...volunteerOriginLabels },
   write_off_reason: WRITE_OFF_LABELS,
   review_status: REVIEW_LABELS,
   cadence: TASK_CADENCE_LABELS,
@@ -382,14 +408,21 @@ const VALUE_LABELS: Record<string, Record<string, string>> = {
   registration: { provisorio: "Provisório", definitivo: "Definitivo" },
   value_kind: { situacao: "Situação", ano: "Ano", data: "Data" },
   movement: MOVEMENT_LABELS,
-  outcome: { realizado: "Realizado", cancelado: "Cancelado", concluida: "Concluída", desistencia: "Desistência" },
+  outcome: {
+    realizado: "Realizado",
+    cancelado: "Cancelado",
+    cancelada: "Cancelada",
+    concluida: "Concluída",
+    desistencia: "Desistência",
+  },
   // cor de área, de divisão e de evento (vazia: a automática)
   color: FILL_COLOR_LABELS,
   flow: enrollmentFlowLabels,
   place: SATURDAY_PLACE_LABELS,
   modality: { provisorio: "Provisório", definitivo: "Definitivo" },
-  key: ENROLLMENT_CHECK_LABELS,
-  checks: ENROLLMENT_CHECK_LABELS,
+  function_kind: functionKindLabels,
+  key: { ...ENROLLMENT_CHECK_LABELS, ...VOLUNTEER_CHECK_LABELS },
+  checks: { ...ENROLLMENT_CHECK_LABELS, ...VOLUNTEER_CHECK_LABELS },
 };
 
 /** Valores que dependem do módulo (o mesmo nome de campo quer dizer coisas diferentes). */
@@ -399,7 +432,8 @@ const MODULE_VALUE_LABELS: Partial<Record<AuditModule, Record<string, Record<str
     origin: { manual: "Lançada à mão", lancamento: "Lançamento", venda: "Venda", mensalidade: "Mensalidade" },
   },
   associados: { status: statusLabels },
-  acoes: { kind: TASK_KIND_LABELS, status: PLAN_STATUS_LABELS },
+  // "em execução" só aparece em registros de antes do ano único
+  acoes: { kind: TASK_KIND_LABELS, status: { ...PLAN_STATUS_LABELS, em_execucao: "Em execução" } },
 };
 
 /** Campos que não dizem nada para quem lê (ids, canal, carimbo de hora). */
@@ -504,6 +538,8 @@ export function auditChanges(row: AuditLogRow, module: AuditModule): AuditChange
   }
   // só ids, na ordem: o título e o nome da área já dizem o que mudou
   if (row.action === "task_area.member_order_saved") return [];
+  // o texto do comentário nunca vai para o histórico; o título já é o nome do registro
+  if (row.action.startsWith("task_comment.")) return [];
   const before = details.before;
   const after = details.after;
   const prefix: AuditChange[] = row.item_label ? [{ label: "Item", after: row.item_label }] : [];
