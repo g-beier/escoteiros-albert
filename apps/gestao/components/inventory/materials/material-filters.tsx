@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { IconColumns3, IconFilterOff } from "@tabler/icons-react";
+import { IconAdjustmentsHorizontal, IconColumns3, IconFilterOff } from "@tabler/icons-react";
 import { Button } from "@geas/ui/components/button";
 import {
   DropdownMenu,
@@ -12,8 +12,8 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@geas/ui/components/dropdown-menu";
-import { FilterBar, FilterField, SearchField } from "@geas/ui/components/filter-bar";
-import { Toggle } from "@geas/ui/components/toggle";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@geas/ui/components/dialog";
+import { FilterBar, FilterField, FilterToggle, SearchField } from "@geas/ui/components/filter-bar";
 import { OptionSelect, type Option } from "@geas/ui/components/option-controls";
 import { COLUMNS_COOKIE, type ColumnId } from "@/lib/inventory/material-list";
 
@@ -29,13 +29,15 @@ const FILTER_KEYS = [
   "unitario_ate",
   "qtd_de",
   "qtd_ate",
+  "minimo",
+  "validade",
 ];
 
 /**
  * Filtros gerais da lista de materiais, na query string: q, divisao (uma divisão raiz, ou a subdivisão aberta por um
  * subtítulo da lista), familia, alerta (mínimo/validade), venda (Lojinha), inativos; depois os avisos (`specials`).
  * Estado, valor unitário e quantidade se filtram no menu da própria coluna (ColumnMenu). "Limpar filtros" limpa
- * todos. As colunas visíveis ficam num cookie.
+ * todos. As colunas visíveis ficam num cookie. No celular, tudo menos a busca e os avisos vai para o botão "Filtros".
  */
 export function MaterialFilters({
   divisions,
@@ -43,11 +45,14 @@ export function MaterialFilters({
   columns,
   hidden,
   specials,
+  columnMenus,
 }: {
   divisions: Option[];
   families: Option[];
   /** Avisos (`AttentionLink`), depois dos filtros e antes de "Limpar filtros". */
   specials?: ReactNode;
+  /** Menus das colunas (ordem e filtro), para o diálogo do celular, onde o cabeçalho da tabela não os mostra. */
+  columnMenus?: ReactNode;
   /** Colunas que o usuário pode mostrar ou ocultar (Material é fixa). */
   columns: { id: ColumnId; label: string }[];
   hidden: ColumnId[];
@@ -89,11 +94,56 @@ export function MaterialFilters({
     apply(Object.fromEntries(FILTER_KEYS.map((key) => [key, null])));
   };
 
+  const inDialog = FILTER_KEYS.filter((key) => key !== "q" && params.get(key)).length;
+  /** Os filtros gerais: na barra e, no celular, dentro de "Filtros" (`prefix` separa os ids). */
+  const controls = (prefix: string) => (
+    <>
+      <FilterField label="Divisão" htmlFor={`${prefix}-division`}>
+        <OptionSelect
+          id={`${prefix}-division`}
+          value={params.get("divisao") ?? ""}
+          onValueChange={(value) => apply({ divisao: value || null })}
+          options={divisions}
+          emptyLabel="Todas"
+          className="w-48"
+        />
+      </FilterField>
+      <FilterField label="Família" htmlFor={`${prefix}-family`}>
+        <OptionSelect
+          id={`${prefix}-family`}
+          value={params.get("familia") ?? ""}
+          onValueChange={(value) => apply({ familia: value || null })}
+          options={families}
+          emptyLabel="Todas"
+          className="w-44"
+        />
+      </FilterField>
+      <FilterToggle
+        pressed={params.get("alerta") === "1"}
+        onPressedChange={(pressed) => apply({ alerta: pressed ? "1" : null })}
+      >
+        Só com alerta
+      </FilterToggle>
+      <FilterToggle
+        pressed={params.get("venda") === "1"}
+        onPressedChange={(pressed) => apply({ venda: pressed ? "1" : null })}
+      >
+        Só à venda
+      </FilterToggle>
+      <FilterToggle
+        pressed={params.get("inativos") === "1"}
+        onPressedChange={(pressed) => apply({ inativos: pressed ? "1" : null })}
+      >
+        Mostrar inativos
+      </FilterToggle>
+    </>
+  );
+
   return (
     <FilterBar
       end={
         <DropdownMenu>
-          <DropdownMenuTrigger render={<Button variant="outline" />}>
+          <DropdownMenuTrigger render={<Button variant="outline" className="max-sm:hidden" />}>
             <IconColumns3 data-icon="inline-start" /> Colunas
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-52">
@@ -119,47 +169,28 @@ export function MaterialFilters({
         value={q}
         onChange={(event) => onSearch(event.target.value)}
       />
-      <FilterField label="Divisão" htmlFor="filter-division">
-        <OptionSelect
-          id="filter-division"
-          value={params.get("divisao") ?? ""}
-          onValueChange={(value) => apply({ divisao: value || null })}
-          options={divisions}
-          emptyLabel="Todas"
-          className="w-48"
-        />
-      </FilterField>
-      <FilterField label="Família" htmlFor="filter-family">
-        <OptionSelect
-          id="filter-family"
-          value={params.get("familia") ?? ""}
-          onValueChange={(value) => apply({ familia: value || null })}
-          options={families}
-          emptyLabel="Todas"
-          className="w-44"
-        />
-      </FilterField>
-      <Toggle
-        variant="outline"
-        pressed={params.get("alerta") === "1"}
-        onPressedChange={(pressed) => apply({ alerta: pressed ? "1" : null })}
-      >
-        Só com alerta
-      </Toggle>
-      <Toggle
-        variant="outline"
-        pressed={params.get("venda") === "1"}
-        onPressedChange={(pressed) => apply({ venda: pressed ? "1" : null })}
-      >
-        Só à venda
-      </Toggle>
-      <Toggle
-        variant="outline"
-        pressed={params.get("inativos") === "1"}
-        onPressedChange={(pressed) => apply({ inativos: pressed ? "1" : null })}
-      >
-        Mostrar inativos
-      </Toggle>
+      <div className="contents max-sm:hidden">{controls("filter")}</div>
+      <Dialog confirmDiscard={false}>
+        <DialogTrigger render={<Button variant="outline" className="sm:hidden" />}>
+          <IconAdjustmentsHorizontal data-icon="inline-start" /> Filtros
+          {inDialog > 0 && <span className="num"> ({inDialog})</span>}
+        </DialogTrigger>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Filtros</DialogTitle>
+          </DialogHeader>
+          <div className="flex flex-wrap items-center gap-2">{controls("dialog")}</div>
+          {columnMenus && (
+            <div
+              className="grid justify-items-start gap-3 border-t pt-3 text-sm"
+              role="group"
+              aria-label="Ordem e filtros por coluna"
+            >
+              {columnMenus}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
       {specials}
       {active && (
         <Button variant="ghost" onClick={clear}>

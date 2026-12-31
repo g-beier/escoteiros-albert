@@ -7,6 +7,8 @@ import { SetupNeeded } from "@/components/shell/setup-needed";
 import * as locations from "@/lib/server/inventory/locations";
 import { pageSession } from "@/lib/server/session";
 
+export const metadata = { title: "Configurações: divisões" };
+
 export default async function LocationsPage() {
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;

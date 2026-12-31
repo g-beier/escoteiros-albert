@@ -32,6 +32,8 @@ import * as training from "@/lib/server/associates/training";
 import { pageSession } from "@/lib/server/session";
 import { FORECAST_GROUPING } from "@/lib/view-cookies";
 
+export const metadata = { title: "Formação: previsão" };
+
 type Search = {
   ano?: string;
   q?: string;

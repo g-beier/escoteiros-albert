@@ -262,7 +262,7 @@ test("linha do tempo, lista e PDF do mês", async ({ page, request }) => {
   await page.goto("/acoes/lista");
   await expect(page.getByRole("link", { name: "E2E Acampamento de teste" })).toBeVisible();
   // vista Acompanhamento: o mesmo recorte em cartões com a grade do ano; o Tipo é filtro da barra
-  await page.getByRole("navigation", { name: "Vista" }).getByRole("link", { name: "Acompanhamento" }).click();
+  await page.getByRole("navigation", { name: "Vista" }).getByRole("link", { name: "Grade do ano" }).click();
   await expect(page.getByRole("table", { name: "Acompanhamento: E2E Acampamento de teste" })).toBeVisible();
   await chooseOption(page, "Tipo", "Contínua", page.getByRole("region", { name: "Filtros" }));
   await expect(page).toHaveURL(/aba=acompanhamento.*tipo=continua|tipo=continua.*aba=acompanhamento/);

@@ -10,6 +10,8 @@ import * as families from "@/lib/server/inventory/families";
 import * as materials from "@/lib/server/inventory/materials";
 import { pageSession } from "@/lib/server/session";
 
+export const metadata = { title: "Editar material" };
+
 export default async function EditMaterial({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const detailHref = `/inventario/materiais/${id}`;

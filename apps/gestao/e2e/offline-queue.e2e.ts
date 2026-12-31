@@ -225,8 +225,8 @@ test("build de produção: as telas do registro rápido abrem sem sinal e saem d
   await context.setOffline(true);
   for (const [path, title] of [
     ["/rapido/lancamento", "Lançamento financeiro"],
-    ["/rapido/inventario/novo", "Material novo"],
-    ["/rapido/associado", "Associado novo"],
+    ["/rapido/inventario/novo", "Novo material"],
+    ["/rapido/associado", "Novo associado"],
     ["/rapido/frequencia", "Frequência"],
     ["/rapido?origem=app", "Registro rápido"],
   ]) {

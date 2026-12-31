@@ -19,6 +19,8 @@ import {
   saturdaysFrom,
 } from "@/lib/tasks/bookings";
 
+export const metadata = { title: "Reserva de espaços" };
+
 /** Reserva dos espaços da sede, aberta a todo membro: um sábado por vez (`?dia=`) ou os próximos (`?ver=programacao`). */
 export default async function SpacesPage({ searchParams }: { searchParams: Promise<{ dia?: string; ver?: string }> }) {
   const [{ user, member }, search] = await Promise.all([pageSession(), searchParams]);

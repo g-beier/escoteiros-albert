@@ -18,11 +18,12 @@ import { RowActionsButton, type RowAction, type RowActionGroups } from "@/compon
  * caminho (some dos cadastros novos e continua nos antigos).
  */
 
-/** Ativa / Inativa (`feminine`: conta, família, divisão; senão item). */
+/** Ativa (o normal, em texto discreto) / Inativa (selo) (`feminine`: conta, família, divisão; senão item). */
 export function ActiveBadge({ active, feminine = true }: { active: boolean; feminine?: boolean }) {
+  if (active) return <span className="text-xs text-muted-foreground">{feminine ? "Ativa" : "Ativo"}</span>;
   return (
-    <Badge size="md" variant={active ? "success" : "muted"}>
-      {active ? (feminine ? "Ativa" : "Ativo") : feminine ? "Inativa" : "Inativo"}
+    <Badge size="md" variant="muted">
+      {feminine ? "Inativa" : "Inativo"}
     </Badge>
   );
 }

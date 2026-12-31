@@ -13,6 +13,8 @@ import { filterAdults, type AdultSearch } from "@/lib/associates/training-filter
 import * as training from "@/lib/server/associates/training";
 import { pageSession } from "@/lib/server/session";
 
+export const metadata = { title: "Formação: rede de APFs" };
+
 /** Formação › Rede de APFs: quem assessora quem, em grafo. Os filtros são os de Adultos e destacam em vez de esconder. */
 export default async function TrainingNetworkPage({ searchParams }: { searchParams: Promise<AdultSearch> }) {
   const search = await searchParams;

@@ -32,7 +32,7 @@ import { ControlBadge } from "./control-badge";
 import { ControlMatrixEditor } from "./control-matrix-editor";
 
 const HEAD =
-  "h-auto border-0 bg-muted px-1.5 py-1.5 text-left align-bottom text-[11px] font-semibold text-muted-foreground";
+  "h-auto border-0 bg-muted px-1.5 py-1.5 text-left align-bottom text-2xs font-semibold text-muted-foreground";
 /** Coluna do nome: mesma borda forte das divisões entre diretorias, para seguir visível ao rolar. */
 const STICKY = "sticky left-0 z-10 w-(--name-w) min-w-(--name-w) max-w-(--name-w) border-0";
 /** Largura fixa das colunas de item: a tabela não estica, as colunas se acumulam à esquerda. */
@@ -75,7 +75,7 @@ const BODY = [
   "[&_td_button]:inline-flex [&_td_button]:min-h-7 [&_td_button]:w-full [&_td_button]:items-center [&_td_button]:justify-center [&_td_button]:gap-0.5",
   "[&_td_button]:rounded-md [&_td_button]:px-0.5 [&_td_button:hover]:bg-muted [&_td_button:focus-visible]:ring-2 [&_td_button:focus-visible]:ring-ring [&_td_button:focus-visible]:outline-none",
   "[&_[data-v]]:inline-flex [&_[data-v]]:min-h-7 [&_[data-v]]:items-center [&_[data-note]]:text-muted-foreground",
-  "[&_[data-t]]:inline-flex [&_[data-t]]:h-5 [&_[data-t]]:items-center [&_[data-t]]:justify-center [&_[data-t]]:rounded-full [&_[data-t]]:border [&_[data-t]]:px-2 [&_[data-t]]:text-[11px] [&_[data-t]]:font-semibold [&_[data-t]]:whitespace-nowrap",
+  "[&_[data-t]]:inline-flex [&_[data-t]]:h-5 [&_[data-t]]:items-center [&_[data-t]]:justify-center [&_[data-t]]:rounded-full [&_[data-t]]:border [&_[data-t]]:px-2 [&_[data-t]]:text-2xs [&_[data-t]]:font-semibold [&_[data-t]]:whitespace-nowrap",
   "[&_[data-t=ok]]:border-success/30 [&_[data-t=ok]]:bg-success-soft [&_[data-t=ok]]:text-success",
   "[&_[data-t=warn]]:border-brand-orange/60 [&_[data-t=warn]]:bg-brand-orange-soft [&_[data-t=warn]]:text-foreground",
   "[&_[data-t=danger]]:border-destructive/30 [&_[data-t=danger]]:bg-destructive-soft [&_[data-t=danger]]:text-destructive",
@@ -242,7 +242,7 @@ export function ControlMatrix({
                       title={`Mostrar ${directorateLabels[group.directorate]}`}
                       className={cn(
                         BAND[group.directorate],
-                        "flex h-6 items-center justify-center rounded-md text-[11px] font-semibold text-foreground hover:ring-1 hover:ring-foreground/30 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                        "flex h-6 items-center justify-center rounded-md text-2xs font-semibold text-foreground hover:ring-1 hover:ring-foreground/30 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                       )}
                     >
                       {directorateAbbr[group.directorate]}
@@ -269,7 +269,7 @@ export function ControlMatrix({
                 className={cn(
                   HEAD,
                   ITEM_COL,
-                  "px-2.5 py-1.5 text-center align-middle text-[11px] leading-tight font-semibold tracking-normal whitespace-normal text-foreground normal-case",
+                  "px-2.5 py-1.5 text-center align-middle text-2xs leading-tight font-semibold tracking-normal whitespace-normal text-foreground normal-case",
                   LINE[edgeAt(index) === "soft" ? "none" : edgeAt(index)],
                 )}
                 title={`${item.name} · ${itemKindLabels[item.kind]} · ${validityLabel(item.validity_months)}`}
@@ -330,7 +330,7 @@ export function ControlMatrix({
                     {sub && (
                       <span
                         data-name-fit
-                        className="block truncate text-[11px] font-normal text-muted-foreground"
+                        className="block truncate text-2xs font-normal text-muted-foreground"
                         title={sub}
                       >
                         {sub}
@@ -408,7 +408,7 @@ export function ControlMatrix({
 /** Legenda da matriz: cinza (fora do público), N/A (marcado à mão) e "—" (sem registro). */
 export function ControlLegend() {
   return (
-    <p className="m-0 flex flex-wrap items-center gap-x-1.5 gap-y-1 border-t px-4 py-2 text-[11px] text-muted-foreground">
+    <p className="m-0 flex flex-wrap items-center gap-x-1.5 gap-y-1 border-t px-4 py-2 text-2xs text-muted-foreground">
       <span aria-hidden className={cn("inline-block h-3 w-5 rounded-sm align-middle", NOT_APPLICABLE)} /> cinza: não se
       aplica a este tipo de pessoa
       <span aria-hidden>·</span> <ControlBadge status="nao_se_aplica" short /> marcado como não se aplica

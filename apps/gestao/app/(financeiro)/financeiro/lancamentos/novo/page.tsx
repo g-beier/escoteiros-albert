@@ -21,7 +21,7 @@ import { fetchRegistrationSettings } from "@/lib/server/finance/registration";
 import { canReceiveDebts } from "@/lib/finance/access";
 import { loadEntryContext } from "../context";
 
-export const metadata = { title: "Novo lançamento · GEAS Financeiro" };
+export const metadata = { title: "Novo lançamento" };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

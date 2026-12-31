@@ -151,7 +151,7 @@ function MenuMark({ symbol, text, shortcut = "" }: { symbol: React.ReactNode; te
       </span>
       <span className="flex-1">{text}</span>
       {shortcut && (
-        <kbd className="ml-4 font-sans text-[11px] text-muted-foreground" aria-hidden>
+        <kbd className="ml-4 font-sans text-2xs text-muted-foreground" aria-hidden>
           {shortcut}
         </kbd>
       )}
@@ -1326,7 +1326,7 @@ function Head({
           <th
             key={m.start}
             colSpan={m.span}
-            className="h-6 border-0 bg-card px-1 py-0 text-left align-bottom text-[11px] font-semibold tracking-wide text-muted-foreground uppercase shadow-[inset_2px_0_0_var(--grid-strong)]"
+            className="h-6 border-0 bg-card px-1 py-0 text-left align-bottom text-2xs font-semibold tracking-wide text-muted-foreground uppercase shadow-[inset_2px_0_0_var(--grid-strong)]"
           >
             <span className="sticky left-48">{MONTH_LONG[monthOf(columns[m.start].day)]}</span>
           </th>
@@ -1336,7 +1336,7 @@ function Head({
           scope="colgroup"
           className={cn(
             TOTALS_CELL,
-            "z-30 h-14 bg-card align-bottom text-[11px] font-semibold tracking-wide text-muted-foreground uppercase shadow-[inset_2px_0_0_var(--grid-strong),inset_0_-2px_0_var(--grid-strong)]",
+            "z-30 h-14 bg-card align-bottom text-2xs font-semibold tracking-wide text-muted-foreground uppercase shadow-[inset_2px_0_0_var(--grid-strong),inset_0_-2px_0_var(--grid-strong)]",
           )}
         >
           <span className="block pb-1 text-center">Total no ano</span>
@@ -1456,7 +1456,7 @@ function RowGroup({
       <tr>
         <th
           scope="colgroup"
-          className="sticky left-0 z-10 h-6 border-0 px-2 py-0 text-left text-[11px] font-semibold tracking-wide text-foreground uppercase shadow-[inset_-2px_0_0_var(--grid-strong)]"
+          className="sticky left-0 z-10 h-6 border-0 px-2 py-0 text-left text-2xs font-semibold tracking-wide text-foreground uppercase shadow-[inset_-2px_0_0_var(--grid-strong)]"
           style={{ backgroundColor: f.group.fill }}
         >
           <button
@@ -1496,7 +1496,7 @@ function RowGroup({
           </td>
         ))}
         <td
-          className={cn(TOTALS_CELL, "h-6 text-[11px] font-semibold text-foreground")}
+          className={cn(TOTALS_CELL, "h-6 text-2xs font-semibold text-foreground")}
           style={{ backgroundColor: f.group.fill, boxShadow: "inset 2px 0 0 var(--grid-strong)" }}
         >
           <YouthTotals totals={totals} label={`${f.group.title}: `} percentOnly />
@@ -1556,7 +1556,7 @@ const Row = memo(function Row({
             />
           )}
           {row.tag && (
-            <span className="shrink-0 rounded-full bg-muted px-1.5 text-[11px] text-muted-foreground">{row.tag}</span>
+            <span className="shrink-0 rounded-full bg-muted px-1.5 text-2xs text-muted-foreground">{row.tag}</span>
           )}
         </span>
       </th>
@@ -1594,7 +1594,7 @@ const Row = memo(function Row({
 const ADULT_COL = "w-20 min-w-20 max-w-20";
 /** Nomes maiores apertam um pouco as letras para caber inteiros na coluna. */
 const nameFit = (name: string) =>
-  name.length > 10 ? "text-[11px] tracking-tighter" : name.length > 8 && "tracking-tight";
+  name.length > 10 ? "text-2xs tracking-tighter" : name.length > 8 && "tracking-tight";
 
 function AdultTable({
   flat,
@@ -1693,7 +1693,7 @@ function AdultTable({
                 {held === 1 ? "atividade realizada" : "atividades realizadas"}
               </span>
             )}
-            <span className="block pb-2 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+            <span className="block pb-2 text-2xs font-semibold tracking-wide text-muted-foreground uppercase">
               Data
             </span>
           </th>
@@ -1711,7 +1711,7 @@ function AdultTable({
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => onSelectGroup(g)}
                 title={`Selecionar ${group.title} no lançamento ativo`}
-                className="block h-full w-full truncate px-2 text-center text-[11px] font-semibold tracking-wide text-foreground uppercase hover:bg-foreground/10"
+                className="block h-full w-full truncate px-2 text-center text-2xs font-semibold tracking-wide text-foreground uppercase hover:bg-foreground/10"
               >
                 {group.title}
               </button>
@@ -1722,7 +1722,7 @@ function AdultTable({
               rowSpan={3}
               scope="col"
               title="Presentes no lançamento: SIM sobre SIM + NÃO"
-              className="sticky right-0 z-30 w-18 max-w-18 min-w-18 border-0 bg-card px-1 py-0 pb-2 text-center align-bottom text-[11px] font-semibold tracking-wide text-muted-foreground uppercase shadow-[inset_2px_0_0_var(--grid-strong),inset_0_-2px_0_var(--grid-strong)]"
+              className="sticky right-0 z-30 w-18 max-w-18 min-w-18 border-0 bg-card px-1 py-0 pb-2 text-center align-bottom text-2xs font-semibold tracking-wide text-muted-foreground uppercase shadow-[inset_2px_0_0_var(--grid-strong),inset_0_-2px_0_var(--grid-strong)]"
             >
               Presentes
             </th>
@@ -1767,7 +1767,7 @@ function AdultTable({
                 <th
                   key={f.row.key}
                   className={cn(
-                    "h-10 border-0 bg-card px-1 py-0.5 text-center text-[11px] leading-tight font-normal tracking-normal text-muted-foreground normal-case",
+                    "h-10 border-0 bg-card px-1 py-0.5 text-center text-2xs leading-tight font-normal tracking-normal text-muted-foreground normal-case",
                     ADULT_COL,
                   )}
                   style={{ boxShadow: `${left(r)}, inset 0 -2px 0 var(--grid-strong)` }}
@@ -1872,7 +1872,7 @@ function AdultTable({
                     col.linked ? `${col.label ?? "Atividade"} · ${columnDateLabel(col)} · Evento vinculado` : undefined
                   }
                   className={cn(
-                    "flex h-full w-full items-center px-2 text-left text-[11px] leading-tight font-semibold tracking-wide uppercase",
+                    "flex h-full w-full items-center px-2 text-left text-2xs leading-tight font-semibold tracking-wide uppercase",
                     rowActive ? "text-primary" : "text-foreground hover:text-primary",
                   )}
                 >
@@ -2207,7 +2207,7 @@ function Legend({ kind, forecast, canEdit }: { kind: GridKind; forecast: boolean
       .map(([k]) => k.toUpperCase())
       .join(" ou ");
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t px-3 py-2 text-[11px] text-muted-foreground max-sm:order-2">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t px-3 py-2 text-2xs text-muted-foreground max-sm:order-2">
       {marks.map((mark) => (
         <span key={mark} className="inline-flex items-center gap-1.5">
           <span
@@ -2216,7 +2216,7 @@ function Legend({ kind, forecast, canEdit }: { kind: GridKind; forecast: boolean
             {MARK_TEXT[mark]}
           </span>
           {forecast ? forecastMarkLabel(mark) : MARK_LABELS[mark]}{" "}
-          {canEdit && <kbd className="font-sans text-[11px] pointer-coarse:hidden">({keyOf(mark)})</kbd>}
+          {canEdit && <kbd className="font-sans text-2xs pointer-coarse:hidden">({keyOf(mark)})</kbd>}
         </span>
       ))}
       <span className="inline-flex items-center gap-1.5">

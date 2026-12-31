@@ -16,6 +16,8 @@ import { monthCard } from "@/lib/tasks/monthly";
 import { indexChecks, planEndMonth } from "@/lib/tasks/periods";
 import { canEditTask, canMarkTask } from "@/lib/tasks/access";
 
+export const metadata = { title: "Ação" };
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Uma ação com todo o acompanhamento do ano (todos os meses, seções ou a marca única). */

@@ -8,6 +8,8 @@ import { DELETION_DAYS, todayISO } from "@/lib/associates/model";
 import * as associates from "@/lib/server/associates/associates";
 import { pageSession } from "@/lib/server/session";
 
+export const metadata = { title: "Configurações: excluídos" };
+
 /** Associados em quarentena (018): pedidos de exclusão ainda reversíveis. */
 export default async function DeletedAssociatesPage() {
   const { user, member } = await pageSession();

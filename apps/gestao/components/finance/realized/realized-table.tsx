@@ -66,7 +66,7 @@ export function RealizedTable({
     const text = cents ? money(cents / 100) : "—";
     const className = cn(
       "num whitespace-nowrap",
-      cents < 0 && "text-destructive",
+      cents < 0 && "text-expense",
       !cents && "text-muted-foreground/60",
       bold && "font-semibold",
     );
@@ -177,7 +177,7 @@ export function RealizedTable({
                         <span
                           className={cn(
                             "whitespace-nowrap",
-                            row.depth === 0 && (kind === "receita" ? "text-success" : "text-destructive"),
+                            row.depth === 0 && (kind === "receita" ? "text-income" : "text-expense"),
                           )}
                         >
                           {row.label}

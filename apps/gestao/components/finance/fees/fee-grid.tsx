@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { toast } from "sonner";
 import { IconCheck, IconChevronRight, IconDots, IconHelpCircle } from "@tabler/icons-react";
+import { Stat, StatStrip } from "@geas/ui/components/stat-card";
 import { FilterBar, FilterField, FilterToggle, SearchField } from "@geas/ui/components/filter-bar";
 import {
   addAssociateMovement,
@@ -346,45 +347,42 @@ export function FeeGrid({
 
   return (
     <div className="grid gap-3 md:flex md:min-h-0 md:flex-1 md:flex-col">
-      <div className="flex flex-wrap items-stretch surface py-2">
-        <dl className="m-0 flex flex-1 flex-wrap items-stretch [&>div+div]:border-l">
-          <Figure
-            label={`Recebido em ${year}${filtered ? " (na seleção)" : ""}`}
-            value={money(amounts.total / 100)}
-            className="text-success"
-          />
-          <Figure label="Pagamentos" value={String(amounts.count)} />
-          {price && (
-            <Figure label={`Previsto (${money(price.monthlyCents / 100)}/mês)`} value={money(expectedTotal / 100)} />
-          )}
-          {price && (
-            <Figure
-              label="Em aberto"
-              value={money(openTotal / 100)}
-              className={openTotal > 0 ? "text-destructive" : undefined}
-            />
-          )}
-          {amounts.outsideGrid > 0 && <Figure label="Recebido em jan/fev" value={money(amounts.outsideGrid / 100)} />}
-        </dl>
-        {!price && (
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <button
-                  type="button"
-                  className="mx-4 ml-auto grid size-6 place-items-center self-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
-                  aria-label="Por que não há previsto e em aberto?"
-                />
-              }
-            >
-              <IconHelpCircle className="size-4" aria-hidden />
-            </TooltipTrigger>
-            <TooltipContent className="max-w-64">
-              Configure o valor de {year} em Configurações › Mensalidades para ver o previsto e o em aberto.
-            </TooltipContent>
-          </Tooltip>
+      <StatStrip
+        end={
+          !price && (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <button
+                    type="button"
+                    className="mx-4 ml-auto grid size-6 place-items-center self-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
+                    aria-label="Por que não há previsto e em aberto?"
+                  />
+                }
+              >
+                <IconHelpCircle className="size-4" aria-hidden />
+              </TooltipTrigger>
+              <TooltipContent className="max-w-64">
+                Configure o valor de {year} em Configurações › Mensalidades para ver o previsto e o em aberto.
+              </TooltipContent>
+            </Tooltip>
+          )
+        }
+      >
+        <Stat
+          label={`Recebido em ${year}${filtered ? " (na seleção)" : ""}`}
+          value={money(amounts.total / 100)}
+          tone="success"
+        />
+        <Stat label="Pagamentos" value={String(amounts.count)} />
+        {price && (
+          <Stat label={`Previsto (${money(price.monthlyCents / 100)}/mês)`} value={money(expectedTotal / 100)} />
         )}
-      </div>
+        {price && (
+          <Stat label="Em aberto" value={money(openTotal / 100)} tone={openTotal > 0 ? "destructive" : "neutral"} />
+        )}
+        {amounts.outsideGrid > 0 && <Stat label="Recebido em jan/fev" value={money(amounts.outsideGrid / 100)} />}
+      </StatStrip>
 
       <FilterBar
         end={
@@ -500,7 +498,7 @@ export function FeeGrid({
             </colgroup>
             <thead ref={head} className="sticky top-0 z-10 bg-muted">
               <tr aria-rowindex={virtual ? 1 : undefined}>
-                <th scope="col" className="sticky left-0 z-10 bg-muted px-3 py-2 text-right font-semibold">
+                <th scope="col" className="sticky left-0 z-10 bg-muted px-3 py-2 text-left font-semibold">
                   Associado
                 </th>
                 {FEE_MONTHS.map((m) => (
@@ -903,7 +901,7 @@ const FeeLine = memo(function FeeLine({
         scope="row"
         style={bar.style}
         className={cn(
-          "sticky left-0 bg-card px-3 py-1.5 text-right tracking-normal normal-case group-hover/row:bg-accent group-has-[[aria-expanded=true]]/row:bg-accent",
+          "sticky left-0 bg-card px-3 py-1.5 text-left tracking-normal normal-case group-hover/row:bg-accent group-has-[[aria-expanded=true]]/row:bg-accent",
           bar.className,
         )}
       >
@@ -1420,16 +1418,6 @@ function ExemptionDialog({
         </form>
       </DialogContent>
     </Dialog>
-  );
-}
-
-/** Número da faixa de totais: rótulo pequeno e valor em destaque, lado a lado com os outros. */
-function Figure({ label, value, className }: { label: string; value: string; className?: string }) {
-  return (
-    <div className="grid min-w-36 gap-0.5 px-5 py-1">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className={cn("m-0 num text-xl leading-tight font-bold", className)}>{value}</dd>
-    </div>
   );
 }
 

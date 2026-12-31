@@ -24,7 +24,7 @@ import {
   IconLock,
 } from "@tabler/icons-react";
 import { Alert, AlertDescription, AlertTitle } from "@geas/ui/components/alert";
-import { PageBody, PageHeader, SectionTabs } from "@geas/ui";
+import { PageBody, PageHeader } from "@geas/ui";
 import { buttonVariants } from "@geas/ui/components/button";
 import { Badge } from "@geas/ui/components/badge";
 import { ListCard } from "@geas/ui/components/stat-card";
@@ -38,6 +38,7 @@ import {
 } from "@/lib/server/associates/attendance-alerts";
 import { AlignBottoms } from "@/components/shell/align-bottoms";
 import { DateTile } from "@/components/shell/date-tile";
+import { QueryChoice } from "@/components/shell/query-filters";
 import { GestaoHeader } from "@/components/shell/gestao-header";
 import { HomeCalendar } from "@/components/shell/home-calendar";
 import { HomeList } from "@/components/shell/home-list";
@@ -263,12 +264,13 @@ export default async function Home({
       : undefined;
   const hiddenControlQuery = hiddenParam(associates.hiddenControlDirectorates);
   const controlFilter = hiddenControlQuery ? `&ocultar=${encodeURIComponent(hiddenControlQuery)}` : "";
-  const scopeTabs = (
-    <SectionTabs
+  const scopeChoice = (
+    <QueryChoice
+      param="avisos"
       label="Escopo dos avisos"
-      tabs={[
-        { href: "/", label: "Meus avisos", active: !wholeGroup },
-        { href: "/?avisos=grupo", label: "Grupo todo", active: wholeGroup },
+      options={[
+        { value: "meus", label: "Meus avisos" },
+        { value: "grupo", label: "Grupo todo" },
       ]}
     />
   );
@@ -789,7 +791,7 @@ export default async function Home({
           }
           tabs={
             <>
-              {scopeTabs}
+              {scopeChoice}
               <GlobalSearch
                 // em tela grande, termina junto da coluna larga (a agenda, ao lado, tem 23rem e 1.25rem de vão)
                 className="min-w-60 flex-1 max-sm:basis-full xl:mr-[24.25rem]"
@@ -1223,9 +1225,7 @@ function Figure({
           label
         )}
       </dt>
-      <dd
-        className={cn("m-0 font-semibold", large ? "text-xl @md:text-3xl" : "text-xl", negative && "text-destructive")}
-      >
+      <dd className={cn("m-0 font-semibold", large ? "text-xl @md:text-3xl" : "text-xl", negative && "text-expense")}>
         {value}
       </dd>
     </div>

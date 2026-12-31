@@ -7,6 +7,8 @@ import { SetupNeeded } from "@/components/shell/setup-needed";
 import { canReadInventoryHistory } from "@/lib/inventory/access";
 import { pageSession } from "@/lib/server/session";
 
+export const metadata = { title: "Configurações: histórico" };
+
 /** Histórico de alterações do Inventário (067). */
 export default async function InventoryAuditPage({
   searchParams,

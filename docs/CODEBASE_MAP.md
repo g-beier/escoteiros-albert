@@ -119,7 +119,8 @@ graph TB
 | `components/app-menu.tsx`, `user-menu.tsx`, `header-panel.tsx` | Menu with every module (columns; accordion below 1024px); account menu; the panel both open from a header button (`floating` = small menu under the button) |
 | `components/option-controls.tsx` | `OptionSelect`, `OptionCombobox` — string value, `""` = unset, **no `name`**: forms add a hidden input |
 | `components/tree-drag.tsx` | `useTreeDrag({dropError, onDrop})`, `DragHandle`, `DROP_CLASS`; HTML5 DnD only (no touch) |
-| `components/section-card.tsx`, `stat-card.tsx` | `SectionCard/Header/Body/Count`, `StatCard`, `ListCard` |
+| `components/section-card.tsx`, `stat-card.tsx` | `SectionCard/Header/Body/Count`, `StatStrip`/`Stat` (resumo em números), `ListCard` |
+| `components/form-footer.tsx` | `FormFooter`: pé dos formulários de tela inteira |
 | `lib/use-action-toast.ts` | `ActionResult {error?, success?, tone?}` → sonner toast |
 | other `components/*` | shadcn base-mira on **Base UI** (use `render={...}`, never `asChild`) |
 

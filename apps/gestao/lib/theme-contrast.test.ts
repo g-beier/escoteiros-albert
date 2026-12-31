@@ -97,6 +97,11 @@ describe("contraste dos papéis", () => {
     ["accent-foreground", "accent"],
     ["popover-foreground", "popover"],
     ["destructive", "card"],
+    ["primary-foreground", "primary-hover"],
+    ["income", "card"],
+    ["income", "income-soft"],
+    ["expense", "card"],
+    ["expense", "expense-soft"],
   ];
   it.each(text)("texto %s sobre %s ≥ 4,5:1", (fg, bg) => {
     expect(contrast(role(fg), role(bg))).toBeGreaterThanOrEqual(4.5);

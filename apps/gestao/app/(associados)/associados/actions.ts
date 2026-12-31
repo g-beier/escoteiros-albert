@@ -265,7 +265,7 @@ export async function deleteFunction(_previous: ActionResult, formData: FormData
     async ({ db }) => {
       await functions.remove(db, id(formData, "functionId"));
       revalidate();
-      return { success: "Função apagada.", tone: "neutral" };
+      return { success: "Função excluída.", tone: "neutral" };
     },
   );
 }

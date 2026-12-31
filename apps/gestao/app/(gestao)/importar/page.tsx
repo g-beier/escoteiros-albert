@@ -7,6 +7,8 @@ import { FILHOTES_ENABLED } from "@/lib/features";
 import * as imports from "@/lib/server/import";
 import { pageSession } from "@/lib/server/session";
 
+export const metadata = { title: "Importar dados" };
+
 /** Importação por CSV (docs/importacao.md): pede `dados:importar`. O extrato do banco entra pela tela do Extrato. */
 export default async function ImportPage() {
   const { member } = await pageSession();

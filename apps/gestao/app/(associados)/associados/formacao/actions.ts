@@ -101,7 +101,7 @@ export async function removeTrainingAdult(associateId: string): Promise<ActionRe
       data.set("associateId", associateId);
       await training.removeAdult(db, id(data, "associateId"));
       revalidate();
-      return { success: "Registros do plano apagados.", tone: "neutral" };
+      return { success: "Registros do plano excluídos.", tone: "neutral" };
     },
   );
 }

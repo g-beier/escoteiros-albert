@@ -9,7 +9,7 @@ import { OptionSelect } from "@geas/ui/components/option-controls";
 import { NoteMark } from "@geas/ui/components/note-mark";
 import { ReviewDot } from "@geas/ui/components/review-dot";
 import { SectionCard, SectionCount, SectionHeader } from "@geas/ui/components/section-card";
-import { ListCard, StatCard } from "@geas/ui/components/stat-card";
+import { ListCard, Stat, StatStrip } from "@geas/ui/components/stat-card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
 import { DragHandle, DROP_CLASS, useTreeDrag } from "@geas/ui/components/tree-drag";
 import { FILL_COLOR_HEX } from "@geas/ui/lib/fill-colors";
@@ -160,8 +160,11 @@ function ListTable() {
 
 const Cards = () => (
   <div className="grid gap-3 sm:grid-cols-2">
-    <StatCard label="Saldo em contas" value="R$ 4.320,00" tone="success" />
-    <StatCard label="Mensalidades vencidas" value="7" tone="warning" href="/mensalidades" />
+    <StatStrip className="sm:col-span-2">
+      <Stat label="Recebido em 2027" value="R$ 4.320,00" tone="success" />
+      <Stat label="Pagamentos" value="96" />
+      <Stat label="Em aberto" value="R$ 315,00" tone="destructive" />
+    </StatStrip>
     <ListCard title="Últimos lançamentos" titleId="v-ultimos" count={12} href="/lancamentos" linkLabel="Ver todos">
       <ul className="m-0 list-none p-0 text-sm">
         <li className="flex justify-between border-b px-4 py-2">

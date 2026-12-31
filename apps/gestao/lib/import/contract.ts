@@ -3209,7 +3209,7 @@ export const FILES: readonly FileSpec[] = [
         ],
       ],
     },
-    notes: ["Apagar um evento é só na tela (apaga também a ação dele)."],
+    notes: ["Excluir um evento é só na tela (exclui também a ação dele)."],
   },
   {
     kind: "acoes",

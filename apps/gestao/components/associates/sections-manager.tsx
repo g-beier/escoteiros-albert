@@ -346,7 +346,7 @@ function DeleteSectionDialog({
       description={
         needsTarget
           ? `A seção tem vínculos. Eles passam para a seção escolhida, do ramo ${branchLabels[section.branch]}.`
-          : "A seção não tem nenhum vínculo e será apagada."
+          : "A seção não tem nenhum vínculo e será excluída."
       }
       action={deleteSection}
       submitLabel="Excluir seção"

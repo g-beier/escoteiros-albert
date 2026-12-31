@@ -74,7 +74,7 @@ test("lançamento rápido: entra para revisar e sai da lista ao revisar", async 
 
 test("associado rápido: cadastrado para um editor revisar", async ({ page }) => {
   await page.goto("/rapido");
-  await page.getByRole("link", { name: /Associado novo/ }).click();
+  await page.getByRole("link", { name: /Novo associado/ }).click();
   await page.getByLabel("Nome").fill(person);
   await chooseOption(page, "Ramo, seção e equipe", "Adulto");
   await page.getByRole("button", { name: "Cadastrar associado" }).click();
@@ -98,7 +98,7 @@ test("busca única: acha o associado (sem acento nem maiúsculas) e o menu Regis
   const register = page
     .getByRole("region", { name: "Registrar" })
     .or(page.locator("section").filter({ has: page.getByRole("heading", { name: "Registrar" }) }));
-  await expect(register.getByRole("link", { name: /Material novo/ })).toBeVisible();
+  await expect(register.getByRole("link", { name: /Novo material/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Cadastrar material novo/ })).toHaveCount(0);
   // o associado do teste anterior, buscado pela parte final do nome, sem acento e em minúsculas
   const words = person.split(" ");

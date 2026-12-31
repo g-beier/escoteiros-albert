@@ -57,6 +57,8 @@ import * as enrollmentsData from "@/lib/server/associates/enrollment";
 import { EnrollmentCard, EnrollmentHistory } from "@/components/associates/enrollment/enrollment-card";
 import { pendingOf } from "@/lib/associates/enrollment";
 
+export const metadata = { title: "Ficha" };
+
 /**
  * Ficha do associado, o único lugar com entrada, passagens e histórico: dados (jovem: período de transição do ramo;
  * escotista: seções), funções (só adultos), familiares (jovens), controle de dados, passagens e períodos de

@@ -236,8 +236,8 @@ export function MultiFilter({
                   <span
                     className={cn(
                       "truncate",
-                      option.tone === "receita" && "text-success",
-                      option.tone === "despesa" && "text-destructive",
+                      option.tone === "receita" && "text-income",
+                      option.tone === "despesa" && "text-expense",
                       (option.depth ?? 0) === 0 && dimension.descendants && "font-semibold",
                     )}
                   >

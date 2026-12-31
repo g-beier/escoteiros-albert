@@ -1,4 +1,5 @@
 import { upperCaseName } from "@geas/ui/lib/text";
+import { amountTone } from "@/components/finance/amount-tone";
 import { DelegatedContextMenu } from "@/components/shell/row-actions";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
 import {
@@ -49,8 +50,7 @@ function Clip({ text }: { text: string | null | undefined }) {
   );
 }
 const headCell = "h-8 px-2.5 text-[12px] font-semibold tracking-wide text-muted-foreground uppercase";
-const amountCell = (cents: number) =>
-  cn(cell, "text-right num font-semibold whitespace-nowrap", cents < 0 && "text-destructive");
+const amountCell = (cents: number) => cn(cell, "text-right num font-semibold whitespace-nowrap", amountTone(cents));
 
 const COLUMN_FILTERS: Record<string, FilterKey> = {
   Conta: "conta",
@@ -241,16 +241,16 @@ function useVisibleColumns(all: Column[], selectable: boolean, rows: AnyRow[], t
   }, [all, selectable, hidden, rows, tableWidth]);
 }
 
-/** Rubrica com código e cor do tipo, como na planilha: verde receita, vermelho despesa; cortada só se não couber na coluna. */
+/** Rubrica com código e cor do tipo, como na planilha: verde receita, laranja despesa; cortada só se não couber na coluna. */
 function CategoryTag({ code, name, kind }: { code: string | null; name: string; kind: "receita" | "despesa" | null }) {
   return (
     <span
       className={cn(
         "inline-flex max-w-full items-center gap-1 truncate rounded px-1.5 py-0.5 font-medium",
         kind === "receita"
-          ? "bg-success-soft text-success"
+          ? "bg-income-soft text-income"
           : kind === "despesa"
-            ? "bg-destructive/10 text-destructive"
+            ? "bg-expense-soft text-expense"
             : "bg-muted text-muted-foreground",
       )}
       title={code ? `${code} ${name}` : name}
@@ -665,8 +665,7 @@ export function SplitTable({ rows, filtered, scroller }: { rows: SplitRow[]; fil
 
 /* Telas estreitas (< md): um cartão por lançamento ou rateio, com as informações principais. */
 
-const cardAmount = (cents: number) =>
-  cn("shrink-0 num text-sm font-semibold whitespace-nowrap", cents < 0 && "text-destructive");
+const cardAmount = (cents: number) => cn("shrink-0 num text-sm font-semibold whitespace-nowrap", amountTone(cents));
 const Meta = ({ parts }: { parts: (React.ReactNode | null | undefined)[] }) => (
   <p className="m-0 flex flex-wrap gap-x-1.5 text-xs text-muted-foreground">
     {parts.filter(Boolean).map((part, index) => (

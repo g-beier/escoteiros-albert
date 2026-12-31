@@ -9,6 +9,7 @@ import { FilePicker } from "@geas/ui/components/file-picker";
 import { HelpHint } from "@geas/ui/components/help-hint";
 import { Input } from "@geas/ui/components/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@geas/ui/components/input-group";
+import { FormFooter } from "@geas/ui/components/form-footer";
 import { Label } from "@geas/ui/components/label";
 import { MoneyInput } from "@geas/ui/components/money-input";
 import { CreatableCombobox, OptionCombobox, OptionSelect } from "@geas/ui/components/option-controls";
@@ -183,6 +184,21 @@ function ServerForm() {
   );
 }
 
+const Footer = () => (
+  <FormFooter
+    start={
+      <Button variant="destructive" size="lg">
+        Excluir material…
+      </Button>
+    }
+  >
+    <Button variant="outline" size="lg">
+      Cancelar
+    </Button>
+    <Button size="lg">Salvar material</Button>
+  </FormFooter>
+);
+
 export const FIELDS: Demo[] = [
   {
     title: "Texto e valor",
@@ -194,4 +210,5 @@ export const FIELDS: Demo[] = [
   { title: "Cor", of: ["color-swatches"], Example: Colors },
   { title: "Arquivo", of: ["file-picker"], Example: FileField },
   { title: "Formulário", of: ["action-form"], Example: ServerForm },
+  { title: "Pé do formulário", of: ["form-footer"], Example: Footer },
 ];

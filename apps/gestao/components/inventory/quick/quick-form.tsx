@@ -69,7 +69,7 @@ export function QuickForm({
     const payload = formEntries(formData);
     const queue = async (): Promise<ActionResult> => {
       if (kind === "novo") {
-        const label = `Material novo: ${String(formData.get("name") ?? "").trim()}`;
+        const label = `Novo material: ${String(formData.get("name") ?? "").trim()}`;
         await enqueue({ kind: "material", key: clientKey, userId, label, payload });
         return { success: "Sem sinal: material guardado na fila. Vai ser enviado quando a conexão voltar." };
       }

@@ -26,7 +26,7 @@ A célula cinza quer dizer que o item não se aplica àquela pessoa.
 3. Conforme o item, preencha a data ou o ano. Quando o item vence, a tela calcula a validade.
 4. Se precisar, escreva uma **Observação (opcional)** e clique em **Salvar situação**.
 
-Quando a validade passa, o item aparece como **Desatualizado**. **Apagar situação** deixa a célula sem registro.
+Quando a validade passa, o item aparece como **Desatualizado**. **Excluir situação** deixa a célula sem registro.
 
 ![Formulário da ficha médica de um jovem, com situação, data, validade e observação.](imagens/controle-celula.webp "A ficha venceu em 08/11/2026. Ao trocar a data, a validade é calculada de novo.")
 

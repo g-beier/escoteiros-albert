@@ -180,8 +180,8 @@ export function EntryAttachments({
           <DialogHeader>
             <DialogTitle>Excluir anexo?</DialogTitle>
             <DialogDescription>
-              “{toRemove?.file_name}” será apagado do armazenamento. A exclusão fica registrada na auditoria; a situação
-              da pasta física não muda.
+              “{toRemove?.file_name}” será excluído do armazenamento. A exclusão fica registrada na auditoria; a
+              situação da pasta física não muda.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

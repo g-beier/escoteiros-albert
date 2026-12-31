@@ -15,6 +15,8 @@ import * as locationsData from "@/lib/server/inventory/locations";
 import * as materials from "@/lib/server/inventory/materials";
 import { pageSession } from "@/lib/server/session";
 
+export const metadata = { title: "Movimentar material" };
+
 /** Material no registro rápido: sem `acao`, os botões das ações; com `acao`, o formulário dela. */
 export default async function QuickMaterial({
   params,

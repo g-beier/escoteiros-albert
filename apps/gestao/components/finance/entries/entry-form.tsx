@@ -26,6 +26,7 @@ import { Input } from "@geas/ui/components/input";
 import { MoneyInput } from "@geas/ui/components/money-input";
 import { Textarea } from "@geas/ui/components/textarea";
 import { NOTES_MAX } from "@/lib/finance/entry-schema";
+import { FormFooter } from "@geas/ui/components/form-footer";
 import { Label } from "@geas/ui/components/label";
 import { Link } from "@geas/ui/components/link";
 import { accountAfterPaymentChange } from "@/lib/finance/accounts";
@@ -815,7 +816,7 @@ export function EntryForm({
             <Label htmlFor="entry-total">
               Valor total
               {draft.direction && (
-                <span className={cn("ml-1", draft.direction === "saida" ? "text-destructive" : "text-success")}>
+                <span className={cn("ml-1", draft.direction === "saida" ? "text-expense" : "text-income")}>
                   · {draft.direction === "saida" ? "saída" : "entrada"}
                 </span>
               )}
@@ -944,7 +945,7 @@ export function EntryForm({
                       <Label htmlFor={`split-amount-${index}`}>
                         Valor
                         {split.categoryId && (
-                          <span className={cn("ml-1", splitSign(split) < 0 ? "text-destructive" : "text-success")}>
+                          <span className={cn("ml-1", splitSign(split) < 0 ? "text-expense" : "text-income")}>
                             {splitSign(split) < 0 ? "−" : "+"}
                           </span>
                         )}
@@ -1180,8 +1181,8 @@ export function EntryForm({
             Soma do rateio: <strong className="num">{money(splitCents / 100)}</strong>
             {mixed && (
               <span className="ml-2 text-muted-foreground">
-                (receitas <span className="num text-success">{money(incomeCents / 100)}</span>, despesas{" "}
-                <span className="num text-destructive">{money(expenseCents / 100)}</span>)
+                (receitas <span className="num text-income">{money(incomeCents / 100)}</span>, despesas{" "}
+                <span className="num text-expense">{money(expenseCents / 100)}</span>)
               </span>
             )}
             {debtCents > 0 && (
@@ -1196,7 +1197,7 @@ export function EntryForm({
               aria-live="polite"
               className={cn("font-semibold", balanced ? "text-success" : "text-destructive")}
             >
-              {balanced ? "✓ Valores conferem" : `Diferença: ${money(remaining / 100)}`}
+              {balanced ? "✓ Valores conferem" : remaining !== 0 && `Diferença: ${money(remaining / 100)}`}
             </span>
           )}
         </div>
@@ -1246,39 +1247,41 @@ export function EntryForm({
       </div>
 
       {!readOnly && (
-        <div className="sticky bottom-0 z-10 -mx-5 -mb-5 flex flex-wrap items-center justify-between gap-2 border-t bg-card px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          <div>
-            {entry && (
-              <Button type="button" variant="destructive" onClick={() => setConfirmDelete(true)}>
+        <FormFooter
+          sticky
+          className="-mx-5 -mb-5 px-5"
+          start={
+            entry && (
+              <Button type="button" variant="destructive" size="lg" onClick={() => setConfirmDelete(true)}>
                 <IconTrash data-icon="inline-start" /> Excluir lançamento
               </Button>
-            )}
-          </div>
-          <div className="flex gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => (entry && dirty ? setDraft(saved) : router.push(targetBack()))}
-            >
-              {entry && dirty ? "Descartar alterações" : "Voltar"}
+            )
+          }
+        >
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            onClick={() => (entry && dirty ? setDraft(saved) : router.push(targetBack()))}
+          >
+            {entry && dirty ? "Descartar alterações" : "Cancelar"}
+          </Button>
+          {onlyDebt ? (
+            <Button type="submit" size="lg" disabled={!linesReady || !onlyDebtSales || pending}>
+              {pending ? "Salvando…" : "Lançar dívida"}
             </Button>
-            {onlyDebt ? (
-              <Button type="submit" size="lg" disabled={!linesReady || !onlyDebtSales || pending}>
-                {pending ? "Salvando…" : "Lançar dívida"}
-              </Button>
-            ) : (
-              <Button
-                type="submit"
-                size="lg"
-                disabled={
-                  !draft.direction || !balanced || !linesReady || !salesReady || pending || (Boolean(entry) && !dirty)
-                }
-              >
-                {pending ? "Salvando…" : entry ? "Salvar alterações" : receive ? "Receber" : "Salvar lançamento"}
-              </Button>
-            )}
-          </div>
-        </div>
+          ) : (
+            <Button
+              type="submit"
+              size="lg"
+              disabled={
+                !draft.direction || !balanced || !linesReady || !salesReady || pending || (Boolean(entry) && !dirty)
+              }
+            >
+              {pending ? "Salvando…" : entry ? "Salvar alterações" : receive ? "Receber" : "Salvar lançamento"}
+            </Button>
+          )}
+        </FormFooter>
       )}
 
       {receiving && (
@@ -1501,8 +1504,8 @@ function DirectionButton({
         "inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-semibold transition-colors disabled:cursor-default",
         selected
           ? entrada
-            ? "border-success bg-success-soft text-success"
-            : "border-destructive bg-destructive/10 text-destructive"
+            ? "border-income bg-income-soft text-income"
+            : "border-expense bg-expense-soft text-expense"
           : "border-border bg-card text-muted-foreground hover:text-foreground",
         disabled && !selected && "opacity-50",
       )}

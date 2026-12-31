@@ -113,7 +113,7 @@ export function FilterToggle({
       {count !== undefined && (
         <span
           className={cn(
-            "inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-muted px-1 num text-[11px] leading-none font-semibold text-foreground group-aria-pressed/toggle:bg-primary-foreground/20 group-aria-pressed/toggle:text-primary-foreground",
+            "inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-muted px-1 num text-2xs leading-none font-semibold text-foreground group-aria-pressed/toggle:bg-primary-foreground/20 group-aria-pressed/toggle:text-primary-foreground",
             tone === "caution" && "bg-caution-soft text-caution",
           )}
         >

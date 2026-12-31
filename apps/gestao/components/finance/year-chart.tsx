@@ -89,11 +89,11 @@ export function YearChart({
                   >
                     <span className="flex min-h-0 flex-1 items-end justify-center gap-0.5">
                       <span
-                        className="w-2/5 max-w-4 rounded-t-sm bg-chart-1"
+                        className="w-2/5 max-w-4 rounded-t-sm bg-income-fill"
                         style={{ height: height(month.income) }}
                       />
                       <span
-                        className="w-2/5 max-w-4 rounded-t-sm bg-chart-3"
+                        className="w-2/5 max-w-4 rounded-t-sm bg-expense-fill"
                         style={{ height: height(month.expense) }}
                       />
                     </span>
@@ -139,7 +139,7 @@ export function ChartSwatch({ series }: { series: "income" | "expense" }) {
   return (
     <span
       aria-hidden
-      className={cn("size-2.5 shrink-0 rounded-[3px]", series === "income" ? "bg-chart-1" : "bg-chart-3")}
+      className={cn("size-2.5 shrink-0 rounded-[3px]", series === "income" ? "bg-income-fill" : "bg-expense-fill")}
     />
   );
 }

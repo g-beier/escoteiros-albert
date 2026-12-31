@@ -22,6 +22,8 @@ import * as enrollments from "@/lib/server/associates/enrollment";
 import { activePaymentMethods, fetchRegistrationSettings } from "@/lib/server/finance/registration";
 import { pageSession, permissionHolderNames } from "@/lib/server/session";
 
+export const metadata = { title: "Inscrição" };
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Andamento de uma inscrição (ou efetivação): retomável; concluída, mostra o registro do que foi feito. */

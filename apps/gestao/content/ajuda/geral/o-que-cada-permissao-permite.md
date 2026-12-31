@@ -93,7 +93,7 @@ O que muda na prática:
 | Permissão                          | O que permite                                                            | Precisa de              |
 | ---------------------------------- | ------------------------------------------------------------------------ | ----------------------- |
 | **Ver o Controle de dados** (P)    | Ver a situação dos itens de cada pessoa, com os responsáveis dos jovens. | Ver a lista             |
-| **Marcar o Controle de dados** (P) | Registrar e apagar a situação dos itens, inclusive os acessos removidos. | Ver o Controle de dados |
+| **Marcar o Controle de dados** (P) | Registrar e excluir a situação dos itens, inclusive os acessos removidos. | Ver o Controle de dados |
 | **Configurar o Controle de dados** | Criar e mudar itens, validades e instruções.                             | Ver o Controle de dados |
 
 Padronizar uma coluna inteira pede as duas últimas.

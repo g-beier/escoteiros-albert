@@ -38,7 +38,7 @@ export function ControlBadge({
     <span
       title={label}
       className={cn(
-        "inline-flex h-5 items-center justify-center rounded-full border px-2 text-[11px] font-semibold whitespace-nowrap",
+        "inline-flex h-5 items-center justify-center rounded-full border px-2 text-2xs font-semibold whitespace-nowrap",
         value && "num",
         TONE_CLASS[statusTone[status]],
         className,

@@ -33,6 +33,8 @@ import * as life from "@/lib/server/associates/scout-life";
 import { hasRecord } from "@/lib/associates/access";
 import { pageSession } from "@/lib/server/session";
 
+export const metadata = { title: "Vida escoteira da pessoa" };
+
 /**
  * Vida escoteira de um associado: resumo (barra, anos, estrelas por ramo), avisos (estrela a entregar, vigente diferente
  * do cadastro), a linha do tempo vertical com os eventos do cadastro e os lançados à mão, e a edição de períodos,

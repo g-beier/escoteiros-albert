@@ -34,6 +34,8 @@ import * as life from "@/lib/server/associates/scout-life";
 import { canSeeRecords, hasRecord } from "@/lib/associates/access";
 import { pageSession } from "@/lib/server/session";
 
+export const metadata = { title: "Vida escoteira" };
+
 type Search = { situacao?: string; q?: string; ver?: string };
 
 type Counted = { summary: LifeSummary; periods: readonly unknown[] };
@@ -181,7 +183,7 @@ export default async function GroupLifePage({ searchParams }: { searchParams: Pr
           ) : (
             <div>
               {/* Eixo dos anos fixo no topo ao rolar a lista (o cartão fica sem overflow-hidden para o sticky funcionar). */}
-              <div className="sticky top-0 z-10 grid grid-cols-[minmax(0,1fr)_auto_auto] items-end gap-3 border-b bg-muted px-4 py-1.5 text-[11px] font-semibold text-muted-foreground uppercase lg:grid-cols-[15rem_minmax(0,1fr)_10.5rem_8.5rem]">
+              <div className="sticky top-0 z-10 grid grid-cols-[minmax(0,1fr)_auto_auto] items-end gap-3 border-b bg-muted px-4 py-1.5 text-2xs font-semibold text-muted-foreground uppercase lg:grid-cols-[15rem_minmax(0,1fr)_10.5rem_8.5rem]">
                 <span>Nome</span>
                 <span className="relative hidden h-4 lg:block" aria-hidden>
                   {ticks.map((y) => (
@@ -214,7 +216,7 @@ export default async function GroupLifePage({ searchParams }: { searchParams: Pr
                       >
                         {upperCaseName(associate.name)}
                       </Link>
-                      <span className="block truncate text-[11px] leading-tight text-muted-foreground">
+                      <span className="block truncate text-2xs leading-tight text-muted-foreground">
                         {summary.promiseDate ? (
                           <>
                             Promessa <span className="num">{dateBR(summary.promiseDate)}</span>
@@ -244,7 +246,7 @@ export default async function GroupLifePage({ searchParams }: { searchParams: Pr
                           label={`Vida escoteira de ${upperCaseName(associate.name)}`}
                         />
                       ) : (
-                        <span className="relative text-[11px] text-muted-foreground">sem período registrado</span>
+                        <span className="relative text-2xs text-muted-foreground">sem período registrado</span>
                       )}
                     </div>
                     <StarsCell summary={summary} />

@@ -47,7 +47,7 @@ export type StatusTarget = {
 
 /**
  * Diálogo da situação de um item para um associado: situação, data, validade e observação. Validade em branco num
- * item que vence (ok) é calculada no banco a partir da data. "Apagar" volta a célula para "sem registro".
+ * item que vence (ok) é calculada no banco a partir da data. "Excluir situação" volta a célula para "sem registro".
  * Item que mostra um valor: o campo principal é o Ano (`value_year`) ou a Data (a validade); a situação pode ficar em
  * branco e vira ok ao salvar com o valor.
  */
@@ -297,7 +297,7 @@ function StatusForm({
             </>
           )}
         </div>
-        {/* "Salvar" vem antes no HTML: Enter num campo aciona o primeiro botão de envio (nunca o "Apagar"); a ordem
+        {/* "Salvar" vem antes no HTML: Enter num campo aciona o primeiro botão de envio (nunca o "Excluir"); a ordem
             na tela fica a mesma pelo flex-row-reverse */}
         <DialogFooter className="sm:flex-row-reverse sm:justify-between">
           <div className="flex flex-col-reverse gap-2 sm:flex-row">
@@ -320,15 +320,15 @@ function StatusForm({
                 event.preventDefault();
                 const button = event.currentTarget;
                 const confirmed = await confirmAction({
-                  title: "Apagar esta situação?",
+                  title: "Excluir esta situação?",
                   description: "A célula volta a ficar sem registro.",
-                  confirmLabel: "Apagar situação",
+                  confirmLabel: "Excluir situação",
                   destructive: true,
                 });
                 if (confirmed && button.isConnected) button.form?.requestSubmit(button);
               }}
             >
-              Apagar situação
+              Excluir situação
             </Button>
           ) : (
             <span />

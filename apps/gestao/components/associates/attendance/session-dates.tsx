@@ -111,7 +111,7 @@ export function SessionDates({ year, sessions, today }: { year: number; sessions
               {["D", "S", "T", "Q", "Q", "S", "S"].map((d, i) => (
                 <th
                   key={i}
-                  className="h-6 w-8 bg-transparent p-0 text-center text-[11px] font-semibold text-muted-foreground"
+                  className="h-6 w-8 bg-transparent p-0 text-center text-2xs font-semibold text-muted-foreground"
                 >
                   {d}
                 </th>
@@ -144,7 +144,7 @@ export function SessionDates({ year, sessions, today }: { year: number; sessions
                         >
                           {Number(iso.slice(8, 10))}
                           {count > 1 && (
-                            <span className="absolute top-0.5 right-0.5 text-[11px] leading-none">{count}</span>
+                            <span className="absolute top-0.5 right-0.5 text-2xs leading-none">{count}</span>
                           )}
                         </button>
                       )}

@@ -10,6 +10,8 @@ import * as associates from "@/lib/server/associates/associates";
 import * as sections from "@/lib/server/associates/sections";
 import { pageSession } from "@/lib/server/session";
 
+export const metadata = { title: "Dados cadastrais" };
+
 export default async function EditAssociate({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { user, member } = await pageSession();

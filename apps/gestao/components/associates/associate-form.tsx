@@ -11,6 +11,7 @@ import {
   FieldLabel,
   FieldTitle,
 } from "@geas/ui/components/field";
+import { FormFooter } from "@geas/ui/components/form-footer";
 import { Label, RequiredNote } from "@geas/ui/components/label";
 import { RadioGroup, RadioGroupItem } from "@geas/ui/components/radio-group";
 import { Textarea } from "@geas/ui/components/textarea";
@@ -57,7 +58,7 @@ export function Field({
         {label}
       </Label>
       {children}
-      {hint && <p className="m-0 text-[11px] text-muted-foreground">{hint}</p>}
+      {hint && <p className="m-0 text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
 }
@@ -70,6 +71,10 @@ export function Field({
  * ficam presos ao pé da tela. Sem sinal, vai para a fila do aparelho (lib/offline-queue.ts) de `userId`.
  * O cadastro completo permite escolher o registro e preencher o apelido.
  */
+
+/** O ramo vem de um seletor (campo oculto): o `required` do HTML não o alcança. */
+const placementIssues = (data: FormData) =>
+  data.get("branch") ? [] : [{ field: "branch", message: "Escolha o ramo, a seção ou a equipe.", missing: true }];
 
 const REGISTRATION_HINTS: Record<Registration, string> = {
   provisorio: "Ainda sem o registro anual efetivado na UEB.",
@@ -103,7 +108,7 @@ export function AssociateForm({
     const clientKey = crypto.randomUUID();
     const payload = formEntries(formData);
     const queue = async (): Promise<ActionResult> => {
-      const label = `Associado novo: ${String(formData.get("name") ?? "").trim()}`;
+      const label = `Novo associado: ${String(formData.get("name") ?? "").trim()}`;
       await enqueue({ kind: "associado", key: clientKey, userId, label, payload });
       return { success: "Sem sinal: cadastro guardado na fila. Vai ser enviado quando a conexão voltar." };
     };
@@ -129,7 +134,7 @@ export function AssociateForm({
   const [registration, setRegistration] = useState<string>(associate?.registration ?? "provisorio");
 
   return (
-    <ActionForm action={action} result={state} className="grid gap-4">
+    <ActionForm action={action} result={state} validate={placementIssues} className="grid gap-4">
       <RequiredNote />
       {associate && <input type="hidden" name="id" value={associate.id} />}
       <div className="grid items-start gap-4 sm:grid-cols-2">
@@ -148,6 +153,7 @@ export function AssociateForm({
         <Field
           id="associate-placement"
           label="Ramo, seção e equipe"
+          required
           hint={
             creating
               ? "Adulto é só o ramo. Seção e equipe são opcionais: dá para completar depois, editando."
@@ -301,23 +307,17 @@ export function AssociateForm({
       <Field id="associate-notes" label="Observações">
         <Textarea id="associate-notes" name="notes" maxLength={500} rows={3} defaultValue={associate?.notes ?? ""} />
       </Field>
-      <div
-        className={cn(
-          "flex flex-wrap gap-2",
-          quick &&
-            "sticky bottom-0 z-10 -mx-4 -mb-4 border-t bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:static sm:m-0 sm:border-0 sm:bg-transparent sm:p-0",
-        )}
-      >
-        <Button type="submit" size="lg" disabled={pending || !place.branch}>
-          {pending ? "Salvando…" : creating ? "Cadastrar associado" : "Salvar"}
-        </Button>
+      <FormFooter sticky={quick && "mobile"}>
         <Link
           href={associate ? `/associados/${associate.id}` : quick ? "/rapido" : list}
           className={buttonVariants({ variant: "outline", size: "lg" })}
         >
           Cancelar
         </Link>
-      </div>
+        <Button type="submit" size="lg" disabled={pending}>
+          {pending ? "Salvando…" : creating ? "Cadastrar associado" : "Salvar"}
+        </Button>
+      </FormFooter>
     </ActionForm>
   );
 }

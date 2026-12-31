@@ -45,6 +45,8 @@ import * as relativesData from "@/lib/server/associates/relatives";
 import { NAME_WIDTH_COOKIES, nameWidthOf } from "@/lib/column-width";
 import { pageSession } from "@/lib/server/session";
 
+export const metadata = { title: "Controle de dados" };
+
 type Search = { publico?: string; q?: string; pendencias?: string; situacao?: string; ocultar?: string };
 
 /**

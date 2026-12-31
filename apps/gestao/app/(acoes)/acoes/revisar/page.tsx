@@ -10,6 +10,8 @@ import { tasksContext } from "@/lib/server/tasks/context";
 import * as tasksData from "@/lib/server/tasks/tasks";
 import { reviewQueue } from "@/lib/tasks/review";
 
+export const metadata = { title: "Revisar e confirmar" };
+
 /**
  * Pendências das Ações (050): o que quem não revisa, registro rápido ou fila sem sinal gravaram (pede
  * `acoes:revisar-acoes`) e o que passou da data sem confirmação (marcas previstas, eventos do grupo).

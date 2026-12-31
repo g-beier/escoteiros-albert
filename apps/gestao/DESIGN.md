@@ -141,6 +141,7 @@ Spacing: cell-x 12px, cell-y 6px, card-header-x 16px, card-header-y 10px, card-b
 Radius: sm 6px, md 8px, lg 10px, xl 14px, 2xl 18px, pill 9999px
 North Star: "Livro de registros do grupo"
 Rules:
+- The Verde-Entra Laranja-Sai Rule. A mesma do site: receita verde (`income`), despesa e negativo em laranja (`expense`); vermelho só para atraso, erro e exclusão.
 - The Brand-as-Shape Rule. As cores MIV (verde, laranja, amarelo e o roxo 300) são formas e realces, nunca texto.
 - The One Palette Rule. Financeiro, Inventário e Associados usam exatamente as mesmas cores.
 - The Site Mirror Rule. A escala da camada 1 é cópia da escala do site institucional.

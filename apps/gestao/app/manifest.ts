@@ -24,7 +24,7 @@ export default function manifest(): MetadataRoute.Manifest {
     ],
     shortcuts: [
       { name: "Lançamento financeiro", short_name: "Lançamento", url: "/rapido/lancamento" },
-      { name: "Material novo", short_name: "Material", url: "/rapido/inventario/novo" },
+      { name: "Novo material", short_name: "Material", url: "/rapido/inventario/novo" },
       { name: "Início", url: "/" },
     ],
   };

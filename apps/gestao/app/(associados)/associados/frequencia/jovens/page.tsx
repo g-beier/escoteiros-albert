@@ -24,6 +24,8 @@ import * as sectionsData from "@/lib/server/associates/sections";
 import { pageSession } from "@/lib/server/session";
 import { NAME_WIDTH_COOKIES, nameWidthOf } from "@/lib/column-width";
 
+export const metadata = { title: "Frequência dos jovens" };
+
 /**
  * Frequência dos jovens (071): uma grade só por ano, as seções empilhadas (faixa na cor do ramo), uma coluna por
  * sábado. Em transição o jovem aparece nas duas seções; depois da passagem, a linha na seção nova traz o histórico

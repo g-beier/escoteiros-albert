@@ -11,6 +11,8 @@ import { fundingCheck, investment, trainingYearOf, type FundingCheck } from "@/l
 import * as training from "@/lib/server/associates/training";
 import { pageSession } from "@/lib/server/session";
 
+export const metadata = { title: "Formação: investimento" };
+
 /** Formação › Investimento: custeio previsto por curso, com a frequência do ano anterior ao lado de cada um. */
 export default async function TrainingInvestmentPage({ searchParams }: { searchParams: Promise<{ ano?: string }> }) {
   const search = await searchParams;

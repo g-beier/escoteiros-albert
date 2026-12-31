@@ -7,6 +7,8 @@ import { SetupNeeded } from "@/components/shell/setup-needed";
 import * as families from "@/lib/server/inventory/families";
 import { pageSession } from "@/lib/server/session";
 
+export const metadata = { title: "Configurações: famílias" };
+
 export default async function FamiliesPage() {
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;

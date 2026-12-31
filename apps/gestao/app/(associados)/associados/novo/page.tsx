@@ -11,6 +11,8 @@ import * as sections from "@/lib/server/associates/sections";
 import { pageSession } from "@/lib/server/session";
 import { LastListLink } from "@/components/shell/last-list";
 
+export const metadata = { title: "Novo associado" };
+
 export default async function NewAssociate() {
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;

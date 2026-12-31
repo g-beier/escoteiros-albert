@@ -1,6 +1,7 @@
 import { Link } from "@geas/ui/components/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
+import { amountTone } from "@/components/finance/amount-tone";
 import { AppHeader } from "@/components/finance/app-header";
 import { PageBody, PageHeader } from "@/components/finance/nav/page-header";
 import { EntryForm } from "@/components/finance/entries/entry-form";
@@ -92,7 +93,7 @@ function StatementLineItem({ line }: { line: LinkedLine }) {
         <span data-copy className="min-w-0 font-medium break-words" title={line.line_description}>
           {party.name ?? line.line_description}
         </span>
-        <span className={cn("shrink-0 num font-semibold", line.line_amount_cents < 0 && "text-destructive")}>
+        <span className={cn("shrink-0 num font-semibold", amountTone(line.line_amount_cents))}>
           {money(line.line_amount_cents / 100)}
         </span>
       </div>
@@ -232,7 +233,7 @@ function History({ items }: { items: HistoryItem[] }) {
   );
 }
 
-export const metadata = { title: "Lançamento · GEAS Financeiro" };
+export const metadata = { title: "Lançamento" };
 
 export default async function EntryDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -310,11 +311,7 @@ export default async function EntryDetailPage({ params }: { params: Promise<{ id
           description={
             <>
               <span className="num">{dateBR(entry.date)}</span> ·{" "}
-              <span
-                className={
-                  entry.totalCents < 0 ? "num font-semibold text-destructive" : "num font-semibold text-foreground"
-                }
-              >
+              <span className={cn("num font-semibold", amountTone(entry.totalCents))}>
                 {money(entry.totalCents / 100)}
               </span>
               {" · "}

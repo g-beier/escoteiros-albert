@@ -30,6 +30,8 @@ import { MOVEMENT_LABELS, TRACKING_LABELS, timeBR, timestampBR } from "@/lib/inv
 import { formatCents } from "@/lib/format";
 import { pageSession } from "@/lib/server/session";
 
+export const metadata = { title: "Material" };
+
 export default async function MaterialDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { user, member } = await pageSession();
@@ -246,7 +248,7 @@ function SaleEntryLink({ row, canRead }: { row: Movement; canRead: boolean }) {
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="grid gap-0.5">
-      <dt className="text-[11px] text-muted-foreground">{label}</dt>
+      <dt className="text-2xs text-muted-foreground">{label}</dt>
       <dd className="m-0">{children}</dd>
     </div>
   );

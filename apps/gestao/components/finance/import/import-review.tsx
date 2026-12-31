@@ -166,7 +166,7 @@ export function ImportReview({
                     <TableCell
                       className={cn(
                         "px-2 py-1 text-right num font-medium",
-                        skipped ? "" : line.amountCents < 0 ? "text-destructive" : "text-success",
+                        skipped ? "" : line.amountCents < 0 ? "text-expense" : "text-income",
                       )}
                     >
                       {brl(line.amountCents)}

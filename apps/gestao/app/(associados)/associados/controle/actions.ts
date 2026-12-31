@@ -78,7 +78,7 @@ export async function clearControlStatus(_previous: ActionResult, formData: Form
     await controls.clearStatus(db, person(formData), id(formData, "itemId"));
     revalidatePath("/associados", "layout");
     revalidatePath("/");
-    return { success: "Situação apagada: sem registro.", tone: "neutral" };
+    return { success: "Situação excluída: sem registro.", tone: "neutral" };
   });
 }
 

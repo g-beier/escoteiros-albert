@@ -9,6 +9,8 @@ import { saveUserPermissions } from "../actions";
 import { EndSessionsButton } from "./end-sessions";
 import { PermissionsForm } from "./permissions-form";
 
+export const metadata = { title: "Permissões" };
+
 /** Permissões de uma pessoa: a lista dela, uma a uma ou preenchida com um modelo (docs/permissoes.md). */
 export default async function UserPermissionsPage({ params }: { params: Promise<{ id: string }> }) {
   const { user, member } = await pageSession();

@@ -13,6 +13,8 @@ import { filterAdults, type AdultSearch } from "@/lib/associates/training-filter
 import * as training from "@/lib/server/associates/training";
 import { pageSession } from "@/lib/server/session";
 
+export const metadata = { title: "Formação" };
+
 /** Formação › Adultos (aba Necessidades do Doc 19): por APF, a situação e as necessidades de cada adulto, hoje. */
 export default async function TrainingAdultsPage({ searchParams }: { searchParams: Promise<AdultSearch> }) {
   const search = await searchParams;

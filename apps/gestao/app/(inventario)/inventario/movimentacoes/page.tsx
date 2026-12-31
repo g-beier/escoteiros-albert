@@ -37,6 +37,8 @@ import * as locations from "@/lib/server/inventory/locations";
 import * as movements from "@/lib/server/inventory/movements";
 import { pageSession } from "@/lib/server/session";
 
+export const metadata = { title: "Movimentações" };
+
 const LIMIT = 200;
 const STATUSES = Object.keys(REVIEW_LABELS) as Status[];
 const KINDS = Object.keys(MOVEMENT_LABELS) as MovementKind[];

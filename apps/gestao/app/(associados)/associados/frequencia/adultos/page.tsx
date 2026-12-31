@@ -20,6 +20,8 @@ import * as functionsData from "@/lib/server/associates/functions";
 import * as sectionsData from "@/lib/server/associates/sections";
 import { pageSession } from "@/lib/server/session";
 
+export const metadata = { title: "Frequência dos adultos" };
+
 /**
  * Frequência dos adultos (071): colunas = lançamentos (data + rótulo, vários na mesma data), linhas =
  * escotistas por seção e os demais adultos pela primeira área das Ações; percentual SIM / (SIM + NÃO) no ano.

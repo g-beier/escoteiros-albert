@@ -26,6 +26,8 @@ import { monthBlocks, monthsWithActions, trainingGroup } from "@/lib/tasks/month
 import { canEditTask, canMarkTask } from "@/lib/tasks/access";
 import { MONTH_GROUPING } from "@/lib/view-cookies";
 
+export const metadata = { title: "Acompanhamento" };
+
 type Search = { ano?: string; minhas?: string; agrupar?: string; q?: string };
 
 /**

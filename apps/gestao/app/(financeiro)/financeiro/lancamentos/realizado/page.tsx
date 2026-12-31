@@ -11,7 +11,7 @@ import { entryDateRange, fetchRealizedModel } from "@/lib/server/finance/reports
 import { currentYear } from "@/lib/finance/filters";
 import { pageSession } from "@/lib/server/session";
 
-export const metadata = { title: "Realizado · GEAS Financeiro" };
+export const metadata = { title: "Realizado" };
 
 /** Realizado do ano na tela: o mesmo conteúdo da planilha de /exportar/realizado, sem baixar. */
 export default async function RealizedPage({ searchParams }: { searchParams: Promise<{ ano?: string }> }) {

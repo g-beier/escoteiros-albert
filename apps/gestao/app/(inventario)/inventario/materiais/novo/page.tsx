@@ -11,6 +11,8 @@ import * as families from "@/lib/server/inventory/families";
 import * as locations from "@/lib/server/inventory/locations";
 import { pageSession } from "@/lib/server/session";
 
+export const metadata = { title: "Novo material" };
+
 export default async function NewMaterial() {
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
@@ -36,7 +38,11 @@ export default async function NewMaterial() {
         <SectionCard>
           <SectionHeader title="Material" />
           <div className="p-4">
-            <MaterialForm families={familyOptions} locations={locationOptions(paths)} />
+            <MaterialForm
+              families={familyOptions}
+              locations={locationOptions(paths)}
+              cancelHref="/inventario/materiais"
+            />
           </div>
         </SectionCard>
       </PageBody>

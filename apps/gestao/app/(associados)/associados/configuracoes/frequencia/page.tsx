@@ -9,6 +9,8 @@ import { todayISO } from "@/lib/associates/model";
 import * as attendance from "@/lib/server/associates/attendance";
 import { pageSession } from "@/lib/server/session";
 
+export const metadata = { title: "Configurações: frequência" };
+
 /**
  * Configurações › Frequência (071): período de atividades dos jovens por ano (a grade mostra só os sábados dele) e o
  * percentual de presença abaixo do qual a grade dos adultos destaca.

@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { FormFooter } from "@geas/ui/components/form-footer";
 import { ActionForm } from "@geas/ui/components/action-form";
 import { Button } from "@geas/ui/components/button";
 import { FilterBar, FilterField } from "@geas/ui/components/filter-bar";
@@ -76,14 +77,19 @@ export function PermissionsForm({
           before={before}
           locked={self ? { code: MANAGE, reason: "Você não pode tirar de si." } : undefined}
         />
-        <div className="sticky bottom-0 mt-4 flex items-center justify-end gap-3 border-t bg-background py-3">
-          <span className="text-xs text-muted-foreground" role="status">
-            {changes === 0 ? "" : changes === 1 ? "1 mudança" : `${changes} mudanças`}
-          </span>
-          <Button type="submit" disabled={pending || changes === 0}>
+        <FormFooter
+          sticky
+          className="mx-0 mt-4 mb-0 bg-background px-0"
+          start={
+            <span className="text-xs text-muted-foreground" role="status">
+              {changes === 0 ? "" : changes === 1 ? "1 mudança" : `${changes} mudanças`}
+            </span>
+          }
+        >
+          <Button type="submit" size="lg" disabled={pending || changes === 0}>
             {pending ? "Salvando…" : "Salvar permissões"}
           </Button>
-        </div>
+        </FormFooter>
       </ActionForm>
     </>
   );
