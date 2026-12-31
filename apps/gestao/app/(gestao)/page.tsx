@@ -9,7 +9,8 @@ import { HOME_ALERT_MODULE_LABELS as MODULE_LABEL, type HomeAlertModule } from "
 import { directorateLabels, hiddenParam } from "@/lib/associates/controls";
 import { Link } from "@geas/ui/components/link";
 import { upperCaseName } from "@geas/ui/lib/text";
-import { EmptyState } from "@geas/ui/components/empty-state";
+import { BrandCorners, EmptyState } from "@geas/ui/components/empty-state";
+import { HOME_LIST_MAX, HOME_ROW, placeHomeCards, type HomeCard } from "@/lib/home-layout";
 import type { CSSProperties, ReactNode } from "react";
 import {
   IconArrowRight,
@@ -99,7 +100,11 @@ type Alert = {
   href?: string;
 };
 const TRANSITION_BADGE = { urgent: "destructive", soon: "caution", later: "info" } as const;
-const HOME_STARS_LIMIT = 5;
+/** Linhas à vista em cada lista (`HomeList`), antes das que ocupam a sobra da coluna. */
+const HOME_ROWS = 5;
+/** Altura do botão "Mostrar todos". */
+const MORE_BUTTON = 36;
+type HomeCardKey = "expiries" | "inventory" | "enrollments" | "stars" | "dates" | "links";
 /** Estrela vencida há mais que isso é atraso antigo: no Início vira contagem quando a lista não cabe. */
 const STAR_LATE_DAYS = 30;
 const FORECASTS_SHOWN = 3;
@@ -111,7 +116,7 @@ const dayMonth = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 /**
  * Início geral, em painel: à esquerda, o que precisa de atenção (avisos por assunto) e os números dos módulos; à direita,
  * a agenda (calendário das próximas semanas, prazos das Ações, aniversários); embaixo, quem acompanhar (registros,
- * inscrições, estrelas, transições) e os links úteis. O que tem lista própria na página não vira aviso; o calendário é
+ * inscrições, estrelas), datas e links úteis, encaixados para as três colunas terminarem juntas. O que tem lista própria na página não vira aviso; o calendário é
  * outra leitura das mesmas datas, não uma lista a mais.
  */
 export default async function Home({
@@ -211,11 +216,7 @@ export default async function Home({
   const starsLateBefore = addDays(today, -STAR_LATE_DAYS);
   const currentStars = associates.stars.filter((s) => s.star.dueOn >= starsLateBefore);
   const lateStars = associates.stars.filter((s) => s.star.dueOn < starsLateBefore);
-  const foldLateStars = associatesFull && associates.stars.length > HOME_STARS_LIMIT && lateStars.length > 0;
-  const homeStars = foldLateStars
-    ? currentStars.slice(0, HOME_STARS_LIMIT)
-    : [...currentStars, ...lateStars].slice(0, associatesFull ? HOME_STARS_LIMIT : undefined);
-  const hiddenStars = associates.stars.length - homeStars.length;
+  const foldLateStars = associatesFull && associates.stars.length > HOME_ROWS && lateStars.length > 0;
   const passageCatalog =
     showEducationalAlerts && member.can("associados:movimentar") && associates.transitions.length
       ? await associateCatalog(db, groupId)
@@ -583,9 +584,8 @@ export default async function Home({
     showTransitions,
   ].filter(Boolean).length;
 
-  // Resumo do Inventário: embaixo do Financeiro ou, sem ele, entre as pessoas a acompanhar.
   const inventoryCard = inventory && (
-    <ModuleCard module="inventario" href="/inventario/materiais" linkLabel="Materiais">
+    <ModuleCard key="inventory" module="inventario" href="/inventario/materiais" linkLabel="Materiais">
       {inventory.materials === 0 ? (
         <EmptyState
           className="py-6"
@@ -622,154 +622,281 @@ export default async function Home({
     </ModuleCard>
   );
 
-  // Pessoas a acompanhar (as transições de ramo sobem para junto dos avisos), em colunas que empilham os cartões curtos:
-  // faixa inteira embaixo do painel ou, sem o Financeiro, no lugar dele.
-  const bandCards = followUps - (showTransitions ? 1 : 0) + (inventoryCard && !finance ? 1 : 0);
-  const people = bandCards > 0 && (
-    <div
-      className={cn(
-        "gap-5 [&>*]:break-inside-avoid [&>*:not(:last-child)]:mb-5",
-        finance
-          ? cn(
-              "md:columns-2",
-              // três cartões: um por coluna (o equilíbrio das colunas CSS deixaria a última vazia)
-              bandCards === 3 && "lg:grid lg:grid-cols-3 lg:items-start lg:[&>*]:mb-0!",
-            )
-          : bandCards > 1 && "md:columns-2",
-      )}
-    >
-      {showRegistration && associates.expiries.length > 0 && (
-        <ListCard
-          title="Vencimentos de registro"
-          titleId="expiries-title"
-          count={associates.expiries.length}
-          href={`/associados/controle${hiddenControlQuery ? `?ocultar=${encodeURIComponent(hiddenControlQuery)}` : ""}`}
-          linkLabel="Controle de dados"
-        >
-          <HomeList count={associates.expiries.length}>
-            {associates.expiries.map((e) => (
-              <RegistrationExpiryRow
-                key={`${e.associateId}-${e.itemId}`}
-                expiry={e}
-                today={today}
-                canEditControl={member.can("controle:editar")}
-                canLaunch={member.can("financeiro:lancar")}
-                canCreateDebt={canCreateDebts(member)}
-                canEffectuate={member.can("associados:inscrever")}
+  // Cartões que completam as três colunas da tela larga (lib/home-layout.ts): as alturas são estimativas em px.
+  const listHeight = (count: number) =>
+    43 + Math.min(count, HOME_ROWS) * HOME_ROW + (count > HOME_ROWS ? MORE_BUTTON : 0);
+  const spareRows = (count: number) => Math.min(Math.max(0, count - HOME_ROWS), HOME_LIST_MAX - HOME_ROWS);
+  const homeCards: HomeCard<HomeCardKey>[] = [
+    ...(showRegistration && associates.expiries.length > 0
+      ? [
+          {
+            key: "expiries" as const,
+            height: listHeight(associates.expiries.length),
+            home: 0 as const,
+            spare: spareRows(associates.expiries.length),
+          },
+        ]
+      : []),
+    ...(inventoryCard ? [{ key: "inventory" as const, height: 120, home: 0 as const }] : []),
+    ...(openEnrollments.length > 0
+      ? [
+          {
+            key: "enrollments" as const,
+            height: listHeight(openEnrollments.length),
+            home: 1 as const,
+            spare: spareRows(openEnrollments.length),
+          },
+        ]
+      : []),
+    ...(showEducationalAlerts && associates.stars.length > 0
+      ? [
+          {
+            key: "stars" as const,
+            height: listHeight(foldLateStars ? currentStars.length : associates.stars.length),
+            home: 1 as const,
+            spare: spareRows(associates.stars.length),
+          },
+        ]
+      : []),
+    ...(showDates && associates.dates.length > 0
+      ? [
+          {
+            key: "dates" as const,
+            height: listHeight(associates.dates.length),
+            home: 2 as const,
+            spare: spareRows(associates.dates.length),
+          },
+        ]
+      : []),
+    { key: "links", height: 43 + USEFUL_LINKS.length * 39, home: 2 },
+  ];
+  const groupHeights = alertGroups.map((group) =>
+    group.alerts.reduce((sum, alert) => sum + (alert.detail ? 66 : 48), 42),
+  );
+  const mainHeight =
+    43 +
+    Math.max(24, ...groupHeights, groupHeights.reduce((sum, height) => sum + height, 0) / 3) +
+    (showTransitions || showPresence
+      ? 20 +
+        Math.max(
+          showTransitions ? listHeight(transitionRows.length) : 0,
+          showPresence ? 78 + attendance.presence.length * 67 : 0,
+        )
+      : 0) +
+    (finance ? 20 + (financeEmpty ? 178 : 330) : 0);
+  const deadlines = tasks ? tasks.overview.registrations.length + upcoming.length : 0;
+  const agendaHeight =
+    (tasks || saturdayAttendance.length > 0
+      ? 82 + (tasks?.saturday?.events.length ?? 0) * 40 + saturdayAttendance.length * 48
+      : 0) +
+    425 +
+    forecasts.length * 20 +
+    (tasks ? 99 + Math.min(deadlines, HOME_ROWS) * 79 + (deadlines > HOME_ROWS ? MORE_BUTTON : 0) : 0);
+  const { columns, extra } = placeHomeCards([mainHeight, mainHeight, agendaHeight], homeCards);
+  const rowsOf = (key: HomeCardKey) => HOME_ROWS + (extra[key] ?? 0);
+
+  // as atrasadas há muito entram só nas linhas que sobram; as que não couberem ficam na contagem
+  const starRows = rowsOf("stars");
+  const shownCurrent = currentStars.slice(0, starRows);
+  const homeStars = foldLateStars
+    ? [...shownCurrent, ...lateStars.slice(0, Math.min(extra.stars ?? 0, starRows - shownCurrent.length))]
+    : [...currentStars, ...lateStars].slice(0, associatesFull ? starRows : undefined);
+  const hiddenStars = associates.stars.length - homeStars.length;
+  const hiddenLateStars = foldLateStars ? lateStars.length - (homeStars.length - shownCurrent.length) : 0;
+
+  const cards: Record<HomeCardKey, ReactNode> = {
+    expiries: (
+      <ListCard
+        key="expiries"
+        title="Vencimentos de registro"
+        titleId="expiries-title"
+        count={associates.expiries.length}
+        href={`/associados/controle${hiddenControlQuery ? `?ocultar=${encodeURIComponent(hiddenControlQuery)}` : ""}`}
+        linkLabel="Controle de dados"
+      >
+        <HomeList count={associates.expiries.length} visible={rowsOf("expiries")}>
+          {associates.expiries.map((e) => (
+            <RegistrationExpiryRow
+              key={`${e.associateId}-${e.itemId}`}
+              expiry={e}
+              today={today}
+              canEditControl={member.can("controle:editar")}
+              canLaunch={member.can("financeiro:lancar")}
+              canCreateDebt={canCreateDebts(member)}
+              canEffectuate={member.can("associados:inscrever")}
+            >
+              <span className="min-w-40 flex-1">
+                <span className="block truncate">{upperCaseName(e.name)}</span>
+                <span className="block truncate text-xs text-muted-foreground">
+                  {e.item} · <span className="num">{dateBR(e.validUntil)}</span>
+                </span>
+              </span>
+              <Badge variant={e.days < 0 ? "destructive" : "caution"} className="shrink-0">
+                {e.days < 0 ? `venceu ${relativeDay(e.days)}` : `vence ${relativeDay(e.days)}`}
+              </Badge>
+            </RegistrationExpiryRow>
+          ))}
+        </HomeList>
+      </ListCard>
+    ),
+    inventory: inventoryCard,
+    enrollments: (
+      <ListCard
+        key="enrollments"
+        title="Inscrições em andamento"
+        titleId="enrollments-title"
+        count={openEnrollments.length}
+      >
+        <HomeList count={openEnrollments.length} visible={rowsOf("enrollments")}>
+          {openEnrollments.map((e) => {
+            const pending = pendingOf(e, { branch: e.branch, birth_date: e.birthDate }, today);
+            const due = [
+              ...pending.filter((p) => p.due).map((p) => p.due!),
+              ...(e.provisionalDueOn ? [e.provisionalDueOn] : []),
+            ].sort()[0];
+            return (
+              <li key={e.id} className="border-t first:border-t-0">
+                <Link
+                  href={`/associados/inscricao/${e.id}`}
+                  className="flex items-center gap-3 px-4 py-2 text-sm hover:bg-muted focus-visible:bg-muted"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">{upperCaseName(e.name)}</span>
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {enrollmentFlowLabels[e.flow]} ·{" "}
+                      {pending.length
+                        ? `${pending.length} ${pending.length === 1 ? "item" : "itens"} sem marcar`
+                        : "pronta para concluir"}
+                    </span>
+                  </span>
+                  {due && (
+                    <Badge variant={due < today ? "destructive" : "caution"} className="shrink-0 num">
+                      até {dateBR(due).slice(0, 5)}
+                    </Badge>
+                  )}
+                </Link>
+              </li>
+            );
+          })}
+        </HomeList>
+      </ListCard>
+    ),
+    stars: (
+      <ListCard
+        key="stars"
+        title="Estrelas de atividade a entregar"
+        titleId="stars-title"
+        count={associates.stars.length}
+        href={seesRecords ? "/associados/vida-escoteira?ver=entregar" : undefined}
+        linkLabel="Vida escoteira"
+      >
+        <HomeList count={homeStars.length} visible={starRows} expandable={hiddenStars === 0}>
+          {homeStars.map((s) => (
+            <HomeAssociateAlertRow
+              key={s.associateId}
+              id={s.associateId}
+              name={upperCaseName(s.name)}
+              today={today}
+              canRead={seesRecords}
+              action={
+                member.can("associados:editar-vida-escoteira") && s.star.dueOn <= today
+                  ? { kind: "star", star: s.star }
+                  : null
+              }
+            >
+              <PersonLink
+                href={seesRecords ? `/associados/${s.associateId}/vida-escoteira` : undefined}
+                className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm"
               >
+                <IconAward className="size-4 shrink-0 text-primary" aria-hidden />
                 <span className="min-w-40 flex-1">
-                  <span className="block truncate">{upperCaseName(e.name)}</span>
+                  <span className="block truncate">{upperCaseName(s.name)}</span>
                   <span className="block truncate text-xs text-muted-foreground">
-                    {e.item} · <span className="num">{dateBR(e.validUntil)}</span>
+                    {s.star.n}ª estrela{s.star.branch && ` · ${lifeBranchShort(s.star.branch)}`}
                   </span>
                 </span>
-                <Badge variant={e.days < 0 ? "destructive" : "caution"} className="shrink-0">
-                  {e.days < 0 ? `venceu ${relativeDay(e.days)}` : `vence ${relativeDay(e.days)}`}
+                <Badge variant={s.star.dueOn <= today ? "caution" : "info"} className="shrink-0">
+                  {s.star.dueOn <= today ? `desde ${dayMonth(s.star.dueOn)}` : `em ${dateBR(s.star.dueOn)}`}
                 </Badge>
-              </RegistrationExpiryRow>
-            ))}
-          </HomeList>
-        </ListCard>
-      )}
-      {!finance && inventoryCard}
-      {openEnrollments.length > 0 && (
-        <ListCard title="Inscrições em andamento" titleId="enrollments-title" count={openEnrollments.length}>
-          <HomeList count={openEnrollments.length}>
-            {openEnrollments.map((e) => {
-              const pending = pendingOf(e, { branch: e.branch, birth_date: e.birthDate }, today);
-              const due = [
-                ...pending.filter((p) => p.due).map((p) => p.due!),
-                ...(e.provisionalDueOn ? [e.provisionalDueOn] : []),
-              ].sort()[0];
-              return (
-                <li key={e.id} className="border-t first:border-t-0">
-                  <Link
-                    href={`/associados/inscricao/${e.id}`}
-                    className="flex items-center gap-3 px-4 py-2 text-sm hover:bg-muted focus-visible:bg-muted"
-                  >
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate">{upperCaseName(e.name)}</span>
-                      <span className="block truncate text-xs text-muted-foreground">
-                        {enrollmentFlowLabels[e.flow]} ·{" "}
-                        {pending.length
-                          ? `${pending.length} ${pending.length === 1 ? "item" : "itens"} sem marcar`
-                          : "pronta para concluir"}
-                      </span>
-                    </span>
-                    {due && (
-                      <Badge variant={due < today ? "destructive" : "caution"} className="shrink-0 num">
-                        até {dateBR(due).slice(0, 5)}
-                      </Badge>
-                    )}
-                  </Link>
-                </li>
-              );
-            })}
-          </HomeList>
-        </ListCard>
-      )}
-      {showEducationalAlerts && associates.stars.length > 0 && (
-        <ListCard
-          title="Estrelas de atividade a entregar"
-          titleId="stars-title"
-          count={associates.stars.length}
-          href={seesRecords ? "/associados/vida-escoteira?ver=entregar" : undefined}
-          linkLabel="Vida escoteira"
-        >
-          <HomeList count={homeStars.length} expandable={hiddenStars === 0}>
-            {homeStars.map((s) => (
-              <HomeAssociateAlertRow
-                key={s.associateId}
-                id={s.associateId}
-                name={upperCaseName(s.name)}
-                today={today}
-                canRead={seesRecords}
-                action={
-                  member.can("associados:editar-vida-escoteira") && s.star.dueOn <= today
-                    ? { kind: "star", star: s.star }
-                    : null
-                }
+              </PersonLink>
+            </HomeAssociateAlertRow>
+          ))}
+        </HomeList>
+        {hiddenLateStars > 0 && (
+          <Link
+            href="/associados/vida-escoteira?ver=entregar"
+            className="flex items-center gap-3 border-t px-4 py-2 text-sm first:border-t-0 hover:bg-muted focus-visible:bg-muted"
+          >
+            <Badge variant="caution" className="num">
+              {hiddenLateStars}
+            </Badge>
+            {homeStars.length > currentStars.length && "outras "}
+            {hiddenLateStars === 1 ? "atrasada" : "atrasadas"} há mais de {STAR_LATE_DAYS} dias
+          </Link>
+        )}
+      </ListCard>
+    ),
+    dates: (
+      <ListCard key="dates" title="Aniversários e promessas" titleId="dates-title">
+        <HomeList count={associates.dates.length} visible={rowsOf("dates")}>
+          {associates.dates.map((date) => (
+            <li key={`${date.associateId}-${date.kind}`} className="border-t first:border-t-0">
+              <PersonLink
+                href={seesRecords ? `/associados/${date.associateId}` : undefined}
+                className={cn(
+                  "flex items-center gap-3 px-4 py-2 text-sm",
+                  associatesFull && "hover:bg-muted",
+                  date.days < 0 && "text-muted-foreground",
+                )}
               >
-                <PersonLink
-                  href={seesRecords ? `/associados/${s.associateId}/vida-escoteira` : undefined}
-                  className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm"
-                >
-                  <IconAward className="size-4 shrink-0 text-primary" aria-hidden />
-                  <span className="min-w-40 flex-1">
-                    <span className="block truncate">{upperCaseName(s.name)}</span>
-                    <span className="block truncate text-xs text-muted-foreground">
-                      {s.star.n}ª estrela{s.star.branch && ` · ${lifeBranchShort(s.star.branch)}`}
-                    </span>
+                <DateTile iso={date.on} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate">{upperCaseName(date.name)}</span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {date.kind === "aniversario" ? `faz ${yearsLabel(date)}` : yearsLabel(date)}
                   </span>
-                  <Badge variant={s.star.dueOn <= today ? "caution" : "info"} className="shrink-0">
-                    {s.star.dueOn <= today ? `desde ${dayMonth(s.star.dueOn)}` : `em ${dateBR(s.star.dueOn)}`}
-                  </Badge>
-                </PersonLink>
-              </HomeAssociateAlertRow>
-            ))}
-          </HomeList>
-          {foldLateStars && (
-            <Link
-              href="/associados/vida-escoteira?ver=entregar"
-              className="flex items-center gap-3 border-t px-4 py-2 text-sm first:border-t-0 hover:bg-muted focus-visible:bg-muted"
-            >
-              <Badge variant="caution" className="num">
-                {lateStars.length}
-              </Badge>
-              {lateStars.length === 1 ? "atrasada" : "atrasadas"} há mais de {STAR_LATE_DAYS} dias
-            </Link>
-          )}
-        </ListCard>
-      )}
-    </div>
-  );
+                </span>
+                <span
+                  className={cn("shrink-0 text-right num text-xs", date.days === 0 && "font-semibold text-primary")}
+                >
+                  {relativeDay(date.days)}
+                </span>
+              </PersonLink>
+            </li>
+          ))}
+        </HomeList>
+      </ListCard>
+    ),
+    // no celular e em tela média, os links ficam no rodapé
+    links: (
+      <ListCard key="links" title="Links úteis" titleId="links-card-title" className="max-xl:hidden">
+        <ul className="m-0 list-none p-0">
+          {USEFUL_LINKS.map((link) => (
+            <li key={link.href} className="border-t first:border-t-0">
+              <a
+                href={link.href}
+                title={link.description}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-between gap-3 px-4 py-2 text-sm hover:bg-muted focus-visible:bg-muted"
+              >
+                {link.label}
+                <IconExternalLink className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                <span className="sr-only">(abre em outra aba)</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </ListCard>
+    ),
+  };
+  const band = columns[0].length + columns[1].length > 0;
 
-  // Linhas da coluna larga, que a agenda ocupa inteiras: avisos, transição e frequência (lado a lado em tela grande) e
-  // os números. A última fica com a sobra de altura.
+  // Linhas da coluna larga, ao lado da agenda: avisos, transição e frequência (lado a lado em tela grande), Financeiro e
+  // os cartões encaixados, que em tela média descem para a largura toda. A última ao lado da agenda fica com a sobra.
   const rowTemplate = (count: number) => [...Array<string>(count - 1).fill("auto"), "1fr"].join(" ");
-  const lastRow = finance || people ? 1 : 0;
-  const rows = 1 + Number(showTransitions) + Number(showPresence) + lastRow;
-  const rowsXl = 1 + Number(showTransitions || showPresence) + lastRow;
+  const rows = 1 + Number(showTransitions) + Number(showPresence) + Number(finance);
+  const rowsXl = 1 + Number(showTransitions || showPresence) + Number(finance) + Number(band);
   const gridRows = {
     "--rows": rows,
     "--rows-xl": rowsXl,
@@ -950,40 +1077,8 @@ export default async function Home({
                 )}
               </ListCard>
             )}
-            {showDates && associates.dates.length > 0 && (
-              <ListCard title="Aniversários e promessas" titleId="dates-title">
-                <HomeList count={associates.dates.length}>
-                  {associates.dates.map((date) => (
-                    <li key={`${date.associateId}-${date.kind}`} className="border-t first:border-t-0">
-                      <PersonLink
-                        href={seesRecords ? `/associados/${date.associateId}` : undefined}
-                        className={cn(
-                          "flex items-center gap-3 px-4 py-2 text-sm",
-                          associatesFull && "hover:bg-muted",
-                          date.days < 0 && "text-muted-foreground",
-                        )}
-                      >
-                        <DateTile iso={date.on} />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate">{upperCaseName(date.name)}</span>
-                          <span className="block truncate text-xs text-muted-foreground">
-                            {date.kind === "aniversario" ? `faz ${yearsLabel(date)}` : yearsLabel(date)}
-                          </span>
-                        </span>
-                        <span
-                          className={cn(
-                            "shrink-0 text-right num text-xs",
-                            date.days === 0 && "font-semibold text-primary",
-                          )}
-                        >
-                          {relativeDay(date.days)}
-                        </span>
-                      </PersonLink>
-                    </li>
-                  ))}
-                </HomeList>
-              </ListCard>
-            )}
+            {columns[2].map((key) => cards[key])}
+            <BrandFill />
           </div>
           {showPresence && (
             <ListCard
@@ -998,61 +1093,71 @@ export default async function Home({
             </ListCard>
           )}
 
-          {(finance || people) && (
-            <div className="flex min-w-0 flex-col gap-5 xl:col-span-2">
-              {finance && (
-                <ModuleCard module="financeiro" href="/financeiro" linkLabel="Resumo">
-                  {financeEmpty ? (
-                    <FinanceFirstStep
-                      hasAccounts={accounts.length > 0}
-                      canWrite={member.can("financeiro:lancar")}
-                      canConfigure={member.can("financeiro:configurar")}
-                    />
-                  ) : (
-                    <div className="@container flex flex-1 flex-col px-4 pt-3 pb-4">
-                      <div className="grid flex-1 grid-rows-[auto_1fr] gap-x-8 gap-y-5 @2xl:grid-cols-[13rem_minmax(0,1fr)] @2xl:grid-rows-1">
-                        <dl className="m-0 grid grid-cols-2 content-between items-end gap-x-4 gap-y-3 @2xl:grid-cols-1">
+          {finance && (
+            // em tela média é a última linha ao lado da agenda: o cartão cresce até o fim dela
+            <div className="flex min-w-0 flex-col self-stretch xl:col-span-2 [&>section]:flex-1">
+              <ModuleCard module="financeiro" href="/financeiro" linkLabel="Resumo">
+                {financeEmpty ? (
+                  <FinanceFirstStep
+                    hasAccounts={accounts.length > 0}
+                    canWrite={member.can("financeiro:lancar")}
+                    canConfigure={member.can("financeiro:configurar")}
+                  />
+                ) : (
+                  <div className="@container flex flex-1 flex-col px-4 pt-3 pb-4">
+                    <div className="grid flex-1 grid-rows-[auto_1fr] gap-x-8 gap-y-5 @2xl:grid-cols-[13rem_minmax(0,1fr)] @2xl:grid-rows-1">
+                      <dl className="m-0 grid grid-cols-2 content-between items-end gap-x-4 gap-y-3 @2xl:grid-cols-1">
+                        <Figure
+                          label="Saldo nas contas hoje"
+                          value={formatCents(inAccounts)}
+                          negative={inAccounts < 0}
+                          large
+                        />
+                        <Figure
+                          label={`Resultado de ${year}`}
+                          value={formatCents(income - expense)}
+                          negative={income - expense < 0}
+                        />
+                        <Figure
+                          label={`Receitas em ${year}`}
+                          value={formatCents(income)}
+                          swatch={<ChartSwatch series="income" />}
+                        />
+                        <Figure
+                          label={`Despesas em ${year}`}
+                          value={formatCents(expense)}
+                          swatch={<ChartSwatch series="expense" />}
+                        />
+                        {openDebts.openCents > 0 && (
                           <Figure
-                            label="Saldo nas contas hoje"
-                            value={formatCents(inAccounts)}
-                            negative={inAccounts < 0}
-                            large
+                            label={`A receber de ${openDebts.debtors} ${openDebts.debtors === 1 ? "devedor" : "devedores"}`}
+                            value={formatCents(openDebts.openCents)}
+                            href="/financeiro/mensalidades/devedores"
                           />
-                          <Figure
-                            label={`Resultado de ${year}`}
-                            value={formatCents(income - expense)}
-                            negative={income - expense < 0}
-                          />
-                          <Figure
-                            label={`Receitas em ${year}`}
-                            value={formatCents(income)}
-                            swatch={<ChartSwatch series="income" />}
-                          />
-                          <Figure
-                            label={`Despesas em ${year}`}
-                            value={formatCents(expense)}
-                            swatch={<ChartSwatch series="expense" />}
-                          />
-                          {openDebts.openCents > 0 && (
-                            <Figure
-                              label={`A receber de ${openDebts.debtors} ${openDebts.debtors === 1 ? "devedor" : "devedores"}`}
-                              value={formatCents(openDebts.openCents)}
-                              href="/financeiro/mensalidades/devedores"
-                            />
-                          )}
-                        </dl>
-                        <YearChart months={months} year={year} currentMonth={Number(today.slice(5, 7))} />
-                      </div>
+                        )}
+                      </dl>
+                      <YearChart months={months} year={year} currentMonth={Number(today.slice(5, 7))} />
                     </div>
-                  )}
-                </ModuleCard>
-              )}
-              {finance ? inventoryCard : people}
+                  </div>
+                )}
+              </ModuleCard>
+            </div>
+          )}
+
+          {band && (
+            <div className="grid min-w-0 gap-5 self-stretch md:grid-cols-2 lg:col-span-2">
+              {[columns[0], columns[1]].map((keys, index) => (
+                <div
+                  key={index}
+                  className={cn("flex min-w-0 flex-col gap-5", !keys.some((key) => key !== "links") && "max-xl:hidden")}
+                >
+                  {keys.map((key) => cards[key])}
+                  <BrandFill />
+                </div>
+              ))}
             </div>
           )}
         </AlignBottoms>
-
-        {finance && people && <AlignBottoms>{people}</AlignBottoms>}
 
         {quiet.length > 0 && (
           <p className="m-0 flex items-start gap-1.5 px-1 text-xs text-muted-foreground">
@@ -1067,7 +1172,7 @@ export default async function Home({
       {/* Rodapé no fim da página (ou da janela, se a página for curta). */}
       <footer
         aria-labelledby="links-title"
-        className="mx-4 border-t pt-3 pb-4 lg:flex lg:items-center lg:gap-4 lg:py-3"
+        className="mx-4 border-t pt-3 pb-4 lg:flex lg:items-center lg:gap-4 lg:py-3 xl:hidden"
       >
         <h2 id="links-title" className="m-0 shrink-0 px-1 text-xs font-semibold text-muted-foreground">
           Links úteis
@@ -1093,6 +1198,18 @@ export default async function Home({
     </div>
   );
 }
+
+/**
+ * Fim da coluna que ainda termina antes das outras: as peças da marca, no chão da página. Só aparece quando o espaço é
+ * grande; a diferença pequena é do último cartão (`AlignBottoms`). A margem desfaz o vão da coluna quando não há sobra.
+ */
+const BrandFill = () => (
+  <div className="[container-type:size] -mt-5 min-h-0 flex-1 max-lg:hidden">
+    <div className="relative hidden h-full [@container(min-height:8rem)]:block">
+      <BrandCorners className="h-24" />
+    </div>
+  </div>
+);
 
 /** Caminho no pé do calendário, em roxo. */
 const FootLink = ({ href, children }: { href: string; children: string }) => (
@@ -1245,14 +1362,14 @@ function FinanceFirstStep({
   if (hasAccounts ? !canWrite : !canConfigure)
     return (
       <EmptyState
-        className="py-6"
+        className="my-auto py-6"
         title="Ainda não há lançamentos."
         description="Quando houver, o saldo e o resultado do ano aparecem aqui."
       />
     );
   return hasAccounts ? (
     <EmptyState
-      className="py-6"
+      className="my-auto py-6"
       title="Ainda não há lançamentos neste ano."
       description="Registre a primeira receita ou despesa; o saldo e o resultado aparecem aqui."
       action={
@@ -1263,7 +1380,7 @@ function FinanceFirstStep({
     />
   ) : (
     <EmptyState
-      className="py-6"
+      className="my-auto py-6"
       title="Nenhuma conta cadastrada."
       description="Comece pelas contas do grupo (banco, caixa); depois os lançamentos entram nelas."
       action={

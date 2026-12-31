@@ -139,7 +139,7 @@ components:
 
 O Gestão é o arquivo oficial do grupo: onde ficam o caixa, o cadastro de associados e o inventário, e de onde saem os documentos que a diretoria imprime. O visual precisa transmitir confiança de registro. O fundo é branco, as linhas são cinza-claras e neutras, os números ficam alinhados em colunas tabulares e as tabelas são sóbrias e iguais em todos os módulos. Um lançamento do Financeiro, um material do Inventário e um jovem do Associados ocupam a mesma página do mesmo livro.
 
-A marca entra como as cores do Manual de Identidade Visual, na mesma escala do site `escoteirosalbert.com.br`. O roxo é a voz das ações. Verde, laranja e amarelo aparecem só como formas e realces: as peças do login e das telas de status, as faixas das diretorias, o fundo das pílulas e as barras de receita e despesa. Nunca aparecem como texto. Não há tema escuro nem cor diferente por módulo.
+A marca entra como as cores do Manual de Identidade Visual, na mesma escala do site `escoteirosalbert.com.br`. O roxo é a voz das ações. Verde, laranja e amarelo aparecem só como formas e realces: as peças do login, dos estados vazios e das telas de status, as faixas das diretorias, o fundo das pílulas e as barras de receita e despesa. Nunca aparecem como texto. Não há tema escuro nem cor diferente por módulo.
 
 Os componentes são firmes e amigáveis. A densidade é de escritório (botões de 28px, controles de 13px, corpo de 15px), com cantos arredondados e botões em pílula que tiram a frieza de planilha. No toque, tudo cresce: botões de 36 a 40px, e campos de 44px com texto de 16px nas telas de registro rápido.
 
@@ -159,7 +159,7 @@ A paleta é o Manual de Identidade Visual sobre papel branco, com uma camada fun
 - **Violeta do Manual** (manual-violet): o roxo oficial do manual (roxo 300). É o anel de foco (4:1 sobre o branco), as formas da marca e a primeira cor dos gráficos.
 
 ### Secondary
-- **Verde, Laranja e Amarelo do Manual** (manual-green, manual-orange, manual-yellow): só formas e realces, como as peças do login e das telas de status, as faixas das diretorias na matriz de controle e as séries de gráfico. Nenhum deles passa 3:1 como texto sobre o branco.
+- **Verde, Laranja e Amarelo do Manual** (manual-green, manual-orange, manual-yellow): só formas e realces, como as peças do login, dos estados vazios e das telas de status, as faixas das diretorias na matriz de controle e as séries de gráfico. Nenhum deles passa 3:1 como texto sobre o branco.
 - **Tons suaves do manual** (manual-*-soft): fundo de faixas, pílulas e destaques (`bg-brand-*-soft`).
 
 ### Neutral
@@ -217,7 +217,7 @@ A paleta é o Manual de Identidade Visual sobre papel branco, com uma camada fun
 - O corpo da página (`PageBody`) tem 16px de margem e 20px entre blocos. Larguras: inteira (listas), `narrow` (72rem, cadastros e perfis) e `compact` (42rem, uma coluna para as telas de celular).
 - O cabeçalho da página tem sempre a mesma ordem: migalhas (exceto no Início), título com abas ao lado, ações à direita (secundárias de contorno primeiro, no máximo uma primária por último), descrição e, por fim, as linhas de filtro.
 - Dentro dos cartões, o cabeçalho tem 16 × 10px, o corpo 12px e as células de tabela 12 × 6px. Formulários em grade de duas colunas usam `items-start`.
-- O Início é um painel: a data como título; avisos por assunto e, abaixo, os números dos módulos (saldo grande e barras de receitas e despesas por mês) na coluna larga; calendário de quatro semanas em células quadradas (só roxo e neutro: hoje cheio, dia marcado em contorno, sábado em faixa cinza, previsão de presença no pé), prazos e aniversários na estreita; depois, pessoas a acompanhar e links úteis. As listas mostram 5 linhas (3 no celular) e abrem o resto no lugar; as vazias viram uma linha "Sem novidades".
+- O Início é um painel: a data como título; avisos por assunto e, abaixo, os números dos módulos (saldo grande e barras de receitas e despesas por mês) na coluna larga; calendário de quatro semanas em células quadradas (só roxo e neutro: hoje cheio, dia marcado em contorno, sábado em faixa cinza, previsão de presença no pé), prazos e aniversários na estreita; depois, pessoas a acompanhar e links úteis, encaixados para as três colunas terminarem juntas (a sobra grande leva as peças da marca). As listas mostram 5 linhas (3 no celular) e abrem o resto no lugar; as vazias viram uma linha "Sem novidades".
 - A faixa da barra de rolagem fica reservada (`scrollbar-gutter: stable`). Tabelas largas usam `scroll-x-reserved`.
 
 ## Elevation & Depth
@@ -236,6 +236,7 @@ O sistema é plano em repouso. A profundidade vem de bordas de 1px na Linha de P
 - O raio-base é de 10px, em uma escala de 6, 8, 10, 14 e 18px. Os cartões usam 14px (`rounded-xl`, via `surface`), campos 8px, popovers e menus 10px.
 - Botões, abas em pílula, pílulas de situação e chips são totalmente arredondados. Essa é a assinatura "amigável" do sistema.
 - As telas de status (não encontrada, erro, sem acesso) escrevem o código (404, 500, 403) com as peças da marca em grade, peças justapostas, sem vão, e boa parte dos quadrados com um triângulo ou quarto de círculo de outra cor por cima (a sobreposição das artes do grupo), cada peça numa cor do manual sem vizinhas iguais; peças que caíram ficam no chão e o lugar delas, tracejado (`BrandMosaic`). Só aqui as formas viram figura central.
+- O estado vazio da lista principal de uma tela leva as peças nos cantos (`EmptyState` com `art`); em lugar estreito, uma fileira acima do texto. Quando os filtros esconderam tudo, falta uma peça: o lugar dela fica tracejado. Cartões pequenos, diálogos e listas secundárias ficam só com o texto.
 - O login tem as peças do manual empilhadas no pé da tela (`BrandFloor`): mais altas nos cantos, soltas no meio, em grade de 15 colunas (6 no celular). Elas pousam uma vez ao abrir. Nada sobre o conteúdo, sem cartão e sem ícones nas peças; o centro fica livre para entrar.
 - As divisórias internas são `border-b` de 1px. Grades densas, como a matriz de controle, desenham as linhas com sombra interna para evitar chanfro nos cantos.
 

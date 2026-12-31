@@ -84,7 +84,7 @@ export function SectionsManager({
         )}
       </SectionHeader>
       {branches.length === 0 ? (
-        <EmptyState title="Nenhuma seção cadastrada ainda." />
+        <EmptyState art="start" title="Nenhuma seção cadastrada ainda." />
       ) : (
         <div className="overflow-x-auto">
           <Table className="min-w-[560px]">

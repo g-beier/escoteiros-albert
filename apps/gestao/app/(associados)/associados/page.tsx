@@ -249,6 +249,7 @@ export default async function AssociatesPage({ searchParams }: { searchParams: P
   const list =
     rows.length === 0 ? (
       <EmptyState
+        art={filtersOn ? "filtered" : "start"}
         title={
           filtersOn
             ? "Nenhum associado com estes filtros."

@@ -81,6 +81,7 @@ test("criar, filtrar, editar e excluir lançamentos", async ({ page }) => {
     await search(page, tag);
     await entryRow(page, income).getByRole("link", { name: income }).click();
     await expect(page.getByRole("heading", { name: income })).toBeVisible();
+    await expect(page).toHaveTitle(`${income} · GEAS Financeiro`);
     await page.getByLabel("Número do documento (opcional)").fill("Recibo 7");
     const save = page.getByRole("button", { name: "Salvar alterações" });
     await expect(save).toBeEnabled();

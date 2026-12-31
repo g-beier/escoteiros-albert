@@ -68,6 +68,7 @@ export default async function SpacesPage({ searchParams }: { searchParams: Promi
         ) : data.spaces.length === 0 ? (
           <SectionCard>
             <EmptyState
+              art="start"
               title="Nenhum espaço cadastrado."
               description={
                 member.can("espacos:configurar")

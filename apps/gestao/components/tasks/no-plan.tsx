@@ -6,6 +6,7 @@ import { Link } from "@geas/ui/components/link";
 export function NoPlan({ canManage }: { canManage: boolean }) {
   return (
     <EmptyState
+      art="start"
       title="Nenhum Programa de Grupo disponível"
       description={
         canManage

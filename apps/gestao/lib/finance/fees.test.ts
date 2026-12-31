@@ -215,6 +215,25 @@ describe("desconto de irmãos e adulto isento (070)", () => {
   });
 });
 
+describe("feeBalance: em aberto × atrasado", () => {
+  const price = { monthlyCents: 3000 } as Parameters<typeof feeBalance>[3];
+  it("mês no prazo está em aberto, mas não atrasado", () => {
+    expect(feeBalance({ exemption: null, monthsInGroup: 1, overdue: 0 }, [], 2026, price)).toMatchObject({
+      open: 3000,
+      late: 0,
+    });
+  });
+  it("só os meses vencidos contam como atrasados", () => {
+    expect(feeBalance({ exemption: null, monthsInGroup: 4, overdue: 2 }, [], 2026, price)).toMatchObject({
+      open: 12000,
+      late: 6000,
+    });
+  });
+  it("o atraso nunca passa do que está em aberto", () => {
+    expect(feeBalance({ exemption: null, monthsInGroup: 1, overdue: 2 }, [], 2026, price).late).toBe(3000);
+  });
+});
+
 describe("monthSummary", () => {
   it("conta cada estado por mês e soma atrasados com não pagos", () => {
     const row = (first: string) => [first, ...Array(9).fill("vazio")] as never;
@@ -328,12 +347,14 @@ describe("valor do ano", () => {
       expected: 54000,
       received: 54000,
       open: 0,
+      late: 0,
       integral: true,
     });
     expect(feeBalance({ exemption: null }, [split("s1", "2026-04-20", 12000)], 2026, price)).toEqual({
       expected: 60000,
       received: 12000,
       open: 48000,
+      late: 0,
       integral: false,
     });
     expect(feeBalance({ exemption: { associateId: "a", reason: "x" } }, [], 2026, price).expected).toBe(0);

@@ -113,6 +113,7 @@ export async function ForecastScreen({
         ) : (
           <SectionCard>
             <EmptyState
+              art="start"
               title={`Nenhuma atividade em ${year}.`}
               description={
                 member.can("frequencia:ver") ? (

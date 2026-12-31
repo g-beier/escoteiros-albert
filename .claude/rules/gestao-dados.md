@@ -49,6 +49,10 @@ Infrastructure, roles and Azure runbook: `apps/gestao/db/README.md`.
 - Numbers in parentheses in old notes and comments (049, 065…) are historical feature tags, not files.
 - SQL tests in `db/tests/*.sql` run in a rolled-back transaction; pgTAP lives in schema `extensions`, only in local/CI.
 
+## Fuso horário das conexões
+
+- Garantias: `scripts/db.mjs init` faz `alter database … set timezone to 'America/Sao_Paulo'` (idempotente, roda também em banco já inicializado), `lib/server/pg/client.ts` manda `TimeZone` em toda conexão do app, `psql` dos e2e (`e2e/support/db.ts`) e `pg_prove` (`db.mjs test`) passam `PGOPTIONS=-c timezone=America/Sao_Paulo`.
+
 ## Tests must pass on any day
 
 - "Today" is São Paulo's: `today()`/`currentYear()` (`e2e/support/dates.ts`) or `current_date` in `psql()`; ESLint refuses `new Date()` in e2e.

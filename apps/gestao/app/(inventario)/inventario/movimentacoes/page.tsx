@@ -127,6 +127,7 @@ export default async function Movements({
             </SectionHeader>
             {rows.length === 0 ? (
               <EmptyState
+                art={filters.revisao || filters.tipo ? "filtered" : "start"}
                 title={
                   filters.revisao || filters.tipo
                     ? "Nenhuma movimentação com estes filtros."

@@ -337,8 +337,8 @@ export default async function Materials({ searchParams }: { searchParams: Promis
                 className={cn(
                   "cv-table min-w-190 max-sm:min-w-0",
                   canSelect
-                    ? "max-sm:[--cv-cols:2.25rem_minmax(0,1fr)_6.75rem]!"
-                    : "max-sm:[--cv-cols:minmax(0,1fr)_6.75rem]!",
+                    ? "max-sm:[--cv-cols:2.25rem_minmax(0,1fr)_7.5rem]!"
+                    : "max-sm:[--cv-cols:minmax(0,1fr)_7.5rem]!",
                   MAT_BODY,
                 )}
                 style={cvCols([
@@ -404,6 +404,7 @@ export default async function Materials({ searchParams }: { searchParams: Promis
             {rows.length === 0 &&
               (filtered ? (
                 <EmptyState
+                  art="filtered"
                   title="Nenhum material com estes filtros."
                   description="Mude a busca ou os filtros das colunas, ou limpe tudo para ver a lista inteira."
                   action={
@@ -414,6 +415,7 @@ export default async function Materials({ searchParams }: { searchParams: Promis
                 />
               ) : (
                 <EmptyState
+                  art="start"
                   title={showAll ? "Nenhum material cadastrado ainda." : "Nenhum material nesta divisão."}
                   description={
                     can.edit
@@ -439,7 +441,11 @@ export default async function Materials({ searchParams }: { searchParams: Promis
 /** Cabeçalho de cada coluna: rótulo, largura e alinhamento. */
 const HEADS: Record<ColumnId, { label: string; className: string; track: string }> = {
   estado: { label: "Estado", className: "w-32", track: "8rem" },
-  quantidade: { label: "Quantidade", className: "w-28 text-center", track: "7rem" },
+  quantidade: {
+    label: "Quantidade",
+    className: "w-28 text-center max-sm:w-auto max-sm:px-1 max-sm:tracking-normal",
+    track: "7rem",
+  },
   anterior1: { label: "", className: "w-20 text-center", track: "5rem" },
   anterior2: { label: "", className: "w-20 text-center", track: "5rem" },
   validade: { label: "Validade", className: "w-36", track: "9rem" },
@@ -564,6 +570,6 @@ const MAT_BODY = [
   "[&_[data-material-sheet][aria-busy=true]]:animate-pulse [&_a[data-material-sheet]:hover]:underline [&_[data-e]]:text-muted-foreground [&_[data-qty]]:block [&_[data-qty]]:text-2xs [&_[data-qty]]:font-normal [&_[data-qty]]:text-muted-foreground",
   // no celular, duas alturas: nome e quantidade; embaixo, estado, validade e valor total (o resto fica na ficha)
   "max-sm:[&_tr[data-m]]:flex! max-sm:[&_tr[data-m]]:flex-wrap max-sm:[&_tr[data-m]]:items-center max-sm:[&_tr[data-m]:has(td[data-a=b])]:pl-9 max-sm:[&_tr[data-m]>td[data-a=b]]:-ml-9 max-sm:[&_tr[data-m]>td[data-a=b]]:w-9",
-  "max-sm:[&_tr[data-m]>td[data-n]]:w-[calc(100%-6.75rem)] max-sm:[&_tr[data-m]>td[data-a=q]]:w-27 max-sm:[&_tr[data-m]>td:not([data-n],[data-a=b],[data-a=q])]:order-1 max-sm:[&_tr[data-m]>td:not([data-n],[data-a=b],[data-a=q])]:pt-0! max-sm:[&_tr[data-m]>td:not([data-n],[data-a=b],[data-a=q])]:text-xs max-sm:[&_tr[data-m]>td:not([data-n],[data-a=b],[data-a=q])]:pr-0!",
+  "max-sm:[&_tr[data-m]>td[data-n]]:w-[calc(100%-7.5rem)] max-sm:[&_tr[data-m]>td[data-a=q]]:w-30 max-sm:[&_tr[data-m]>td:not([data-n],[data-a=b],[data-a=q])]:order-1 max-sm:[&_tr[data-m]>td:not([data-n],[data-a=b],[data-a=q])]:pt-0! max-sm:[&_tr[data-m]>td:not([data-n],[data-a=b],[data-a=q])]:text-xs max-sm:[&_tr[data-m]>td:not([data-n],[data-a=b],[data-a=q])]:pr-0!",
   "max-sm:[&_tr[data-m]>td[data-a=m]]:hidden max-sm:[&_tr[data-m]>td[data-u]]:hidden max-sm:[&_tr[data-m]>td:has(>[data-e])]:hidden max-sm:[&_td[data-v]]:before:text-muted-foreground max-sm:[&_td[data-v]]:before:content-['vence_']",
 ].join(" ");

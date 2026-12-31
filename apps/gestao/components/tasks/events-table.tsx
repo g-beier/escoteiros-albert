@@ -82,6 +82,7 @@ export function EventsTable({
       {events.length === 0 ? (
         <div className="surface">
           <EmptyState
+            art={filtered ? "filtered" : "start"}
             title={filtered ? "Nenhum evento com esses filtros." : "Nenhum evento cadastrado neste plano."}
             description={
               filtered

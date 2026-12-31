@@ -43,6 +43,7 @@ export default async function PresetsPage() {
           </SectionHeader>
           {presets.length === 0 ? (
             <EmptyState
+              art="start"
               title="Nenhum modelo."
               description="Crie um para cada função que se repete no Grupo, como tesouraria ou chefe de seção."
               action={create}

@@ -81,6 +81,7 @@ export default async function YouthAttendancePage({ searchParams }: { searchPara
         <SectionCard className="min-w-0">
           {groups.length === 0 ? (
             <EmptyState
+              art="start"
               title={
                 search.revisar === "1"
                   ? "Nenhuma marca para revisar."

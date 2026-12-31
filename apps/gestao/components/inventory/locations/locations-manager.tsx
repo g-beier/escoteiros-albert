@@ -82,7 +82,7 @@ export function LocationsManager({ locations: saved, canManage }: { locations: L
         )}
       </SectionHeader>
       {locations.length === 0 ? (
-        <EmptyState title="Nenhuma divisão cadastrada ainda." />
+        <EmptyState art="start" title="Nenhuma divisão cadastrada ainda." />
       ) : (
         <div className="overflow-x-auto">
           <Table className="min-w-[640px]">

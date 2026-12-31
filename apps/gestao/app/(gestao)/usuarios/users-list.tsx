@@ -117,7 +117,7 @@ export function UsersList({
           </SectionCount>
         </SectionHeader>
         {users.length === 0 ? (
-          <EmptyState title="Ninguém tem esta permissão." />
+          <EmptyState art="filtered" title="Ninguém tem esta permissão." />
         ) : (
           <div className="overflow-x-auto">
             <Table className="min-w-[960px]">

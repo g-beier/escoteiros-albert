@@ -278,6 +278,7 @@ export default async function ControlPage({ searchParams }: { searchParams: Prom
         <SectionCard className="min-w-0">
           {allGroups.length === 0 ? (
             <EmptyState
+              art="start"
               title={`Nenhum item ativo para ${audienceText}.`}
               action={
                 member.can("controle:configurar") && (
@@ -289,6 +290,7 @@ export default async function ControlPage({ searchParams }: { searchParams: Prom
             />
           ) : items.length === 0 ? (
             <EmptyState
+              art="filtered"
               title="Todas as diretorias estão recolhidas."
               description="Abra uma diretoria para ver os itens dela."
               action={
@@ -309,6 +311,7 @@ export default async function ControlPage({ searchParams }: { searchParams: Prom
             />
           ) : shown.length === 0 ? (
             <EmptyState
+              art={search.q ? "filtered" : "start"}
               title={search.pendencias === "1" ? "Nenhuma pendência." : "Nenhum associado neste público."}
               description={search.q ? "Tente outro nome ou limpe a busca." : undefined}
             />

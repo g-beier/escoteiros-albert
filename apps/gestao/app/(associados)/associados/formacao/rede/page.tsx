@@ -50,6 +50,7 @@ export default async function TrainingNetworkPage({ searchParams }: { searchPara
             />
           ) : (
             <EmptyState
+              art="start"
               title="Nenhum adulto no plano."
               description="Entram aqui os adultos ativos com função de escotista ou dirigente."
             />

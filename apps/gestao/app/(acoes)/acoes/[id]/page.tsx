@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import { cache } from "react";
 import { notFound } from "next/navigation";
 import { PageBody, PageHeader } from "@geas/ui";
 import { Link } from "@geas/ui/components/link";
@@ -6,7 +8,7 @@ import { SetupNeeded } from "@/components/shell/setup-needed";
 import { AppHeader } from "@/components/tasks/app-header";
 import { DeleteTaskButton } from "@/components/tasks/delete-task-button";
 import { MonthBoard } from "@/components/tasks/month-board";
-import { pageSession } from "@/lib/server/session";
+import { getSession, pageSession } from "@/lib/server/session";
 import { tasksContext } from "@/lib/server/tasks/context";
 import * as tasksData from "@/lib/server/tasks/tasks";
 import { monthOf } from "@/lib/tasks/dates";
@@ -16,9 +18,17 @@ import { monthCard } from "@/lib/tasks/monthly";
 import { indexChecks, planEndMonth } from "@/lib/tasks/periods";
 import { canEditTask, canMarkTask } from "@/lib/tasks/access";
 
-export const metadata = { title: "Ação" };
-
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Uma leitura por requisição, para o título e a página. */
+const loadTask = cache(tasksData.get);
+
+/** Aba do navegador com o nome do registro: várias abertas ficam identificáveis. */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const [{ id }, { member }] = await Promise.all([params, getSession()]);
+  const task = member && UUID.test(id) ? await loadTask(member.db, member.groupId, id) : null;
+  return { title: task?.title ?? "Ação" };
+}
 
 /** Uma ação com todo o acompanhamento do ano (todos os meses, seções ou a marca única). */
 export default async function TaskPage({ params }: { params: Promise<{ id: string }> }) {
@@ -26,7 +36,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   if (!UUID.test(id)) notFound();
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
-  const task = await tasksData.get(member.db, member.groupId, id);
+  const task = await loadTask(member.db, member.groupId, id);
   if (!task) notFound();
   const ctx = await tasksContext(member, String(task.planYear));
   const plan = ctx.plan;

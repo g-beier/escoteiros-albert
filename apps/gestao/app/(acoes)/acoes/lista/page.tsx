@@ -254,11 +254,13 @@ export default async function TasksListPage({
           <div className="surface">
             {search.q?.trim() || mine || situation || toDefine || kind ? (
               <EmptyState
+                art="filtered"
                 title="Nenhuma ação com esses filtros."
                 description="Ajuste ou limpe os filtros para ampliar a busca."
               />
             ) : (
               <EmptyState
+                art="start"
                 title="Nenhuma ação cadastrada neste plano."
                 description={member.can("acoes:criar") ? "Use “Novo” no alto da página para cadastrar." : undefined}
               />

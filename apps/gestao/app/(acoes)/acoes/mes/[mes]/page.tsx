@@ -193,6 +193,7 @@ export default async function MonthPage({
         {(onlyMine || search.q?.trim()) && !hasTraining && blocks.every((block) => block.cards.length === 0) ? (
           <div className="surface">
             <EmptyState
+              art="filtered"
               title="Nenhuma ação com esses filtros neste mês."
               description="Ajuste ou limpe os filtros para ampliar a busca."
             />

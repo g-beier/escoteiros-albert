@@ -85,7 +85,7 @@ export default async function FinanceSummary() {
         {empty ? (
           <section aria-label="Primeiros passos" className="surface">
             <EmptyState
-              className="py-10"
+              art="start"
               title={accounts.length ? `Nenhum lançamento em ${year} ainda.` : "Nenhuma conta cadastrada."}
               description={
                 accounts.length

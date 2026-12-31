@@ -1,3 +1,6 @@
+import { getSession } from "@/lib/server/session";
+import type { Metadata } from "next";
+import { cache } from "react";
 import { Link } from "@geas/ui/components/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
@@ -233,7 +236,16 @@ function History({ items }: { items: HistoryItem[] }) {
   );
 }
 
-export const metadata = { title: "Lançamento" };
+/** Uma leitura por requisição, para o título e a página. */
+const loadEntry = cache(fetchEntry);
+
+/** Aba do navegador com o nome do registro: várias abertas ficam identificáveis. */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const [{ id }, { member }] = await Promise.all([params, getSession()]);
+  const entry =
+    member?.can("financeiro:ver-lancamentos") && z.uuid().safeParse(id).success ? await loadEntry(member.db, id) : null;
+  return { title: entry?.name ?? "Lançamento" };
+}
 
 export default async function EntryDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -241,7 +253,7 @@ export default async function EntryDetailPage({ params }: { params: Promise<{ id
   const { member, db, canEdit, catalogs } = await loadEntryContext();
   const [entry, statementLines, attachments, auditRows, receipts, signature, waiver, pendingDonation] =
     await Promise.all([
-      fetchEntry(db, id),
+      loadEntry(db, id),
       linkedStatementLines(db, id),
       ATTACHMENTS_ENABLED ? attachmentsData.listForEntry(db, id) : Promise.resolve([]),
       entryHistory(db, id),

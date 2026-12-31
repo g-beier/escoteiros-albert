@@ -195,7 +195,7 @@ export function DebtsManager({
           )}
         </SectionHeader>
         {groups.length === 0 ? (
-          <EmptyState title={debts.length ? "Nenhuma dívida em aberto." : "Nenhuma dívida anotada."} />
+          <EmptyState art="start" title={debts.length ? "Nenhuma dívida em aberto." : "Nenhuma dívida anotada."} />
         ) : (
           <div className="overflow-x-auto">
             <Table className="min-w-190">

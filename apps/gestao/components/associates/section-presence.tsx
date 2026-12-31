@@ -14,12 +14,7 @@ export function SectionPresence({ sections, href }: { sections: Presence[]; href
   return (
     <div className="@container flex flex-1 flex-col overflow-hidden">
       {/* -mt-px: a borda de cima da primeira linha de cada coluna fica sob a do cabeçalho */}
-      <ul
-        className={cn(
-          "m-0 -mt-px grid flex-1 list-none content-start p-0",
-          sections.length > 1 ? "@2xl:grid-cols-2" : "max-w-xl",
-        )}
-      >
+      <ul className={cn("m-0 -mt-px grid flex-1 list-none p-0", sections.length > 1 ? "@2xl:grid-cols-2" : "max-w-xl")}>
         {sections.map((presence) => {
           const className = "flex h-full items-center gap-x-3 px-4 py-2.5 text-sm sm:gap-x-4";
           return (

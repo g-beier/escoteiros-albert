@@ -179,7 +179,7 @@ export default async function GroupLifePage({ searchParams }: { searchParams: Pr
             <LifeLegend branches={SCOUT_BRANCHES} />
           </div>
           {people.length === 0 ? (
-            <EmptyState title="Ninguém neste filtro." />
+            <EmptyState art="filtered" title="Ninguém neste filtro." />
           ) : (
             <div>
               {/* Eixo dos anos fixo no topo ao rolar a lista (o cartão fica sem overflow-hidden para o sticky funcionar). */}

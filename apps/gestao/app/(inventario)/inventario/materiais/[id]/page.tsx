@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import { cache } from "react";
 import { EmptyState } from "@geas/ui/components/empty-state";
 import { Link } from "@geas/ui/components/link";
 import { notFound } from "next/navigation";
@@ -28,9 +30,17 @@ import { LastListLink } from "@/components/shell/last-list";
 import { SetupNeeded } from "@/components/shell/setup-needed";
 import { MOVEMENT_LABELS, TRACKING_LABELS, timeBR, timestampBR } from "@/lib/inventory/vocabulary";
 import { formatCents } from "@/lib/format";
-import { pageSession } from "@/lib/server/session";
+import { getSession, pageSession } from "@/lib/server/session";
 
-export const metadata = { title: "Material" };
+/** Uma leitura por requisição, para o título e a página. */
+const loadMaterial = cache(materials.get);
+
+/** Aba do navegador com o nome do registro: várias abertas ficam identificáveis. */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const [{ id }, { member }] = await Promise.all([params, getSession()]);
+  const material = member && /^[0-9a-f-]{36}$/i.test(id) ? await loadMaterial(member.db, member.groupId, id) : null;
+  return { title: material?.name ?? "Material" };
+}
 
 export default async function MaterialDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -40,7 +50,7 @@ export default async function MaterialDetail({ params }: { params: Promise<{ id:
   const can = stockPermissions(member);
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
 
-  const material = await materials.get(db, groupId, id);
+  const material = await loadMaterial(db, groupId, id);
   if (!material) notFound();
   const isLot = material.tracking === "lot";
 

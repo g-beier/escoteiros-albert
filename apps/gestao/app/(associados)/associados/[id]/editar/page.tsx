@@ -1,3 +1,6 @@
+import type { Metadata } from "next";
+import { cache } from "react";
+import { titleCasePt } from "@geas/ui/lib/text";
 import { notFound, redirect } from "next/navigation";
 import { PageBody } from "@geas/ui";
 import { SectionBody, SectionCard, SectionHeader } from "@geas/ui/components/section-card";
@@ -8,9 +11,17 @@ import { SetupNeeded } from "@/components/shell/setup-needed";
 import { todayISO } from "@/lib/associates/model";
 import * as associates from "@/lib/server/associates/associates";
 import * as sections from "@/lib/server/associates/sections";
-import { pageSession } from "@/lib/server/session";
+import { getSession, pageSession } from "@/lib/server/session";
 
-export const metadata = { title: "Dados cadastrais" };
+/** Uma leitura por requisição, para o título e a página. */
+const loadAssociate = cache(associates.get);
+
+/** Aba do navegador com o nome da pessoa: várias fichas abertas ficam identificáveis. */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const [{ id }, { member }] = await Promise.all([params, getSession()]);
+  const associate = member && /^[0-9a-f-]{36}$/i.test(id) ? await loadAssociate(member.db, member.groupId, id) : null;
+  return { title: associate ? `${titleCasePt(associate.name)}: dados cadastrais` : "Dados cadastrais" };
+}
 
 export default async function EditAssociate({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -19,7 +30,7 @@ export default async function EditAssociate({ params }: { params: Promise<{ id: 
   if (!member.can("associados:editar-cadastro")) redirect(`/associados/${id}`);
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const [associate, catalog] = await Promise.all([
-    associates.get(member.db, member.groupId, id),
+    loadAssociate(member.db, member.groupId, id),
     sections.catalog(member.db, member.groupId),
   ]);
   if (!associate) notFound();

@@ -91,7 +91,8 @@ test("lista do Início mostra as primeiras linhas e abre o resto no lugar", asyn
   try {
     await page.goto("/?avisos=grupo");
     const dates = page.getByRole("region", { name: "Aniversários e promessas" });
-    await expect(dates.getByRole("listitem")).toHaveCount(5);
+    // 5 linhas, ou mais quando a coluna tem sobra (lib/home-layout.ts)
+    await expect(dates.getByRole("listitem").nth(4)).toBeVisible();
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(dates.getByRole("listitem")).toHaveCount(3);
     await dates.getByRole("button", { name: /^Mostrar todos/ }).click();

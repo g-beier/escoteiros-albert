@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import { cache } from "react";
 import { Link } from "@geas/ui/components/link";
 import { notFound, redirect } from "next/navigation";
 import { IconChevronRight } from "@tabler/icons-react";
@@ -13,9 +15,17 @@ import { locationOptions } from "@/lib/inventory/locations";
 import { QUICK_ACTIONS, isQuickKind } from "@/lib/inventory/quick";
 import * as locationsData from "@/lib/server/inventory/locations";
 import * as materials from "@/lib/server/inventory/materials";
-import { pageSession } from "@/lib/server/session";
+import { getSession, pageSession } from "@/lib/server/session";
 
-export const metadata = { title: "Movimentar material" };
+/** Uma leitura por requisição, para o título e a página. */
+const loadMaterial = cache(materials.get);
+
+/** Aba do navegador com o nome do registro: várias abertas ficam identificáveis. */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const [{ id }, { member }] = await Promise.all([params, getSession()]);
+  const material = member && /^[0-9a-f-]{36}$/i.test(id) ? await loadMaterial(member.db, member.groupId, id) : null;
+  return { title: material?.name ?? "Movimentar material" };
+}
 
 /** Material no registro rápido: sem `acao`, os botões das ações; com `acao`, o formulário dela. */
 export default async function QuickMaterial({
@@ -31,7 +41,7 @@ export default async function QuickMaterial({
   if (!member.can("inventario:movimentar")) redirect(`/inventario/materiais/${id}`);
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { db, groupId } = member;
-  const material = await materials.get(db, groupId, id);
+  const material = await loadMaterial(db, groupId, id);
   if (!material || !material.active) notFound();
   const isLot = material.tracking === "lot";
   const [paths, lots, units] = await Promise.all([

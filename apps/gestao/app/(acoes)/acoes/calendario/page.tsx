@@ -207,7 +207,7 @@ export default async function TimelinePage({
             </div>
             {rows.length === 0 && notes.size === 0 ? (
               <div className="surface">
-                <EmptyState title="Nenhum evento ou ação no período." />
+                <EmptyState art="start" title="Nenhum evento ou ação no período." />
               </div>
             ) : (
               <TimelineTracking context={context} userId={member.user.id}>

@@ -89,6 +89,7 @@ export default async function LeavePage({
           />
         ) : (
           <EmptyState
+            art="start"
             title={params.pendentes ? "Nenhum acesso a remover" : "Ninguém para desligar"}
             description={
               params.pendentes

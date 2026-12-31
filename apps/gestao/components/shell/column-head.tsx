@@ -1,4 +1,5 @@
 import { IconArrowDown, IconArrowUp, IconChevronDown, IconFilterFilled } from "@tabler/icons-react";
+import { cn } from "@geas/ui/lib/utils";
 
 // Cabeçalho de coluna das listas (Materiais, Lançamentos), comum aos menus da coluna (cliente) e aos links de ordenar
 // (servidor): fica fora de módulo "use client" para a página receber a string e o componente, não referências de cliente.
@@ -18,9 +19,15 @@ export function HeadIcons({
   const SortIcon = dir === "asc" ? IconArrowUp : IconArrowDown;
   return (
     <>
-      {sorted && <SortIcon className="size-3.5 shrink-0" aria-hidden />}
+      {sorted && <SortIcon className={cn("size-3.5 shrink-0", filtered && menu && "max-sm:hidden")} aria-hidden />}
       {filtered && <IconFilterFilled className="size-3.5 shrink-0 text-primary" aria-hidden />}
-      {menu && <IconChevronDown className="size-3.5 shrink-0 opacity-60" aria-hidden />}
+      {/* no celular a coluna é estreita: um indicador só (filtro, ordem ou menu); o nome acessível diz todos */}
+      {menu && (
+        <IconChevronDown
+          className={cn("size-3.5 shrink-0 opacity-60", (sorted || filtered) && "max-sm:hidden")}
+          aria-hidden
+        />
+      )}
     </>
   );
 }

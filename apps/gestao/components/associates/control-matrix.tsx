@@ -16,7 +16,7 @@ import {
   itemKindLabels,
   matrixCell,
   statusMap,
-  statusShortLabels,
+  statusMatrixLabels,
   statusTone,
   unpackStatuses,
   validityLabel,
@@ -64,8 +64,8 @@ const NOT_APPLICABLE = "bg-[var(--grid)]";
 /**
  * Estilo das células do corpo, uma vez só no `<table>` (variantes do Tailwind), e não repetido em cada uma das
  * milhares de células: no App Router cada classe vai duas vezes na página (HTML + payload RSC). As células levam só
- * `data-e` (borda à esquerda: `s` suave, `S` forte entre diretorias), `data-na` (fora do público) e o selo `data-t`
- * (tom da situação, como `ControlBadge`).
+ * `data-e` (borda à esquerda: `s` suave, `S` forte entre diretorias), `data-na` (fora do público) e o texto `data-t`
+ * (cor da situação em maiúsculas, como na Frequência; igual a `ControlBadge`).
  */
 const BODY = [
   "[&_td]:border-0 [&_td]:px-0.5 [&_td]:py-0.5 [&_td]:text-center [&_td]:shadow-[inset_0_-1px_0_var(--grid)]",
@@ -75,13 +75,9 @@ const BODY = [
   "[&_td_button]:inline-flex [&_td_button]:min-h-7 [&_td_button]:w-full [&_td_button]:items-center [&_td_button]:justify-center [&_td_button]:gap-0.5",
   "[&_td_button]:rounded-md [&_td_button]:px-0.5 [&_td_button:hover]:bg-muted [&_td_button:focus-visible]:ring-2 [&_td_button:focus-visible]:ring-ring [&_td_button:focus-visible]:outline-none",
   "[&_[data-v]]:inline-flex [&_[data-v]]:min-h-7 [&_[data-v]]:items-center [&_[data-note]]:text-muted-foreground",
-  "[&_[data-t]]:inline-flex [&_[data-t]]:h-5 [&_[data-t]]:items-center [&_[data-t]]:justify-center [&_[data-t]]:rounded-full [&_[data-t]]:border [&_[data-t]]:px-2 [&_[data-t]]:text-2xs [&_[data-t]]:font-semibold [&_[data-t]]:whitespace-nowrap",
-  "[&_[data-t=ok]]:border-success/30 [&_[data-t=ok]]:bg-success-soft [&_[data-t=ok]]:text-success",
-  "[&_[data-t=warn]]:border-brand-orange/60 [&_[data-t=warn]]:bg-brand-orange-soft [&_[data-t=warn]]:text-foreground",
-  "[&_[data-t=danger]]:border-destructive/30 [&_[data-t=danger]]:bg-destructive-soft [&_[data-t=danger]]:text-destructive",
-  "[&_[data-t=info]]:border-brand-purple/50 [&_[data-t=info]]:bg-brand-purple-soft [&_[data-t=info]]:text-foreground",
-  "[&_[data-t=muted]]:border-border [&_[data-t=muted]]:bg-muted [&_[data-t=muted]]:text-muted-foreground",
-  "[&_[data-t=empty]]:border-dashed [&_[data-t=empty]]:border-border [&_[data-t=empty]]:bg-transparent [&_[data-t=empty]]:text-muted-foreground",
+  "[&_[data-t]]:text-2xs [&_[data-t]]:font-semibold [&_[data-t]]:tracking-wide [&_[data-t]]:whitespace-nowrap [&_[data-t]]:uppercase",
+  "[&_[data-t=ok]]:text-success [&_[data-t=warn]]:text-warning [&_[data-t=danger]]:text-destructive [&_[data-t=info]]:text-info",
+  "[&_[data-t=muted]]:text-muted-foreground [&_[data-t=empty]]:text-muted-foreground",
 ].join(" ");
 const EDGE_ATTR: Record<Edge, "s" | "S" | undefined> = { none: undefined, soft: "s", strong: "S" };
 
@@ -360,12 +356,12 @@ export function ControlMatrix({
                       ]
                         .filter(Boolean)
                         .join(" · ");
-                    const text = value ?? (cell.status === "sem_registro" ? "—" : statusShortLabels[cell.status]);
+                    const text = value ?? (cell.status === "sem_registro" ? "—" : statusMatrixLabels[cell.status]);
                     const tone = statusTone[cell.status];
                     return (
                       <td key={item.id} data-e={EDGE_ATTR[edgeAt(index)]} title={detail || undefined}>
                         {canEdit ? (
-                          // o nome acessível (aria-label) diz item, pessoa e situação: o selo dentro fica só visual
+                          // o nome acessível (aria-label) diz item, pessoa e situação: o texto dentro fica só visual
                           <button type="button" aria-label={`Editar ${label}`} data-cell="">
                             <span data-t={tone} aria-hidden className={value ? "num" : undefined}>
                               {text}

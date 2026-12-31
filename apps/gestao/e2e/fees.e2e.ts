@@ -109,6 +109,16 @@ test("mensalidades: sugestão do lançamento, confirmar, marcar, limpar e isenta
   await page.getByRole("button", { name: "Limpar" }).click();
   await expect(cell(page, "março")).toHaveAccessibleName(cellName("março", "atrasado"));
 
+  // com o valor do ano, o em aberto diz que já atrasou (o ano está encerrado)
+  const group = `(select group_id from public.associates where name = ${literal(associate)})`;
+  psql(`insert into public.fee_year_settings(group_id, year, monthly_cents) values (${group}, ${YEAR}, 6000);`);
+  await page.reload();
+  await searchAssociate(page, "março", "atrasado");
+  await expect(page.getByRole("row", { name: new RegExp(associate, "i") })).toContainText(/540,00\s*atrasado/);
+  psql(`delete from public.fee_year_settings where group_id = ${group} and year = ${YEAR};`);
+  await page.reload();
+  await searchAssociate(page, "março", "atrasado");
+
   // isentar tira da grade (só aparece com os ocultos); remover a isenção traz de volta
   // menu da linha: "Ver associado" abre o cadastro no Associados
   await page.getByRole("button", { name: new RegExp(`^Ações de ${associate}$`, "i") }).click();

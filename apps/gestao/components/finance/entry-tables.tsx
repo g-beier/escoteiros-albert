@@ -13,6 +13,7 @@ import {
   useEntrySelection,
   type SelectedEntry,
 } from "@/components/finance/entries/entry-editor";
+import { EmptyState } from "@geas/ui/components/empty-state";
 import { Checkbox } from "@geas/ui/components/checkbox";
 import { useHiddenColumns } from "@/components/finance/entries/columns";
 import type { EntryColumnId } from "@/lib/finance/entry-columns";
@@ -278,15 +279,32 @@ function AttachmentClip({ count }: { count?: number }) {
   );
 }
 
-const Empty = ({ children }: { children: React.ReactNode }) => (
-  <div className="px-6 py-12 text-center text-muted-foreground">{children}</div>
-);
+const Empty = ({
+  filtered,
+  className,
+  children,
+}: {
+  filtered: boolean;
+  className?: string;
+  children: React.ReactNode;
+}) => <EmptyState art={filtered ? "filtered" : "start"} title={children} className={className} />;
 
 /** Sem linhas: a mensagem fica no corpo da tabela, sob o cabeçalho (que continua com os menus de filtro). */
-const EmptyRow = ({ columns, children }: { columns: number; children: React.ReactNode }) => (
+const EmptyRow = ({
+  columns,
+  filtered,
+  children,
+}: {
+  columns: number;
+  filtered: boolean;
+  children: React.ReactNode;
+}) => (
   <TableRow className="hover:bg-transparent">
-    <TableCell colSpan={columns} className="px-6 py-12 text-center whitespace-normal text-muted-foreground">
-      {children}
+    <TableCell colSpan={columns} className="p-0 whitespace-normal">
+      {/* o cartão ocupa a altura da tela: a linha embaixo é o chão das peças */}
+      <Empty filtered={filtered} className="rounded-none border-b">
+        {children}
+      </Empty>
     </TableCell>
   </TableRow>
 );
@@ -422,7 +440,7 @@ export function LedgerTable({ rows, filtered, scroller }: { rows: LedgerRow[]; f
       <Head columns={visible.columns} selectRows={canEdit ? rows : undefined} virtual={virtual} />
       <TableBody>
         {!rows.length && (
-          <EmptyRow columns={columns}>
+          <EmptyRow columns={columns} filtered={filtered}>
             {filtered
               ? "Nenhum lançamento corresponde aos filtros."
               : "Nenhum lançamento ainda. Comece pelo botão “Novo lançamento”."}
@@ -638,7 +656,7 @@ export function SplitTable({ rows, filtered, scroller }: { rows: SplitRow[]; fil
       <Head columns={visible.columns} selectRows={canEdit ? rows : undefined} virtual={virtual} />
       <TableBody>
         {!rows.length && (
-          <EmptyRow columns={columns}>
+          <EmptyRow columns={columns} filtered={filtered}>
             {filtered
               ? "Nenhum rateio corresponde aos filtros."
               : "Os rateios aparecerão depois do primeiro lançamento."}
@@ -761,7 +779,7 @@ export function LedgerCards({ rows, filtered, order, sortHref }: { rows: LedgerR
   );
   if (!rows.length)
     return (
-      <Empty>
+      <Empty filtered={filtered}>
         {filtered
           ? "Nenhum lançamento corresponde aos filtros."
           : "Nenhum lançamento ainda. Comece pelo botão “Novo lançamento”."}
@@ -846,7 +864,7 @@ export function SplitCards({ rows, filtered, order, sortHref }: { rows: SplitRow
   );
   if (!rows.length)
     return (
-      <Empty>
+      <Empty filtered={filtered}>
         {filtered ? "Nenhum rateio corresponde aos filtros." : "Os rateios aparecerão depois do primeiro lançamento."}
       </Empty>
     );

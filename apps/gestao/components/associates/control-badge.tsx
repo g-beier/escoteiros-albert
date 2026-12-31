@@ -1,23 +1,23 @@
 import { cn } from "@geas/ui/lib/utils";
 import {
   cellStatusLabel,
-  statusShortLabels,
+  statusMatrixLabels,
   statusTone,
   type CellStatus,
   type StatusTone,
 } from "@/lib/associates/controls";
 
 const TONE_CLASS: Record<StatusTone, string> = {
-  ok: "border-success/30 bg-success-soft text-success",
-  warn: "border-brand-orange/60 bg-brand-orange-soft text-foreground",
-  danger: "border-destructive/30 bg-destructive-soft text-destructive",
-  info: "border-brand-purple/50 bg-brand-purple-soft text-foreground",
-  muted: "border-border bg-muted text-muted-foreground",
-  empty: "border-dashed border-border bg-transparent text-muted-foreground",
+  ok: "text-success",
+  warn: "text-warning",
+  danger: "text-destructive",
+  info: "text-info",
+  muted: "text-muted-foreground",
+  empty: "text-muted-foreground",
 };
 
 /**
- * Selo da situação: cor e texto (nunca só cor). `short` usa o rótulo curto (matriz), com o completo no título e
+ * Situação em texto colorido e maiúsculo, como as marcas da Frequência (nunca só cor, nunca pílula). `short` usa o rótulo curto (matriz), com o completo no título e
  * para leitores de tela. Sem registro mostra "—" na matriz. `value` (ano ou data do item que mostra um valor)
  * substitui o texto, com a cor da situação; a situação segue no título e para leitores de tela.
  */
@@ -33,12 +33,13 @@ export function ControlBadge({
   className?: string;
 }) {
   const label = cellStatusLabel(status);
-  const text = value ?? (status === "sem_registro" ? (short ? "—" : label) : short ? statusShortLabels[status] : label);
+  const text =
+    value ?? (status === "sem_registro" ? (short ? "—" : label) : short ? statusMatrixLabels[status] : label);
   return (
     <span
       title={label}
       className={cn(
-        "inline-flex h-5 items-center justify-center rounded-full border px-2 text-2xs font-semibold whitespace-nowrap",
+        "text-2xs font-semibold tracking-wide whitespace-nowrap uppercase",
         value && "num",
         TONE_CLASS[statusTone[status]],
         className,

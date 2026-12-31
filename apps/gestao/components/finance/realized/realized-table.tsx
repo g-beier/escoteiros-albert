@@ -86,6 +86,7 @@ export function RealizedTable({
     return (
       <div className="surface">
         <EmptyState
+          art="start"
           title={`Nenhuma rubrica com código nem movimento em ${year}.`}
           description="Cadastre as rubricas em Configurações › Rubricas."
         />

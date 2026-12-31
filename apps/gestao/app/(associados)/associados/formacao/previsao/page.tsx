@@ -175,6 +175,7 @@ export default async function TrainingForecastPage({ searchParams }: { searchPar
             />
           ) : (
             <EmptyState
+              art={rows.length ? "filtered" : "start"}
               title={
                 rows.length
                   ? "Nada com estes filtros."

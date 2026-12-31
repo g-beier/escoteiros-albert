@@ -53,6 +53,7 @@ export default async function TrainingInvestmentPage({ searchParams }: { searchP
             <InvestmentTable data={data} checks={checks} year={year} canEdit={member.can("formacao:editar")} />
           ) : (
             <EmptyState
+              art="start"
               title={`Nenhum curso em ${year}.`}
               description="O investimento é calculado dos cursos do ano: o valor de cada um e quem o grupo vai custear."
             />

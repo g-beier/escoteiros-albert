@@ -98,6 +98,7 @@ export default async function AdultAttendancePage({ searchParams }: { searchPara
         <SectionCard className="min-w-0">
           {columns.length === 0 ? (
             <EmptyState
+              art="start"
               title={search.confirmar === "1" ? "Nenhum lançamento a confirmar." : `Nenhum lançamento em ${year}.`}
               description={
                 canEdit
@@ -107,6 +108,7 @@ export default async function AdultAttendancePage({ searchParams }: { searchPara
             />
           ) : groups.length === 0 ? (
             <EmptyState
+              art="start"
               title={search.revisar === "1" ? "Nenhuma marca para revisar." : `Nenhum adulto com função em ${year}.`}
             />
           ) : (

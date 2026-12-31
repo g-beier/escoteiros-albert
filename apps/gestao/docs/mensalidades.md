@@ -28,7 +28,7 @@ O filtro **Só com atrasos** (`?atrasados=1`, também no link do Início) mostra
 ## Valores do ano (Configurações › Mensalidades)
 
 - **Mensalidade** por ano (ex.: R$ 60,00) e **desconto percentual** para quem paga os 10 meses de uma vez **até a data-limite** (`019_fee_prices.sql`, `fee_year_settings`).
-- **Previsto × recebido**: previsto = 10 mensalidades (ou o integral com desconto, para quem pagou assim); **em aberto** = previsto − recebido, por associado e no total. Isentos no ano não têm previsto; meses marcados Isento saem do previsto.
+- **Previsto × recebido**: previsto = 10 mensalidades (ou o integral com desconto, para quem pagou assim); **em aberto** = previsto − recebido, por associado e no total. Em vermelho, só o **atrasado**: os meses vencidos ou "não pago" × a mensalidade, até o valor em aberto (`feeBalance().late`). Isentos no ano não têm previsto; meses marcados Isento saem do previsto.
 
 - **Desconto de irmãos** (070): no valor do ano, percentual e a partir de qual irmão vale. Irmãos são os jovens ativos com o mesmo **responsável financeiro** (069), sem os isentos no ano, do mais velho para o mais novo. O valor individual vale por cima. A anuidade (10 mensalidades e o pagamento integral com desconto) é calculada sobre o valor com desconto. A dívida do mês "Não pago" usa o mesmo valor (`fee_month_cents`).
 - **Adultos são isentos por padrão**: ficam ocultos como isentos ("adulto (isento por padrão)"). Quem quiser pagar é marcado no menu da linha, "Paga mensalidade em <ano>"; "Volta a ser isento" desfaz.

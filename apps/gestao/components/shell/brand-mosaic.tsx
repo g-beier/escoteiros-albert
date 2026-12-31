@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { cn } from "@geas/ui/lib/utils";
-import { Piece, U, type Cell, type Color, type Overlay } from "./brand-pieces";
+import { Piece, U, type Cell, type Color, type Overlay } from "@geas/ui/components/brand-pieces";
 
 /**
  * O código da tela de status (404, 500, 403) escrito com as formas da marca, as mesmas do site: cada algarismo é

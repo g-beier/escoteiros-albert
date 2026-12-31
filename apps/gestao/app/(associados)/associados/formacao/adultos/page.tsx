@@ -43,6 +43,7 @@ export default async function TrainingAdultsPage({ searchParams }: { searchParam
             <AdultsTable groups={result.shown} adults={all} courses={courses} today={today} canEdit={canEdit} />
           ) : (
             <EmptyState
+              art={result.total ? "filtered" : "start"}
               title={result.total ? "Nenhum adulto com estes filtros." : "Nenhum adulto no plano."}
               description={
                 result.total
