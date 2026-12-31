@@ -8,6 +8,7 @@ import { EmptyState } from "@geas/ui/components/empty-state";
 import { FilterBar, FilterField, FilterToggle } from "@geas/ui/components/filter-bar";
 import { OptionSelect } from "@geas/ui/components/option-controls";
 import { SectionCard } from "@geas/ui/components/section-card";
+import { FILL_COLOR_HEX } from "@geas/ui/lib/fill-colors";
 import { cn } from "@geas/ui/lib/utils";
 import { deleteGoal, setGoalOutcome } from "@/app/(acoes)/acoes/plano-de-grupo/actions";
 import { useCatalogCommand } from "@/components/shell/catalog-row";
@@ -340,10 +341,13 @@ export function GoalsBoard({
       </ul>
     );
   };
+  /** Por mês, com as canceladas no fim. */
   const workOf = (item: PlanIndicator) =>
-    byMonth(
-      tasks.filter((task) => task.codes.includes(item.code)),
-      plan.startYear,
+    [false, true].flatMap((cancelled) =>
+      byMonth(
+        tasks.filter((task) => task.codes.includes(item.code) && (task.state === "cancelada") === cancelled),
+        plan.startYear,
+      ),
     );
   const actionList = (item: PlanIndicator) => {
     const work = workOf(item);
@@ -365,7 +369,12 @@ export function GoalsBoard({
                 <TrackingButton
                   taskId={task.id}
                   title="Acompanhar a ação"
-                  className="inline-grid cursor-pointer text-left font-medium underline-offset-2 hover:underline"
+                  className={cn(
+                    "inline-grid cursor-pointer text-left",
+                    task.state === "cancelada"
+                      ? "text-muted-foreground line-through"
+                      : "font-medium underline-offset-2 hover:underline",
+                  )}
                 >
                   {task.title}
                 </TrackingButton>{" "}
@@ -375,7 +384,7 @@ export function GoalsBoard({
                 <span className="sr-only">Responsáveis: </span>
                 <span
                   className="rounded-sm box-decoration-clone px-1.5 py-0.5 text-xs font-semibold"
-                  style={{ background: task.fill }}
+                  style={{ background: task.state === "cancelada" ? FILL_COLOR_HEX.cinza : task.fill }}
                 >
                   {task.responsibles}
                 </span>

@@ -363,6 +363,9 @@ export const FILL_COLOR_CHOICES: readonly Choice[] = [
   { value: "cinza", label: "cinza" },
 ];
 
+/** Eventos: cinza é só o cancelado. */
+export const EVENT_COLOR_CHOICES = FILL_COLOR_CHOICES.filter(({ value }) => value !== "cinza");
+
 export const EVENT_OUTCOME_CHOICES: readonly Choice[] = [
   { value: "realizado", label: "realizado", aliases: ["realizada", "aconteceu"] },
   { value: "cancelado", label: "cancelado", aliases: ["cancelada"] },
@@ -3668,8 +3671,8 @@ export const FILES: readonly FileSpec[] = [
       {
         key: "color",
         header: "cor",
-        type: list(FILL_COLOR_CHOICES),
-        help: "Cor no Calendário: amarelo, verde, grena, vermelho, azul, lilas, areia, laranja ou cinza. Vazio = não muda; sem cor escolhida, vale a do responsável pela ação do evento.",
+        type: list(EVENT_COLOR_CHOICES),
+        help: "Cor no Calendário: amarelo, verde, grena, vermelho, azul, lilas, areia ou laranja. Vazio = não muda; sem cor escolhida, vale a do responsável pela ação do evento.",
         example: "",
       },
       {

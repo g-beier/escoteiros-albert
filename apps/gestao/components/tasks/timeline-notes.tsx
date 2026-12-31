@@ -10,7 +10,7 @@ const RED_LABEL = "rounded-sm bg-card px-1.5 py-px font-semibold text-destructiv
 /**
  * "Ações do mês" de um mês: quantas estão feitas e uma célula por ação, na cor de quem responde, como na planilha. As
  * células têm todas a mesma largura e nunca passam da divisa do mês: o título ocupa até duas linhas (inteiro no `title` e
- * no acompanhamento, que a célula abre) e embaixo vai o responsável. Feita = riscada, desbotada e com o visto; atrasada =
+ * no acompanhamento, que a célula abre) e embaixo vai o responsável. Feita = riscada, desbotada e com o visto; cancelada = cinza e riscada; atrasada =
  * etiqueta vermelha. `stacked`: uma por linha (celular).
  */
 export function MonthNotes({
@@ -76,11 +76,9 @@ function NoteCell({ note: n }: { note: MonthNote }) {
         "flex h-full min-h-11 w-full cursor-pointer flex-col justify-between gap-0.5 rounded-md px-2 py-1 text-left outline-none hover:brightness-95 focus-visible:ring-2 focus-visible:ring-ring",
         soft && "text-muted-foreground",
       )}
-      style={{ background: soft ? fadedFill(n.fill) : n.fill }}
+      style={{ background: soft && !n.closed ? fadedFill(n.fill) : n.fill }}
     >
-      <span className={cn("line-clamp-2 wrap-anywhere", n.struck ? "line-through" : !soft && "font-semibold")}>
-        {n.title}
-      </span>
+      <span className={cn("line-clamp-2 wrap-anywhere", soft ? "line-through" : "font-semibold")}>{n.title}</span>
       <span className="flex w-full min-w-0 items-center gap-1.5">
         {n.struck && <IconCheck className="size-3.5 shrink-0" aria-hidden />}
         {n.closed && <span className="shrink-0 font-semibold">{n.closed}</span>}

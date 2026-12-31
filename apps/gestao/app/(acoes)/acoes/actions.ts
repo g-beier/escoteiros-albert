@@ -17,6 +17,7 @@ import { describeCheck, normalizeCheck, parseCheckBase, replayDecision } from "@
 import { weekday } from "@/lib/tasks/dates";
 import { originNameIssue } from "@/lib/tasks/labels";
 import {
+  EVENT_COLORS,
   isSaturdayPlace,
   type SaturdayPlace,
   ALERT_SCOPES,
@@ -430,7 +431,7 @@ export async function saveEvent(_previous: ActionResult, formData: FormData): Pr
       // sem o campo (formulários antigos), a cor fica como está
       if (formData.has("color")) {
         const color = text(formData, "color");
-        await events.setColor(db, eventId, isFillColor(color) ? color : null);
+        await events.setColor(db, eventId, EVENT_COLORS.find((option) => option === color) ?? null);
       }
       // "Feriado" só aparece nas datas especiais; sem o campo, a marca fica como está
       if (formData.has("holidayField")) await events.setHoliday(db, eventId, text(formData, "holiday") === "on");

@@ -12820,7 +12820,7 @@ CREATE TABLE public.task_events (
     import_code text,
     color text,
     holiday boolean DEFAULT false NOT NULL,
-    CONSTRAINT task_events_color CHECK ((color = ANY (ARRAY['azul'::text, 'lilas'::text, 'areia'::text, 'laranja'::text, 'amarelo'::text, 'verde'::text, 'grena'::text, 'vermelho'::text, 'cinza'::text]))),
+    CONSTRAINT task_events_color CHECK ((color = ANY (ARRAY['azul'::text, 'lilas'::text, 'areia'::text, 'laranja'::text, 'amarelo'::text, 'verde'::text, 'grena'::text, 'vermelho'::text]))),
     CONSTRAINT task_events_dates CHECK (((ends_on IS NULL) OR (ends_on >= starts_on))),
     CONSTRAINT task_events_import_code CHECK (((char_length(import_code) >= 1) AND (char_length(import_code) <= 40))),
     CONSTRAINT task_events_link CHECK ((char_length(link) <= 500)),
@@ -13214,11 +13214,11 @@ CREATE FUNCTION public.task_event_color_set(p_id uuid, p_color text) RETURNS voi
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
     AS $$
--- Cor do evento no Calendário; vazia = a do responsável pela ação do evento. Função própria (não task_event_save):
+-- Cor do evento no Calendário; vazia = a do responsável pela ação do evento. Cinza não se escolhe: é o cancelado. Função própria (não task_event_save):
 -- salvar o evento ou reimportar o CSV sem a coluna não apaga a cor escolhida.
 declare clean text := nullif(trim(coalesce(p_color, '')), ''); e public.task_events%rowtype;
 begin
-  if clean is not null and clean <> all (array['azul', 'lilas', 'areia', 'laranja', 'amarelo', 'verde', 'grena', 'vermelho', 'cinza']) then
+  if clean is not null and clean <> all (array['azul', 'lilas', 'areia', 'laranja', 'amarelo', 'verde', 'grena', 'vermelho']) then
     raise exception 'cor_de_evento_invalida';
   end if;
   e := public.task_event_for_edit(p_id);

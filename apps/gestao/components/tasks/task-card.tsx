@@ -22,7 +22,7 @@ import { EventDialog } from "@/components/tasks/event-dialog";
 import { TaskDialog, type TaskFormContext } from "@/components/tasks/task-dialog";
 import { responsibleGroups, type MonthCard, type PinnedGroup } from "@/lib/tasks/monthly";
 import type { Question } from "@/lib/tasks/group-plan";
-import { TASK_STATE_LABELS, type TaskState } from "@/lib/tasks/periods";
+import { closedAs, TASK_STATE_LABELS, type TaskState } from "@/lib/tasks/periods";
 import { useTaskMoves } from "@/components/tasks/task-moves";
 import { monthName } from "@/lib/tasks/dates";
 import { taskEventContext } from "@/lib/tasks/labels";
@@ -246,6 +246,7 @@ export function TaskRowView({
   onDelete,
   showPlan = false,
   showOpen = true,
+  compactClosed = false,
   userId,
   canReview,
   onSaved,
@@ -259,6 +260,8 @@ export function TaskRowView({
   showPlan?: boolean;
   /** "Abrir a ação" no menu (não na própria página da ação). */
   showOpen?: boolean;
+  /** Nas listas, a cancelada é uma linha só; por inteiro, fica na janela e na página dela. */
+  compactClosed?: boolean;
   userId?: string;
   onSaved?: () => void;
 }) {
@@ -268,6 +271,7 @@ export function TaskRowView({
   const pending = taskPendingFields(task);
   const notes = task.notes?.trim();
   const single = isSingleBox(card);
+  const closed = closedAs(task) !== null;
   const moves = useTaskMoves(card, onSaved);
   const menu = (showOpen || card.canEdit || card.canCancelEvent) && (
     <RowActionsButton
@@ -311,6 +315,25 @@ export function TaskRowView({
   );
   // primeira linha (ícone, título, caixa única, Data, Origem, ⋯) com a altura da caixa: tudo alinhado por ela
   const line = "flex min-h-[1.875rem] items-center";
+  if (closed && compactClosed)
+    return (
+      <article className="flex items-center gap-2 px-3 py-1 text-sm text-muted-foreground" aria-label={task.title}>
+        <KindIcon kind={task.kind} />
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">
+          <h3 className="m-0 text-sm font-normal line-through" data-copy>
+            {task.title}
+          </h3>
+          <StateBadge state={card.state} />
+          {task.outcomeNote && (
+            <span className="text-xs" data-copy>
+              {task.outcomeNote}
+            </span>
+          )}
+        </div>
+        {menu && <span className="-mr-1.5 shrink-0">{menu}</span>}
+        {moves.dialog}
+      </article>
+    );
   return (
     <article className={COLUMNS} aria-label={task.title}>
       <div className="min-w-0 px-3 py-2.5">
@@ -322,7 +345,13 @@ export function TaskRowView({
                 <KindIcon kind={task.kind} />
               </span>
               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">
-                <h3 className="m-0 py-1 text-base leading-snug font-semibold text-primary" data-copy>
+                <h3
+                  className={cn(
+                    "m-0 py-1 text-base leading-snug font-semibold",
+                    closed ? "text-muted-foreground line-through" : "text-primary",
+                  )}
+                  data-copy
+                >
                   {task.title}
                 </h3>
                 {showPlan && <Badge variant="muted">Plano {task.planYear}</Badge>}
@@ -418,8 +447,9 @@ export function TaskGroups({
       pending={group.pending}
       sticky
     >
-      {group.cards.map(renderRow)}
+      {group.cards.filter((card) => !closedAs(card.task)).map(renderRow)}
       {group.key === pinned?.key && pinnedRow}
+      {group.cards.filter((card) => closedAs(card.task)).map(renderRow)}
     </ResponsibleGroupView>
   ));
 }

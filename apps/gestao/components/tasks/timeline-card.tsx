@@ -341,7 +341,12 @@ function CardBody({
           className={cn("mt-1 size-3.5 rounded-sm", !item.painted && "border border-input")}
           style={{ background: item.painted ? item.fill : undefined }}
         />
-        <PopoverTitle className="text-base leading-snug font-semibold text-balance wrap-anywhere">
+        <PopoverTitle
+          className={cn(
+            "text-base leading-snug font-semibold text-balance wrap-anywhere",
+            item.cancelled && "text-muted-foreground line-through",
+          )}
+        >
           {item.title}
         </PopoverTitle>
         <Button variant="ghost" size="icon" className="-mt-0.5" aria-label="Fechar" onClick={close}>
@@ -353,7 +358,7 @@ function CardBody({
         </p>
         <p className="col-start-2 m-0 text-muted-foreground">
           {item.organizer}
-          {today && ` · ${fromToday(today, item.startsOn, last)}`}
+          {today && !item.cancelled && ` · ${fromToday(today, item.startsOn, last)}`}
         </p>
       </div>
       {rows.length > 0 && (

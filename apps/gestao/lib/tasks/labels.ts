@@ -171,6 +171,9 @@ export function taskFill(
   return areaFill(first.color, first.sectionId ? branchOf(first.sectionId) : null);
 }
 
+/** Cor de um evento sem cor própria: cinza é só o cancelado, então um responsável cinza dá o azul de sempre. */
+export const eventFill = (fill: string) => (fill === AREA_COLOR_FILL.cinza ? AREA_COLOR_FILL.azul : fill);
+
 /** Datas das partes de um evento: "EAD 24.2-3.4 · Pres. 10-11.4". */
 export const partsLabel = (parts: EventPart[], year?: number) =>
   parts.map((p) => `${PART_MODE_SHORT[p.mode]} ${shortRange(p.startsOn, p.endsOn, year)}`).join(" · ");

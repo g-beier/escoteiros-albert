@@ -15,7 +15,8 @@ O [**Calendário**](/acoes/calendario) mostra o ano inteiro. Cada coluna é uma 
 - **Faixa desbotada.** A preparação, encostada no evento: os responsáveis, o nome completo, a data e o prazo de inscrição, quando há.
 - **Data em vermelho na etiqueta branca.** A data ainda está a definir. Uma data alternativa em outra semana aparece como "ou 20".
 - **Só o texto, sem cor.** Datas especiais e eventos de outros órgãos que o grupo não acompanha.
-- **Riscado.** O evento já passou.
+- **Riscado, na cor de sempre.** O evento já passou.
+- **Riscado e em cinza.** O evento foi cancelado. Ele perde a faixa da preparação e desce para o fim da faixa do órgão.
 
 No alto de cada semana estão o mês, o sábado, o local da atividade e a seção de serviço:
 
@@ -30,6 +31,7 @@ No fim da tela, **Ações do mês** mostra o que tem prazo no mês, sem data cer
 
 - **Cor cheia.** Ainda não foi marcada como feita.
 - **Riscada, com o visto.** Feita. As feitas vão para o fim do mês.
+- **Riscada e em cinza.** Cancelada. Fica no fim do mês e não entra na conta.
 - **Etiqueta "Atrasada".** O mês terminou e ela não foi marcada como feita.
 - **Responsável em vermelho.** Ainda está a definir.
 

@@ -197,7 +197,10 @@ export {
   isFillColor as isAreaColor,
   type FillColor as AreaColor,
 } from "@geas/ui/lib/fill-colors";
-import type { FillColor as AreaColor } from "@geas/ui/lib/fill-colors";
+import { FILL_COLORS, type FillColor as AreaColor } from "@geas/ui/lib/fill-colors";
+
+/** Cores de um evento no Calendário: cinza não se escolhe, é o cancelado. */
+export const EVENT_COLORS: readonly AreaColor[] = FILL_COLORS.filter((color) => color !== "cinza");
 
 export const ALERT_SCOPES = ["minhas", "area", "todas"] as const;
 export type AlertScope = (typeof ALERT_SCOPES)[number];

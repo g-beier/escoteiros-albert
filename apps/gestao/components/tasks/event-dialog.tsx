@@ -25,8 +25,9 @@ import { ColorSwatches } from "@geas/ui/components/color-swatches";
 import { addMonths, monthName, monthOf, weekday } from "@/lib/tasks/dates";
 import { TaskTitleField } from "@/components/tasks/task-title-field";
 import { isKnownHoliday } from "@/lib/tasks/holidays";
-import { parseOrigins, scouterBranches, sectionFill, taskFill } from "@/lib/tasks/labels";
+import { eventFill, parseOrigins, scouterBranches, sectionFill, taskFill } from "@/lib/tasks/labels";
 import {
+  EVENT_COLORS,
   DEFAULT_LEAD_MONTHS,
   type EventPendingField,
   PART_MODES,
@@ -167,7 +168,7 @@ export function EventFields({
     };
   });
   const automaticFill = ownerColors.length
-    ? taskFill(ownerColors, branchOf, scouterBranches(adults, sections))
+    ? eventFill(taskFill(ownerColors, branchOf, scouterBranches(adults, sections)))
     : sectionFill(event?.sectionIds[0] ? branchOf(event.sectionIds[0]) : null);
   const [more, setMore] = useState(
     (event?.pendingFields.some((f) => f !== "data") ?? false) ||
@@ -501,6 +502,7 @@ export function EventFields({
             className="sm:col-span-2"
             value={color}
             onChange={setColor}
+            colors={EVENT_COLORS}
             automatic={{ label: "Do responsável", fill: automaticFill }}
           />
           <CheckList

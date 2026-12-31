@@ -103,6 +103,7 @@ export default async function EventsPage({
   // (responsável, data): o mesmo critério da lista de Ações, que herda os campos do evento
   const trackingOf = (event: EventRow) => (tasksByEvent.get(event.id) ?? []).find((t) => t.kind === "evento");
   const isPending = (event: EventRow) => {
+    if (event.outcome === "cancelado") return false;
     const task = trackingOf(event);
     return task ? taskPendingFields(task).size > 0 : event.pendingFields.length > 0;
   };

@@ -7,6 +7,7 @@ import {
   FILL_COLOR_HEX as AREA_COLOR_FILL,
   FILL_COLOR_LABELS as AREA_COLOR_LABELS,
   FILL_COLORS as AREA_COLORS,
+  type FillColor,
 } from "@geas/ui/lib/fill-colors";
 
 /**
@@ -21,6 +22,7 @@ export function ColorSwatches({
   value,
   onChange,
   automatic,
+  colors = AREA_COLORS,
   disabled,
   className,
 }: {
@@ -29,13 +31,15 @@ export function ColorSwatches({
   onChange: (value: string) => void;
   /** Cor que a área de seção leva sem escolha (a do ramo). */
   automatic?: { label: string; fill: string };
+  /** As que se podem escolher, quando não são todas. */
+  colors?: readonly FillColor[];
   disabled?: boolean;
   className?: string;
 }) {
   const name = useId();
   const options = [
     ...(automatic ? [{ value: "", label: automatic.label, fill: automatic.fill }] : []),
-    ...AREA_COLORS.map((c) => ({ value: c, label: AREA_COLOR_LABELS[c], fill: AREA_COLOR_FILL[c] })),
+    ...colors.map((c) => ({ value: c, label: AREA_COLOR_LABELS[c], fill: AREA_COLOR_FILL[c] })),
   ];
   const current = options.find((o) => o.value === value) ?? options[0];
   // no celular, duas linhas de caixas de toque que dividem a largura toda; no computador, uma linha de círculos pequenos

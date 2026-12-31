@@ -31,6 +31,9 @@ export const IGNORED_COLUMNS = [
   "recorded_by",
   "reviewed_at",
   "reviewed_by",
+  // carimbo do resultado do evento; o resultado em si vai no CSV
+  "outcome_at",
+  "outcome_by",
   "review_status",
   "review_note",
 ] as const;

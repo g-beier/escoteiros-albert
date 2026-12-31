@@ -62,7 +62,7 @@ No **⋯** do evento, em Eventos:
 - **Excluir acompanhamento…** apaga as marcas e mantém o evento.
 - **Excluir evento…** tira o evento do Calendário.
 
-Com o ano **aprovado**, a mudança de data aparece em **Alterações**, no Plano de Grupo. Se o evento não vai mais acontecer, escolha **Cancelar evento…** em vez de excluir. O evento e a ação dele continuam à vista como **Cancelado**, e o mesmo menu desfaz.
+Com o ano **aprovado**, a mudança de data aparece em **Alterações**, no Plano de Grupo. Se o evento não vai mais acontecer, escolha **Cancelar evento…** em vez de excluir. O evento e a ação dele continuam à vista, em cinza e riscados, e o mesmo menu desfaz. No Acompanhamento e no Calendário, descem para o fim. A reserva de espaço não é cancelada junto: cancele-a em **Espaços**.
 
 Você muda os eventos que cadastrou ou pelos quais responde. Mudar os de outras pessoas é uma permissão à parte.
 

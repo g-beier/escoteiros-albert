@@ -2,6 +2,7 @@ import { StyleSheet, Text, View } from "@react-pdf/renderer";
 import { LINE } from "@/components/reports/blocks";
 import type { TrainingSection } from "@/lib/associates/training-report";
 import { CONTENT_WIDTH, MM, ReportDocument } from "@/components/reports/report-document";
+import { FILL_COLOR_HEX } from "@geas/ui/lib/fill-colors";
 import { taskEventContext } from "@/lib/tasks/labels";
 import { closedAs, TASK_STATE_LABELS } from "@/lib/tasks/periods";
 import { taskPendingFields } from "@/lib/tasks/model";
@@ -97,8 +98,10 @@ function Card({ card, blockLabel, byResponsible }: { card: MonthCard; blockLabel
           <View style={[styles.head, { width: W.headLabel }]}>
             <Text style={styles.headText}>Responsável</Text>
           </View>
-          <View style={[styles.who, { width: W.who, backgroundColor: card.fill }]}>
-            <Text style={[styles.whoText, pending.has("responsavel") ? { color: RED } : {}]}>{card.responsible}</Text>
+          <View style={[styles.who, { width: W.who, backgroundColor: closed ? FILL_COLOR_HEX.cinza : card.fill }]}>
+            <Text style={[styles.whoText, !closed && pending.has("responsavel") ? { color: RED } : {}]}>
+              {card.responsible}
+            </Text>
           </View>
           <View style={{ width: titleWidth - W.headLabel - W.who, borderBottomWidth: LINE, borderColor: GRID }} />
           <View style={[styles.head, { width: W.date, alignItems: "center" }]}>
@@ -110,7 +113,9 @@ function Card({ card, blockLabel, byResponsible }: { card: MonthCard; blockLabel
         </View>
         <View style={styles.row}>
           <View style={[styles.title, { width: titleWidth }]}>
-            <Text style={styles.titleText}>{card.task.title}</Text>
+            <Text style={[styles.titleText, closed ? { textDecoration: "line-through", color: "#5F6170" } : {}]}>
+              {card.task.title}
+            </Text>
             {eventContext && <Text style={styles.valueText}>{eventContext}</Text>}
             {closed && (
               <Text style={styles.valueText}>
@@ -120,14 +125,16 @@ function Card({ card, blockLabel, byResponsible }: { card: MonthCard; blockLabel
             )}
           </View>
           <View style={[styles.value, { width: W.date, borderLeftWidth: LINE }]}>
-            <Text style={[styles.valueText, pending.has("data") ? { color: RED } : {}]}>{card.date || "—"}</Text>
+            <Text style={[styles.valueText, !closed && pending.has("data") ? { color: RED } : {}]}>
+              {card.date || "—"}
+            </Text>
           </View>
           <View style={[styles.value, { width: W.origin }]}>
             <Text style={[styles.valueText, { fontWeight: 400 }]}>{card.origin || "—"}</Text>
           </View>
         </View>
       </View>
-      <Grid card={card} />
+      {!closed && <Grid card={card} />}
     </View>
   );
 }

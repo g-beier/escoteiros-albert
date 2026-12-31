@@ -113,7 +113,7 @@ export function EventsTable({
             <TableBody>
               {events.map((e) => {
                 const days = e.registrationUntil ? daysBetween(today, e.registrationUntil) : null;
-                const toDefine = new Set(e.pendingFields);
+                const toDefine = new Set(e.outcome === "cancelado" ? [] : e.pendingFields);
                 // a definir = só texto vermelho: o valor provisório em vermelho, ou "horário a definir" quando vazio
                 const details = (
                   [
@@ -201,7 +201,7 @@ export function EventsTable({
                         className={cn(
                           // só o fundo: um contorno na linha é cortado pelos cantos arredondados do cartão
                           "scroll-mt-24 data-focused:bg-primary/10",
-                          e.past && "text-muted-foreground",
+                          (e.past || e.outcome === "cancelado") && "text-muted-foreground",
                         )}
                       />
                     }
@@ -225,18 +225,14 @@ export function EventsTable({
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-medium" data-copy>
+                        <span className={e.outcome === "cancelado" ? "line-through" : "font-medium"} data-copy>
                           {e.title}
                         </span>
                         {e.short && e.short !== e.title && (
                           <span className="text-xs text-muted-foreground">{e.short}</span>
                         )}
                         {e.superSaturday && <Badge variant="info">Supersábado</Badge>}
-                        {e.outcome && (
-                          <Badge variant={e.outcome === "cancelado" ? "destructive" : "muted"}>
-                            {EVENT_OUTCOME_LABELS[e.outcome]}
-                          </Badge>
-                        )}
+                        {e.outcome && <Badge variant="muted">{EVENT_OUTCOME_LABELS[e.outcome]}</Badge>}
                         {e.toReview && <Badge variant="caution">Para revisar</Badge>}
                         {e.link && (
                           <a

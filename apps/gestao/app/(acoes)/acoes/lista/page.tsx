@@ -3,6 +3,7 @@ import { PageBody, PageHeader, SectionTabs } from "@geas/ui";
 import { IconAlertTriangle } from "@tabler/icons-react";
 import { AttentionLink } from "@geas/ui/components/attention-link";
 import { Badge } from "@geas/ui/components/badge";
+import { FILL_COLOR_HEX } from "@geas/ui/lib/fill-colors";
 import { cn } from "@geas/ui/lib/utils";
 import { SectionCard, SectionHeader } from "@geas/ui/components/section-card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
@@ -23,7 +24,7 @@ import * as tasksData from "@/lib/server/tasks/tasks";
 import { monthOf, monthTitle } from "@/lib/tasks/dates";
 import { originsLabel, responsiblesLabel, taskDateLabel, taskEventContext, taskFill } from "@/lib/tasks/labels";
 import { TASK_KINDS, TASK_KIND_LABELS, taskPendingFields, type TaskKind, type TaskRow } from "@/lib/tasks/model";
-import { monthCard } from "@/lib/tasks/monthly";
+import { closedLast, monthCard } from "@/lib/tasks/monthly";
 import { reviewQueue } from "@/lib/tasks/review";
 import { planEndMonth, indexChecks, taskDate, taskState, TASK_STATE_LABELS, type TaskState } from "@/lib/tasks/periods";
 import { cardAccess, formAccess, lockedYearNote } from "@/lib/tasks/access";
@@ -295,18 +296,22 @@ export default async function TasksListPage({
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {rows.map((t) => {
+                        {closedLast(rows.map((task) => ({ task }))).map(({ task: t }) => {
                           const state = taskState(t, index, plan, ctx.today);
-                          const pending = taskPendingFields(t);
+                          const closed = state === "cancelada";
+                          const pending = new Set(closed ? [] : taskPendingFields(t));
                           const eventContext = taskEventContext(t);
                           return (
-                            <TableRow key={t.id}>
+                            <TableRow key={t.id} className={cn(closed && "text-muted-foreground")}>
                               <TableCell className="text-xs">{TASK_KIND_LABELS[t.kind]}</TableCell>
                               <TableCell className="whitespace-normal">
                                 <TrackingButton
                                   taskId={t.id}
                                   title="Acompanhar a ação"
-                                  className="cursor-pointer text-left font-medium underline-offset-2 hover:underline"
+                                  className={cn(
+                                    "cursor-pointer text-left",
+                                    closed ? "line-through" : "font-medium underline-offset-2 hover:underline",
+                                  )}
                                 >
                                   {t.title}
                                 </TrackingButton>
@@ -318,7 +323,11 @@ export default async function TasksListPage({
                                     "rounded-sm box-decoration-clone px-1.5 py-0.5 text-xs font-semibold",
                                     pending.has("responsavel") && "text-destructive ring-1 ring-destructive",
                                   )}
-                                  style={{ background: taskFill(t.responsibles, ctx.branchOf, ctx.scouterBranchOf) }}
+                                  style={{
+                                    background: closed
+                                      ? FILL_COLOR_HEX.cinza
+                                      : taskFill(t.responsibles, ctx.branchOf, ctx.scouterBranchOf),
+                                  }}
                                   title={pending.has("responsavel") ? "Responsável a definir" : undefined}
                                 >
                                   {responsiblesLabel(t.responsibles)}

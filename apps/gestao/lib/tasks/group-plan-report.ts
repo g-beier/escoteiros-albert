@@ -152,7 +152,12 @@ export function buildGroupPlanDoc(input: {
     situation: item.situation,
     goals: goals.filter((goal) => goal.codes.includes(item.code)).map((goal) => docGoal(goal)),
     actions: [...(byIndicator.get(item.code) ?? [])]
-      .sort((a, b) => month(a.task).localeCompare(month(b.task)) || a.task.position - b.task.position)
+      .sort(
+        (a, b) =>
+          Number(Boolean(closedAs(a.task))) - Number(Boolean(closedAs(b.task))) ||
+          month(a.task).localeCompare(month(b.task)) ||
+          a.task.position - b.task.position,
+      )
       .map((entry) => docAction(entry.task)),
   }));
   const areas = INDICATOR_AREAS.map((name) => ({

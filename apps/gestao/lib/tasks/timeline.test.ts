@@ -221,6 +221,40 @@ describe("tachado e ações do mês", () => {
     expect(Object.fromEntries(items.map((i) => [i.id, i.struck]))).toEqual({ cde: true, natal: false, agg: false });
   });
 
+  it("cancelado: cinza, tachado, sem preparação e nas últimas linhas do órgão", () => {
+    const prep = { id: "t", kind: "evento", eventId: "fora", startsOn: "2027-03-01", responsibles: [], origins: [] };
+    const cancelled = {
+      ...event("fora", "2027-05-01"),
+      outcome: "cancelado" as const,
+      color: "verde" as const,
+      pendingFields: ["data" as const],
+      registrationUntil: "2027-04-20",
+    };
+    const [row] = timelineRows({
+      columns,
+      organizers: [organizer("geas", 0)],
+      events: [cancelled, event("depois", "2027-09-04")],
+      tasks: [prep as unknown as TaskRow],
+      today: "2027-02-10",
+    });
+    expect(row.lanes.map((lane) => lane.map((i) => i.id))).toEqual([["depois"], ["fora"]]);
+    const [item] = row.lanes[1];
+    expect(item).toMatchObject({ struck: true, hasPrep: false, pending: [], registrationLabel: "", name: "FORA" });
+    expect(item.fill).toBe(AREA_COLOR_FILL.cinza);
+    expect(item.title).toBe("Evento fora (cancelado)");
+  });
+  it("cinza é só o cancelado: responsável cinza não pinta o evento", () => {
+    const responsibles = [{ label: "X", color: "cinza", sectionId: null }];
+    const prep = { id: "t", kind: "evento", eventId: "a", startsOn: null, responsibles, origins: [] };
+    const [row] = timelineRows({
+      columns,
+      organizers: [organizer("geas", 0)],
+      events: [event("a", "2027-05-01")],
+      tasks: [prep as unknown as TaskRow],
+    });
+    expect(row.lanes[0][0].fill).toBe(AREA_COLOR_FILL.azul);
+  });
+
   it("ações do mês; no PDF, também as ligadas a eventos com indicador, com os dias", () => {
     const linked = (id: string, eventId: string, title: string, short: string | null) =>
       ({
