@@ -1,8 +1,8 @@
 // Fim do ano e montagem do seguinte: o que ficou em aberto, o resultado de cada ação e a data de cada evento no ano novo.
 // Puro. Trazer e gravar são de `task_year_carry` e `task_checks_settle`.
-import { brazilHolidays } from "@/lib/finance/fees";
+import { easter } from "@/lib/finance/fees";
 import { samePosition } from "@/lib/tasks/duplicate";
-import { monthOf, weekday } from "@/lib/tasks/dates";
+import { addDays, daysBetween, monthOf, weekday } from "@/lib/tasks/dates";
 import type { TaskCheck, TaskPlan } from "@/lib/tasks/model";
 import { checkKey, closedAs, isDone, taskPeriods, taskUnits, type CheckKey, type Task } from "@/lib/tasks/periods";
 
@@ -75,30 +75,53 @@ export function progress(task: Task, checks: Map<string, TaskCheck>, plan: Plan)
   return { done: cells.filter((cell) => isDone(cell.check)).length, total: cells.length };
 }
 
+/** Datas especiais que mudam de dia todo ano, pelo nome. Contadas da Páscoa (dias aceitos) ou "2º domingo de maio". */
+const MOVABLE: { name: RegExp; easter?: readonly [number, number]; sunday?: { month: string; nth: number } }[] = [
+  { name: /\bcarnaval\b/, easter: [-51, -46] },
+  { name: /\bcinzas\b/, easter: [-46, -46] },
+  { name: /\bdomingo de ramos\b/, easter: [-7, -7] },
+  { name: /\bpaixao\b|\bsexta(-feira)? santa\b/, easter: [-2, -2] },
+  { name: /\bpascoa\b/, easter: [0, 0] },
+  { name: /\bcorpus christi\b/, easter: [60, 60] },
+  { name: /\bdia das maes\b/, sunday: { month: "05", nth: 2 } },
+  { name: /\bdia dos pais\b/, sunday: { month: "08", nth: 2 } },
+];
+
+const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+const easterDay = (year: number) => easter(year).toISOString().slice(0, 10);
+
 /**
  * A data de um evento no ano `year` (de um evento de `from`), e se ela fica a definir:
- * - feriado conhecido: a data dele no ano novo, também os móveis (Carnaval, Corpus Christi);
- * - outra data especial: o mesmo dia do mês. As de domingo podem ser móveis (Páscoa, Dia das Mães): ficam a definir;
+ * - data especial móvel (`MOVABLE`): calculada para o ano novo. Fora do dia esperado no ano de origem, a conta segue o
+ *   mesmo deslocamento, a definir;
+ * - outra data especial: o mesmo dia do mês, certa (só 29 de fevereiro fica a definir);
  * - o resto: o mesmo dia da semana na mesma posição do mês (2º sábado de maio), a definir.
  */
 export function carriedDate(
-  event: { startsOn: string; commemorative: boolean },
+  event: { title: string; startsOn: string; commemorative: boolean },
   from: number,
   year: number,
 ): { startsOn: string; pending: boolean } {
+  const { startsOn } = event;
   // a transição (novembro e dezembro do ano anterior) continua no ano anterior ao novo
-  const target = Number(event.startsOn.slice(0, 4)) + year - from;
-  if (event.commemorative) {
-    const before = [...brazilHolidays(Number(event.startsOn.slice(0, 4)))];
-    const after = [...brazilHolidays(target)];
-    const index = before.indexOf(event.startsOn);
-    // as duas listas têm a mesma ordem; com tamanhos diferentes, dois feriados caíram no mesmo dia
-    if (index >= 0 && before.length === after.length) return { startsOn: after[index]!, pending: false };
-    const day = event.startsOn.slice(5) === "02-29" ? "02-28" : event.startsOn.slice(5);
-    return { startsOn: `${target}-${day}`, pending: weekday(event.startsOn) === 0 };
+  const source = Number(startsOn.slice(0, 4));
+  const target = source + year - from;
+  const position = () => samePosition(startsOn, monthOf(`${target}-${startsOn.slice(5, 7)}-01`));
+  if (!event.commemorative) return { startsOn: position(), pending: true };
+
+  const title = plain(event.title);
+  const movable = MOVABLE.find(({ name }) => name.test(title));
+  if (movable?.easter) {
+    const [first, last] = movable.easter;
+    const offset = daysBetween(easterDay(source), startsOn);
+    return { startsOn: addDays(easterDay(target), offset), pending: offset < first || offset > last };
   }
-  return {
-    startsOn: samePosition(event.startsOn, monthOf(`${target}-${event.startsOn.slice(5, 7)}-01`)),
-    pending: true,
-  };
+  if (movable?.sunday) {
+    const { month, nth } = movable.sunday;
+    const expected =
+      startsOn.slice(5, 7) === month && weekday(startsOn) === 0 && Math.ceil(Number(startsOn.slice(8)) / 7) === nth;
+    return { startsOn: position(), pending: !expected };
+  }
+  const leap = startsOn.slice(5) === "02-29";
+  return { startsOn: `${target}-${leap ? "02-28" : startsOn.slice(5)}`, pending: leap };
 }

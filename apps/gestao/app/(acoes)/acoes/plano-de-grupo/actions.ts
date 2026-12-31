@@ -175,7 +175,11 @@ export async function decideTasks(planId: string, taskIds: string[], decision: Y
         const followed = tasks.filter((task) => task.kind === "evento" && task.eventId && task.eventStartsOn);
         const events = followed.map((task) => ({
           eventId: task.eventId!,
-          ...carriedDate({ startsOn: task.eventStartsOn!, commemorative: false }, plan.year, next.year),
+          ...carriedDate(
+            { title: task.title, startsOn: task.eventStartsOn!, commemorative: false },
+            plan.year,
+            next.year,
+          ),
         }));
         const others = tasks.filter((task) => !followed.includes(task)).map((task) => task.id);
         await yearEnd.carryAndSettle(db, plan.id, next.id, others, events, cells);

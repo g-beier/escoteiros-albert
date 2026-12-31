@@ -43,7 +43,11 @@ export default async function CarryYearPage({ searchParams }: { searchParams: Pr
         when: eventDatesLabel(event, before.year),
         result: event.outcome === "cancelado" ? "Cancelado" : null,
         brought: brought.has(event.id),
-        event: carriedDate({ startsOn: event.startsOn, commemorative: special }, before.year, plan.year),
+        event: carriedDate(
+          { title: event.title, startsOn: event.startsOn, commemorative: special },
+          before.year,
+          plan.year,
+        ),
       } satisfies CarryItem,
     };
   });

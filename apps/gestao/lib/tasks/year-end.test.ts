@@ -77,7 +77,8 @@ describe("resultado da ação no ano", () => {
 });
 
 describe("data do evento no ano seguinte", () => {
-  const date = (startsOn: string, commemorative = false) => carriedDate({ startsOn, commemorative }, 2027, 2028);
+  const date = (startsOn: string, special?: string) =>
+    carriedDate({ title: special ?? "Acampamento", startsOn, commemorative: special !== undefined }, 2027, 2028);
   it("mesmo dia da semana na mesma posição do mês, a definir", () => {
     expect(date("2027-05-08")).toEqual({ startsOn: "2028-05-13", pending: true });
     // 5º sábado: vale o último
@@ -86,13 +87,28 @@ describe("data do evento no ano seguinte", () => {
   it("a transição fica no ano anterior ao novo", () => {
     expect(date("2026-11-14")).toEqual({ startsOn: "2027-11-13", pending: true });
   });
-  it("feriados pela data de cada ano; as outras datas especiais no mesmo dia", () => {
-    expect(date("2027-09-07", true)).toEqual({ startsOn: "2028-09-07", pending: false });
-    // terça de Carnaval e Corpus Christi
-    expect(date("2027-02-09", true)).toEqual({ startsOn: "2028-02-29", pending: false });
-    expect(date("2027-05-27", true)).toEqual({ startsOn: "2028-06-15", pending: false });
-    expect(date("2027-04-23", true)).toEqual({ startsOn: "2028-04-23", pending: false });
-    // domingo pode ser móvel (Dia das Mães)
-    expect(date("2027-05-09", true)).toEqual({ startsOn: "2028-05-09", pending: true });
+  it("data especial fixa: o mesmo dia, certa, também a que caiu num domingo", () => {
+    expect(date("2027-09-07", "Independência")).toEqual({ startsOn: "2028-09-07", pending: false });
+    expect(date("2027-08-01", "Dia do Escotismo")).toEqual({ startsOn: "2028-08-01", pending: false });
+    expect(date("2027-12-05", "Dia Internacional do Voluntariado")).toEqual({ startsOn: "2028-12-05", pending: false });
+    // no dia de um feriado móvel do ano de origem, a fixa continua fixa
+    expect(date("2027-03-26", "Aniversário do distrito")).toEqual({ startsOn: "2028-03-26", pending: false });
+  });
+  it("data especial móvel: calculada para o ano novo", () => {
+    expect(date("2027-02-06", "Carnaval")).toEqual({ startsOn: "2028-02-26", pending: false });
+    expect(date("2027-02-08", "Carnaval")).toEqual({ startsOn: "2028-02-28", pending: false });
+    expect(date("2027-03-26", "Sexta-Feira da Paixão")).toEqual({ startsOn: "2028-04-14", pending: false });
+    expect(date("2027-03-28", "Páscoa")).toEqual({ startsOn: "2028-04-16", pending: false });
+    expect(date("2027-05-27", "Corpus Christi")).toEqual({ startsOn: "2028-06-15", pending: false });
+    expect(date("2027-05-09", "Dia das Mães")).toEqual({ startsOn: "2028-05-14", pending: false });
+    expect(date("2027-08-08", "Dia dos Pais")).toEqual({ startsOn: "2028-08-13", pending: false });
+  });
+  it("móvel fora do dia esperado, e 29 de fevereiro: a definir", () => {
+    expect(date("2027-04-03", "Páscoa").pending).toBe(true);
+    expect(date("2027-05-08", "Dia das Mães").pending).toBe(true);
+    expect(carriedDate({ title: "Bissexto", startsOn: "2028-02-29", commemorative: true }, 2028, 2029)).toEqual({
+      startsOn: "2029-02-28",
+      pending: true,
+    });
   });
 });
