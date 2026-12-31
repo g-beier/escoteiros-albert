@@ -59,6 +59,10 @@ export const COVERAGE: Record<string, Coverage> = {
     status: "fora",
     reason: "Andamento das inscrições (POP 01): registro do processo, como o histórico.",
   },
+  "public.volunteer_admissions": {
+    status: "fora",
+    reason: "Andamento da inscrição de voluntários (POP 03): registro do processo, com candidatos ainda sem cadastro.",
+  },
   "public.site_publication": {
     status: "fora",
     reason: "O que aparece no site é escolhido de novo no banco novo (nasce desligado).",
@@ -195,7 +199,6 @@ export const COVERAGE: Record<string, Coverage> = {
   "public.task_spaces": { status: "exportado" },
   "public.group_indicators": { status: "exportado" },
   "public.group_plan_indicators": { status: "exportado" },
-  "public.group_plan_goal_results": { status: "exportado" },
   "public.group_plan_versions": {
     status: "exportado",
     ignore: ["content"],

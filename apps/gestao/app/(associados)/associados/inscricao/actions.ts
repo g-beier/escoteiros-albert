@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import type { ActionResult } from "@geas/ui/lib/use-action-toast";
 import { InputError, runAction } from "@/lib/action";
 import {
+  tooOldForYouth,
   CONTROL_ITEMS,
   enrollmentChecks,
   enrollmentContext,
@@ -80,6 +81,8 @@ export async function enrollAssociate(_previous: ActionResult, formData: FormDat
       const birthDate = date(formData, "birthDate", "a data de nascimento", true);
       const today = todayISO();
       if (birthDate > today) throw new InputError("O nascimento não pode ser futuro.", "birthDate");
+      if (tooOldForYouth(birthDate, today))
+        throw new InputError("O jovem precisa ter menos de 22 anos. Use a inscrição de voluntário.", "birthDate");
       const ctx = context(formData, birthDate, today);
       const joinedOn = date(formData, "joinedOn", "a data de entrada", true);
       if (joinedOn > today) throw new InputError("A entrada não pode ser futura.", "joinedOn");

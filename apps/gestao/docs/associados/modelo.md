@@ -90,6 +90,28 @@ Vagas por seção (`SECTION_CAPACITY`): filhote 10, lobinho 24, escoteiro e sên
 ativos contam (provisórios inclusive). Seção lotada pede autorização da Diretoria, anotada na inscrição;
 Configurações › Seções mostra "18/24".
 
+## Inscrição de voluntários (POP 03)
+
+Assistente em `/associados/voluntarios`, da entrevista ao começo da experiência. O andamento fica em
+`volunteer_admissions` desde a entrevista, antes de a pessoa ser associada: só nome e itens assinalados.
+O nascimento só é pedido no Cadastro; função e cargo pretendidos são opcionais na entrevista.
+**Não vai seguir** sem cadastro apaga o candidato; com cadastro, fica no histórico como desistência. Situações: primeiro
+registro, transferência, retorno, pioneiro que passa a adulto e adulto já associado (pula o cadastro).
+
+- **Idade**: voluntário tem ao menos 18 anos na data de ingresso; jovem (POP 01) tem menos de 22.
+- **Data de ingresso** = data da decisão da Diretoria, pedida na Seleção com a referência (a reunião, por exemplo). Vira a
+  entrada (ou o reingresso) no cadastro; depois disso, corrige-se na ficha.
+- **Travas**: cadastrar exige a decisão de ingresso, documentos, idoneidade e curso de proteção; começar a experiência
+  exige Doc 06d, aceites, registro efetivado e ATV assinado (`missingRequired`).
+- **Experiência**: função (nova ou existente), quem acompanha (é o APF, gravado também no plano de formação), início e
+  término, sugerido em três meses. "Continuar" grava; não há botão de salvar à parte.
+- **O que vem depois não é do assistente**: fim da experiência, novo ATV, ficha médica e integração se acompanham no
+  Controle de dados. O assistente deixa lá "ATV" OK, com o término como validade (o Início avisa do vencimento), e
+  "Início do estágio" pendente com a data, que passa a OK à mão, ao concluir a experiência.
+- **Início marcado para depois** (volta das atividades em fevereiro): aceito, no Controle também. A função só é registrada
+  quando a experiência começa, porque daria acesso à seção antes da hora; o Início cobra no dia e só então dá para concluir.
+- **Também grava**, com a permissão de cada área: Controle de dados, APF e pagamento do registro.
+
 ## Fora do escopo por enquanto
 
 - Importação do Paxtu; dados pessoais; recibos e cobrança com dados do responsável; progressão e especialidades;

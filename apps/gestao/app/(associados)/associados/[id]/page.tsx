@@ -58,6 +58,8 @@ import { getSession, pageSession } from "@/lib/server/session";
 import * as enrollmentsData from "@/lib/server/associates/enrollment";
 import { EnrollmentCard, EnrollmentHistory } from "@/components/associates/enrollment/enrollment-card";
 import { pendingOf } from "@/lib/associates/enrollment";
+import { VolunteerCard } from "@/components/associates/volunteer/volunteer-list";
+import * as volunteersData from "@/lib/server/associates/volunteer";
 
 /** Uma leitura por requisição, para o título e a página. */
 const loadAssociate = cache(associates.get);
@@ -102,6 +104,7 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
     enrollmentList,
     feeYear,
     training,
+    volunteerList,
   ] = await Promise.all([
     associates.history(db, id),
     sectionsData.catalog(db, groupId),
@@ -119,6 +122,7 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
     youth || !member.can("formacao:ver")
       ? Promise.resolve(null)
       : Promise.all([trainingData.adults(db, groupId, today), trainingData.courses(db, groupId)]),
+    full ? volunteersData.ofAssociate(db, groupId, id) : Promise.resolve([]),
   ]);
   const audiences = associateAudiences(associate.branch);
   const age = ageInYears(associate.birth_date, today);
@@ -274,6 +278,8 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
             today={today}
           />
         )}
+
+        <VolunteerCard volunteers={volunteerList} today={today} />
 
         {showEnrollment && (currentEnrollments.length > 0 || awaitingConfirmation) && (
           <EnrollmentCard

@@ -20,12 +20,12 @@ várias origens aparece em cada grupo correspondente. Considerar indicadores, ca
 como o Doc 01 junto com a evolução de `task_origins`.
 
 **Feito** (`/acoes/plano-de-grupo`, `docs/acoes/modelo.md`): indicadores por grupo, um plano por ano com metas trienais
-(prazo e forma de verificação por meta, resultados registrados), diagnóstico, ações do ano por indicador com o andamento e o acompanhamento em janela, correção do
+(todas para o ano + 2, com forma de verificação), diagnóstico, ações do ano por indicador com o andamento e o acompanhamento em janela, correção do
 plano aprovado com permissão própria, versões com comparação (aba Alterações), PDF do Documento 2 e CSV.
 
 **Feito também** (30/12/2026): ano único, origens por nome, cancelar, duplicar evento, comentários com sininho, balanço e
 ano seguinte. Plano e decisões: [docs/acoes/plano-ano-unico.md](docs/acoes/plano-ano-unico.md). Falta o deploy, com os
-arquivos de `db/changes/` de 29 e 30/12 na mesma janela.
+arquivos de `db/changes/` de 29 a 31/12 na mesma janela.
 
 ## Conferência anual (módulo Inventário)
 
@@ -57,8 +57,9 @@ Antes de ligar os anexos: refazer a seção de anexos sobre a lista do layout no
 ### POPs com assistente
 
 Feito para o POP 01 (Inscrição de jovens, `/associados/inscricao`, 2026-12-17): andamento salvo em
-`associate_enrollments`, frontmatter `wizard:` põe "Iniciar assistente" na página do POP. Próximos: POP 02 e 03,
-cada um com o seu assistente quando o procedimento gravar algo no app (texto puro não precisa).
+`associate_enrollments`, frontmatter `wizard:` põe "Iniciar assistente" na página do POP. Feito também para o POP 03
+(Inscrição de voluntários, `/associados/voluntarios`, 2026-12-31, em `volunteer_admissions`). Próximo: POP 02, quando o
+procedimento gravar algo no app (texto puro não precisa).
 
 ### Frequência e previsão de presença
 

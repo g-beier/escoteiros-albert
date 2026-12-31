@@ -70,6 +70,8 @@ import * as financeHome from "@/lib/server/finance/home";
 import { overview as inventoryOverview } from "@/lib/server/inventory/overview";
 import { pageSession } from "@/lib/server/session";
 import { open as openEnrollmentList } from "@/lib/server/associates/enrollment";
+import { open as openVolunteerList } from "@/lib/server/associates/volunteer";
+import { VolunteerRow } from "@/components/associates/volunteer/volunteer-list";
 import { enrollmentFlowLabels, pendingOf } from "@/lib/associates/enrollment";
 import { overview as tasksOverview } from "@/lib/server/tasks/home";
 import { AlertPrefsButton } from "@/components/tasks/alert-prefs";
@@ -206,12 +208,15 @@ export default async function Home({
   const plural = (count: number, one: string, many: string) => `${count === 1 ? one : many}`;
   const hasPersonalControl = associates.controlDirectorates.length > 0;
   const showControl = seesControls && (wholeGroup || hasPersonalControl);
+  const expiryCount = associates.expiries.length + associates.agreements.length;
   const showRegistration =
-    seesControls &&
-    (wholeGroup || associates.controlDirectorates.includes("administrativa") || associates.expiries.length > 0);
+    seesControls && (wholeGroup || associates.controlDirectorates.includes("administrativa") || expiryCount > 0);
   const showDates = associatesFull || associates.dates.length > 0;
-  // POP 01: inscrições e efetivações em andamento, com o que falta e o prazo mais perto
-  const openEnrollments = associatesFull ? await openEnrollmentList(db, groupId) : [];
+  // POP 01 e POP 03: inscrições de jovens e de voluntários em andamento, com o que falta e o prazo mais perto
+  const [openEnrollments, openVolunteers] = associatesFull
+    ? await Promise.all([openEnrollmentList(db, groupId), openVolunteerList(db, groupId)])
+    : [[], []];
+  const enrollmentCount = openEnrollments.length + openVolunteers.length;
   // as que vencem agora primeiro, depois as atrasadas; se não couberem, as atrasadas ficam só na contagem
   const starsLateBefore = addDays(today, -STAR_LATE_DAYS);
   const currentStars = associates.stars.filter((s) => s.star.dueOn >= starsLateBefore);
@@ -508,8 +513,8 @@ export default async function Home({
 
   // Listas vazias viram uma linha só, em vez de uma caixa vazia cada.
   const quiet = [
-    ...(showRegistration && associates.expiries.length === 0
-      ? [{ title: "Vencimentos de registro", text: `nada vence nos próximos ${VALIDITY_WARNING_DAYS} dias` }]
+    ...(showRegistration && expiryCount === 0
+      ? [{ title: "Vencimentos", text: `nada vence nos próximos ${VALIDITY_WARNING_DAYS} dias` }]
       : []),
     ...(showEducationalAlerts && associates.stars.length === 0
       ? [
@@ -573,7 +578,7 @@ export default async function Home({
       title: upperCaseName(date.name),
       href: seesRecords ? `/associados/${date.associateId}` : undefined,
     })),
-    ...(showRegistration ? associates.expiries : []).map((expiry) => ({
+    ...(showRegistration ? [...associates.expiries, ...associates.agreements] : []).map((expiry) => ({
       date: expiry.validUntil,
       mark: "lembrete" as const,
       kind: `Vencimento · ${expiry.item}`,
@@ -585,8 +590,8 @@ export default async function Home({
   const showTransitions = showEducationalAlerts && transitionRows.length > 0;
   const showPresence = attendance.presence.length > 0;
   const followUps = [
-    showRegistration && associates.expiries.length > 0,
-    openEnrollments.length > 0,
+    showRegistration && expiryCount > 0,
+    enrollmentCount > 0,
     showEducationalAlerts && associates.stars.length > 0,
     showTransitions,
   ].filter(Boolean).length;
@@ -634,24 +639,24 @@ export default async function Home({
     43 + Math.min(count, HOME_ROWS) * HOME_ROW + (count > HOME_ROWS ? MORE_BUTTON : 0);
   const spareRows = (count: number) => Math.min(Math.max(0, count - HOME_ROWS), HOME_LIST_MAX - HOME_ROWS);
   const homeCards: HomeCard<HomeCardKey>[] = [
-    ...(showRegistration && associates.expiries.length > 0
+    ...(showRegistration && expiryCount > 0
       ? [
           {
             key: "expiries" as const,
-            height: listHeight(associates.expiries.length),
+            height: listHeight(expiryCount),
             home: 0 as const,
-            spare: spareRows(associates.expiries.length),
+            spare: spareRows(expiryCount),
           },
         ]
       : []),
     ...(inventoryCard ? [{ key: "inventory" as const, height: 120, home: 0 as const }] : []),
-    ...(openEnrollments.length > 0
+    ...(enrollmentCount > 0
       ? [
           {
             key: "enrollments" as const,
-            height: listHeight(openEnrollments.length),
+            height: listHeight(enrollmentCount),
             home: 1 as const,
-            spare: spareRows(openEnrollments.length),
+            spare: spareRows(enrollmentCount),
           },
         ]
       : []),
@@ -715,13 +720,13 @@ export default async function Home({
     expiries: (
       <ListCard
         key="expiries"
-        title="Vencimentos de registro"
+        title="Vencimentos"
         titleId="expiries-title"
-        count={associates.expiries.length}
+        count={expiryCount}
         href={`/associados/controle${hiddenControlQuery ? `?ocultar=${encodeURIComponent(hiddenControlQuery)}` : ""}`}
         linkLabel="Controle de dados"
       >
-        <HomeList count={associates.expiries.length} visible={rowsOf("expiries")}>
+        <HomeList count={expiryCount} visible={rowsOf("expiries")}>
           {associates.expiries.map((e) => (
             <RegistrationExpiryRow
               key={`${e.associateId}-${e.itemId}`}
@@ -743,18 +748,31 @@ export default async function Home({
               </Badge>
             </RegistrationExpiryRow>
           ))}
+          {associates.agreements.map((e) => (
+            <li key={`agreement-${e.associateId}`} className="border-t first:border-t-0">
+              <Link
+                href={`/associados/${e.associateId}`}
+                className="flex items-center gap-3 px-4 py-2 text-sm hover:bg-muted focus-visible:bg-muted"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate">{upperCaseName(e.name)}</span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {e.item} · <span className="num">{dateBR(e.validUntil)}</span>
+                  </span>
+                </span>
+                <Badge variant={e.days < 0 ? "destructive" : "caution"} className="shrink-0">
+                  {e.days < 0 ? `venceu ${relativeDay(e.days)}` : `vence ${relativeDay(e.days)}`}
+                </Badge>
+              </Link>
+            </li>
+          ))}
         </HomeList>
       </ListCard>
     ),
     inventory: inventoryCard,
     enrollments: (
-      <ListCard
-        key="enrollments"
-        title="Inscrições em andamento"
-        titleId="enrollments-title"
-        count={openEnrollments.length}
-      >
-        <HomeList count={openEnrollments.length} visible={rowsOf("enrollments")}>
+      <ListCard key="enrollments" title="Inscrições em andamento" titleId="enrollments-title" count={enrollmentCount}>
+        <HomeList count={enrollmentCount} visible={rowsOf("enrollments")}>
           {openEnrollments.map((e) => {
             const pending = pendingOf(e, { branch: e.branch, birth_date: e.birthDate }, today);
             const due = [
@@ -785,6 +803,11 @@ export default async function Home({
               </li>
             );
           })}
+          {openVolunteers.map((volunteer) => (
+            <li key={`volunteer-${volunteer.id}`} className="border-t first:border-t-0">
+              <VolunteerRow volunteer={volunteer} today={today} />
+            </li>
+          ))}
         </HomeList>
       </ListCard>
     ),

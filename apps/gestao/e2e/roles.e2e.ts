@@ -93,7 +93,7 @@ test("chefe vê só o Inventário e os avisos da própria seção", async ({ bro
     await expect(nav.getByRole("heading", { name: "Financeiro" })).toHaveCount(0);
     await expect(nav.getByRole("heading", { name: "Associados" })).toHaveCount(0);
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("heading", { name: "Vencimentos de registro" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Vencimentos" })).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Financeiro" })).toHaveCount(0);
   });
 

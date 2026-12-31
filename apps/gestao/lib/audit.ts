@@ -1,6 +1,8 @@
 import { statusLabels as trainingStatusLabels } from "@/lib/associates/training";
 import { FILL_COLOR_LABELS } from "@geas/ui/lib/fill-colors";
 import { upperCaseName } from "@geas/ui/lib/text";
+import { functionKindLabels } from "@/lib/associates/controls";
+import { VOLUNTEER_CHECK_LABELS, volunteerOriginLabels } from "@/lib/associates/volunteer";
 import { ENROLLMENT_CHECK_LABELS, enrollmentFlowLabels, enrollmentOriginLabels } from "@/lib/associates/enrollment";
 import { directorateLabels, statusLabels } from "@/lib/associates/controls";
 import { branchLabels } from "@/lib/associates/model";
@@ -158,6 +160,13 @@ const ACTION_TITLES: Record<string, string> = {
   "enrollment.updated": "Alterou datas da inscrição",
   "enrollment.finished": "Concluiu inscrição",
   "enrollment.payment": "Anotou pagamento do registro (inscrição)",
+  "enrollment.volunteer_started": "Abriu inscrição de voluntário (POP 03)",
+  "enrollment.volunteer_checked": "Assinalou item da inscrição de voluntário",
+  "enrollment.volunteer_unchecked": "Desmarcou item da inscrição de voluntário",
+  "enrollment.volunteer_updated": "Alterou datas da inscrição de voluntário",
+  "enrollment.volunteer_enrolled": "Cadastrou o voluntário no grupo",
+  "enrollment.volunteer_trial": "Registrou a experiência do voluntário (ATV)",
+  "enrollment.volunteer_finished": "Encerrou a inscrição de voluntário",
   "control_status.set": "Registrou situação",
   "control_status.cleared": "Limpou situação",
   "attendance.youth_set": "Lançou frequência dos jovens",
@@ -242,9 +251,6 @@ const ACTION_TITLES: Record<string, string> = {
   "group_plan.indicator_removed": "Tirou indicador do plano",
   "group_plan.diagnosis_saved": "Alterou o diagnóstico",
   "group_plan.version_saved": "Guardou uma versão",
-  "group_plan_goal.result_saved": "Registrou resultado",
-  "group_plan_goal.result_deleted": "Apagou resultado",
-  "group_plan_goal.outcome_set": "Marcou o resultado",
   "task_plan.month_saved": "Alterou meses do plano",
   "task_plan.saturday_saved": "Alterou o local do sábado",
   "task_booking.status": "Mudou a situação da reserva",
@@ -367,6 +373,9 @@ const FIELD_LABELS: Record<string, string> = {
   medical_due_on: "Ficha médica até",
   welcome_on: "Acolhida",
   board_approved_on: "Aprovação da Diretoria",
+  interview_on: "Entrevista",
+  trial_start: "Início da experiência",
+  trial_end: "Término da experiência",
   members: "Membros",
   advisor: "APF",
   training_lines: "Situação formativa",
@@ -390,7 +399,7 @@ const VALUE_LABELS: Record<string, Record<string, string>> = {
   branch: branchLabels,
   condition: CONDITION_LABELS,
   tracking: TRACKING_LABELS,
-  origin: { ...ORIGIN_LABELS, ...enrollmentOriginLabels },
+  origin: { ...ORIGIN_LABELS, ...enrollmentOriginLabels, ...volunteerOriginLabels },
   write_off_reason: WRITE_OFF_LABELS,
   review_status: REVIEW_LABELS,
   cadence: TASK_CADENCE_LABELS,
@@ -411,8 +420,9 @@ const VALUE_LABELS: Record<string, Record<string, string>> = {
   flow: enrollmentFlowLabels,
   place: SATURDAY_PLACE_LABELS,
   modality: { provisorio: "Provisório", definitivo: "Definitivo" },
-  key: ENROLLMENT_CHECK_LABELS,
-  checks: ENROLLMENT_CHECK_LABELS,
+  function_kind: functionKindLabels,
+  key: { ...ENROLLMENT_CHECK_LABELS, ...VOLUNTEER_CHECK_LABELS },
+  checks: { ...ENROLLMENT_CHECK_LABELS, ...VOLUNTEER_CHECK_LABELS },
 };
 
 /** Valores que dependem do módulo (o mesmo nome de campo quer dizer coisas diferentes). */

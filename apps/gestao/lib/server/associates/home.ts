@@ -55,6 +55,8 @@ export type AssociatesOverview = {
   pending: Record<MatrixAudience, number>;
   /** Registros de associados ativos vencidos ou com validade nos próximos dias. */
   expiries: HomeExpiry[];
+  /** ATVs vencidos ou perto do término. */
+  agreements: Expiry[];
   /** Estrelas de atividade a entregar, das mais antigas para as mais novas. */
   stars: StarDue[];
   /** Seções em que quem está logado é escotista hoje (vazio: não é escotista ou não tem associado ligado). */
@@ -166,6 +168,15 @@ export async function overview(
       expiries.push({ ...withControls(expiry, item), provisional: true });
     }
   }
+  // ATV (experiência ou seguintes): perto do fim, conversa de avaliação e novo acordo, pelo Controle de dados
+  const agreements = registrationExpiries(
+    statuses,
+    associates.filter((associate) => associate.branch === "adulto"),
+    activeItems.filter(
+      (item) => isNamed(item, "atv") && (scope.wholeGroup || controlDirectorates.includes(item.directorate)),
+    ),
+    today,
+  );
   expiries.sort((a, b) => a.validUntil.localeCompare(b.validUntil) || a.name.localeCompare(b.name, "pt-BR"));
 
   return {
@@ -174,6 +185,7 @@ export async function overview(
     transitions: transitions(people, today),
     pending: { jovem: pendingFor("jovem"), adulto: pendingFor("adulto") },
     expiries,
+    agreements,
     stars: starsDue(people, life, today),
     sections,
     sectionOnly,
@@ -222,6 +234,7 @@ export async function sectionOverview(db: Db, groupId: string, today: string): P
     transitions: transitions(people, today),
     pending: { jovem: 0, adulto: 0 },
     expiries: [],
+    agreements: [],
     stars: starsDue(people, life, today),
     sections: [],
     sectionOnly: true,

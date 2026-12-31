@@ -635,24 +635,15 @@ export type Tables = {
     group_id: string;
     code: string;
   };
-  group_plan_goal_results: {
-    goal_id: string;
-    group_id: string;
-    noted_on: string;
-    result: string;
-    comment: string | null;
-  };
   group_plan_goals: {
     id: string;
     group_id: string;
     plan_id: string;
     statement: string;
     area_id: string | null;
-    outcome: string | null;
     position: number;
     created_at: string;
     updated_at: string;
-    due_year: number;
     verification: string | null;
     continues_id: string | null;
   };
@@ -1554,6 +1545,30 @@ export type Tables = {
     updated_by: string | null;
     updated_at: string;
   };
+  volunteer_admissions: {
+    id: string;
+    group_id: string;
+    associate_id: string | null;
+    candidate_name: string | null;
+    origin: string;
+    intended_kind: Enums["associate_function_kind"] | null;
+    intended_title: string | null;
+    interview_on: string;
+    enrolled_on: string | null;
+    checks: Json;
+    medical_due_on: string | null;
+    board_approved_on: string | null;
+    function_id: string | null;
+    supervisor_id: string | null;
+    trial_start: string | null;
+    trial_end: string | null;
+    note: string | null;
+    started_at: string;
+    started_by: string | null;
+    finished_at: string | null;
+    finished_by: string | null;
+    outcome: string | null;
+  };
 };
 
 /** Funções SQL chamáveis por `rpc()`: argumentos (os com padrão são opcionais) e retorno como o `rpc` entrega. */
@@ -2269,11 +2284,6 @@ export type Functions = {
   };
   group_plan_for_edit: { Args: { p_plan_id: string }; Returns: Tables["task_plans"] };
   group_plan_goal_delete: { Args: { p_id: string }; Returns: undefined };
-  group_plan_goal_result_delete: { Args: { p_goal_id: string; p_noted_on: string }; Returns: undefined };
-  group_plan_goal_result_save: {
-    Args: { p_goal_id: string; p_noted_on: string; p_result: string; p_comment: string };
-    Returns: undefined;
-  };
   group_plan_goal_save: {
     Args: {
       p_plan_id: string;
@@ -2281,12 +2291,10 @@ export type Functions = {
       p_statement: string;
       p_codes: string[];
       p_area_id: string;
-      p_due_year?: number;
       p_verification?: string;
     };
     Returns: string;
   };
-  group_plan_goal_set_outcome: { Args: { p_id: string; p_outcome: string }; Returns: undefined };
   group_plan_indicator_set: { Args: { p_plan_id: string; p_code: string; p_selected: boolean }; Returns: undefined };
   group_plan_indicators_replace: { Args: { p_plan_id: string; p_codes: string[] }; Returns: undefined };
   group_plan_set_status: { Args: { p_plan_id: string; p_status: string }; Returns: undefined };
@@ -2327,7 +2335,6 @@ export type Functions = {
   import_functions: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
   import_group_indicators: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
   import_group_plan_goals: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
-  import_group_plan_results: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
   import_group_plan_versions: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
   import_group_plans: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
   import_inventory_divisions: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
@@ -2737,6 +2744,18 @@ export type Functions = {
   };
   receipt_notes_line: { Args: { p_number: number; p_year: number }; Returns: string };
   receipt_number: { Args: { p_number: number; p_year: number }; Returns: string };
+  registration_payment_write: {
+    Args: {
+      p_group_id: string;
+      p_associate_id: string;
+      p_entry_date: string;
+      p_payment_method_id: string;
+      p_paid_cents: number;
+      p_owed_cents: number;
+      p_notes: string;
+    };
+    Returns: string;
+  };
   registration_renew: {
     Args: {
       p_request_id: string;
@@ -3297,6 +3316,40 @@ export type Functions = {
   update_payment_method: { Args: { p_payment_method_id: string; p_name: string }; Returns: undefined };
   update_section: { Args: { p_section_id: string; p_name: string; p_active: boolean }; Returns: undefined };
   validate_entry_totals: { Args: { p_total_cents: number; p_splits: Json }; Returns: undefined };
+  volunteer_audit: { Args: { p_id: string; p_action: string; p_details: Json }; Returns: undefined };
+  volunteer_check: { Args: { p_id: string; p_key: string; p_done: boolean; p_note?: string }; Returns: undefined };
+  volunteer_enroll: { Args: { p_id: string; p_associate_id: string }; Returns: undefined };
+  volunteer_finish: { Args: { p_id: string; p_outcome: string }; Returns: undefined };
+  volunteer_for_edit: { Args: { p_id: string }; Returns: Tables["volunteer_admissions"] };
+  volunteer_registration_payment: {
+    Args: {
+      p_id: string;
+      p_entry_date: string;
+      p_payment_method_id: string;
+      p_paid_cents: number;
+      p_owed_cents: number;
+    };
+    Returns: string;
+  };
+  volunteer_set: { Args: { p_id: string; p_fields: Json }; Returns: undefined };
+  volunteer_snapshot: { Args: { p_id: string }; Returns: Json };
+  volunteer_start: {
+    Args: {
+      p_group_id: string;
+      p_associate_id: string;
+      p_name: string;
+      p_origin: string;
+      p_kind: Enums["associate_function_kind"];
+      p_title: string;
+      p_interview_on: string;
+      p_checks: string[];
+    };
+    Returns: string;
+  };
+  volunteer_trial: {
+    Args: { p_id: string; p_function_id: string; p_supervisor_id: string; p_start: string; p_end: string };
+    Returns: undefined;
+  };
   write_entry_splits: {
     Args: { p_entry_id: string; p_group_id: string; p_splits: Json; p_previous_splits?: Json };
     Returns: undefined;

@@ -10,6 +10,7 @@ import { Link } from "@geas/ui/components/link";
 import { MoneyInput } from "@geas/ui/components/money-input";
 import { OptionSelect } from "@geas/ui/components/option-controls";
 import { registrationPayment } from "@/app/(associados)/associados/inscricao/actions";
+import type { ActionResult } from "@geas/ui/lib/use-action-toast";
 import { useToday } from "@/components/shell/use-today";
 import { dateBR, formatCents } from "@/lib/format";
 import { formatInputCents as centsToInput } from "@/lib/money";
@@ -39,8 +40,13 @@ export function RegistrationPayment({
   checkKey,
   finance,
   today: serverToday,
+  submitAction = registrationPayment,
+  idField = "enrollmentId",
 }: {
   enrollmentId: string;
+  /** Quem grava: a inscrição de jovens (POP 01) ou a de voluntários (POP 03), com o nome do campo do id. */
+  submitAction?: (previous: ActionResult, data: FormData) => Promise<ActionResult>;
+  idField?: "enrollmentId" | "volunteerId";
   /** Item do passo que o lançamento assinala (com o resumo como acordo). */
   checkKey: string | null;
   finance: EnrollmentFinance;
@@ -90,13 +96,13 @@ export function RegistrationPayment({
   const submit = () =>
     startTransition(async () => {
       const data = new FormData();
-      data.set("enrollmentId", enrollmentId);
+      data.set(idField, enrollmentId);
       data.set("date", date);
       data.set("paid", paid);
       data.set("owed", finance.canOwe ? owed : "");
       data.set("paymentMethodId", method);
       if (checkKey) data.set("checkKey", checkKey);
-      const result = await registrationPayment({}, data);
+      const result = await submitAction({}, data);
       if (result.error) {
         toast.error(result.error);
         return;
