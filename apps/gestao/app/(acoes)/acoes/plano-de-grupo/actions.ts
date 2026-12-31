@@ -198,9 +198,9 @@ export async function carryYear(
     async ({ db }) => {
       if (![planId, ...taskIds, ...events.map((event) => event.eventId)].every((value) => UUID.test(value)))
         throw new InputError("Escolha inválida. Recarregue a página.");
-      if (!taskIds.length && !events.length) throw new InputError("Escolha o que trazer.");
+      if (!taskIds.length && !events.length) throw new InputError("Marque o que trazer.");
       if (!events.every((event) => ISO_DATE.test(event.startsOn)))
-        throw new InputError("Informe a data de cada evento escolhido.");
+        throw new InputError("Informe a data de cada evento marcado.");
       const created = await yearEnd.carry(db, planId, taskIds, events);
       revalidate();
       return created ? plural(created, "1 item trazido.", "itens trazidos.") : "Tudo isso já estava no ano.";

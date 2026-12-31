@@ -12,7 +12,7 @@ import { YEAR_RESULT_LABELS, carriedDate, yearResult } from "@/lib/tasks/year-en
 
 const capital = (text: string) => text[0]!.toUpperCase() + text.slice(1);
 
-/** Montar o ano com o que veio do anterior: rotinas, eventos e as ações que ficaram para trás. */
+/** Montar o ano com o que veio do anterior: ações contínuas, eventos e as ações que ficaram para trás. */
 export default async function CarryYearPage({ searchParams }: { searchParams: Promise<{ plano?: string }> }) {
   const [{ user, member }, search] = await Promise.all([pageSession(), searchParams]);
   if (!member) return <SetupNeeded email={user.email} />;
@@ -53,11 +53,7 @@ export default async function CarryYearPage({ searchParams }: { searchParams: Pr
       const result = yearResult(task, checks, before);
       return {
         group:
-          task.kind === "continua"
-            ? "Rotinas"
-            : result === "feita"
-              ? "Ações feitas"
-              : "Não feitas, em aberto e canceladas",
+          task.kind === "continua" ? "Ações contínuas" : result === "feita" ? "Ações feitas" : "Ações não concluídas",
         item: {
           id: task.id,
           title: task.title,
@@ -76,14 +72,17 @@ export default async function CarryYearPage({ searchParams }: { searchParams: Pr
     ...(kinds.includes("evento") ? events : []),
   ];
   const groups: CarryGroup[] = [
-    "Rotinas",
-    "Não feitas, em aberto e canceladas",
-    "Eventos do grupo",
-    "Eventos de outros órgãos",
-    "Datas especiais",
-    "Ações feitas",
+    { title: "Ações contínuas" },
+    { title: "Ações não concluídas", description: "Não feitas, feitas em parte, em aberto ou canceladas." },
+    { title: "Eventos do grupo", masculine: true },
+    { title: "Eventos de outros órgãos", masculine: true },
+    { title: "Datas especiais" },
+    { title: "Ações feitas" },
   ]
-    .map((title) => ({ title, items: all.filter((entry) => entry.group === title).map((entry) => entry.item) }))
+    .map((group) => ({
+      ...group,
+      items: all.filter((entry) => entry.group === group.title).map((entry) => entry.item),
+    }))
     .filter((group) => group.items.length > 0);
   return (
     <div className="shell">
@@ -96,7 +95,7 @@ export default async function CarryYearPage({ searchParams }: { searchParams: Pr
             { label: "Plano de Grupo", href: `/acoes/plano-de-grupo?plano=${plan.year}` },
             { label: `Trazer de ${before.year}` },
           ]}
-          description="As ações vêm um ano depois, com responsáveis e origem. Os eventos vêm com a ação deles e a data proposta, que você confere aqui. Marcas e comentários ficam no ano anterior."
+          description={`Marque o que continua em ${plan.year}. Responsáveis e origem vêm junto, e os prazos passam para o ano novo. Ao marcar um evento, confira a data proposta. Marcas e comentários ficam em ${before.year}.`}
         />
         <YearCarry planId={plan.id} from={before.year} year={plan.year} startsOn={plan.startsOn} groups={groups} />
       </PageBody>

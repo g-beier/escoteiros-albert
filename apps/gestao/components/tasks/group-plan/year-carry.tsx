@@ -26,9 +26,10 @@ export type CarryItem = {
   /** Só nos eventos: a data proposta para o ano novo. */
   event?: { startsOn: string; pending: boolean };
 };
-export type CarryGroup = { title: string; items: CarryItem[] };
+/** `masculine`: "Marcar todos" (eventos); sem ele, "Marcar todas" (ações, datas). */
+export type CarryGroup = { title: string; description?: string; masculine?: boolean; items: CarryItem[] };
 
-/** Escolher o que passa de um ano para o outro. Nada vem marcado: cada grupo tem o seu "Marcar todos". */
+/** Escolher o que passa de um ano para o outro. Nada vem marcado: cada grupo tem o seu "Marcar todas". */
 export function YearCarry({
   planId,
   from,
@@ -98,17 +99,18 @@ export function YearCarry({
       {visible.map((group) => {
         const free = group.items.filter((item) => !item.brought).map((item) => item.id);
         const all = free.length > 0 && free.every((id) => chosen.has(id));
+        const toggleLabel = `${all ? "Desmarcar" : "Marcar"} ${group.masculine ? "todos" : "todas"}`;
         return (
           <SectionCard key={group.title} aria-label={group.title}>
-            <SectionHeader title={group.title}>
+            <SectionHeader title={group.title} description={group.description}>
               <SectionCount>{String(group.items.length)}</SectionCount>
               {free.length > 0 && (
                 <Button
                   variant="outline"
-                  aria-label={`${all ? "Desmarcar" : "Marcar"} todos em ${group.title}`}
+                  aria-label={`${toggleLabel}: ${group.title}`}
                   onClick={() => toggle(free, !all)}
                 >
-                  {all ? "Desmarcar todos" : "Marcar todos"}
+                  {toggleLabel}
                 </Button>
               )}
             </SectionHeader>
@@ -146,7 +148,7 @@ export function YearCarry({
                     {on && item.event && (
                       <div className="mt-2 ml-7 flex flex-wrap items-center gap-x-4 gap-y-2">
                         <label className="flex items-center gap-2 text-xs font-medium">
-                          Em {year}
+                          Data em {year}
                           <Input
                             type="date"
                             className="w-40"
@@ -188,9 +190,9 @@ export function YearCarry({
       )}
       <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-3 border-t bg-background py-3">
         <p className="m-0 mr-auto text-sm" aria-live="polite">
-          <strong className="num">{chosen.size}</strong> {chosen.size === 1 ? "escolhido" : "escolhidos"}
+          <strong className="num">{chosen.size}</strong> {chosen.size === 1 ? "item marcado" : "itens marcados"}
         </p>
-        <Link href={back} className={buttonVariants({ variant: "outline" })}>
+        <Link href={back} className={buttonVariants({ variant: "ghost" })}>
           Voltar ao plano
         </Link>
         <Button onClick={submit} disabled={saving || !chosen.size}>

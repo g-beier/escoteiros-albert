@@ -39,7 +39,7 @@ Sem nada em aberto, clique em **Encerrar o ano**. Ele fica só para consulta. Qu
 
 1. No Plano de Grupo, escolha o ano novo.
 2. No menu **⋯**, escolha **Trazer de** e o ano anterior.
-3. Marque as rotinas, os eventos e as ações que continuam. **Marcar todos** vale para um grupo da lista.
+3. Marque as ações e os eventos que continuam. **Marcar todas** (ou **todos**) vale para um grupo da lista. Em **Ações não concluídas** estão as não feitas, as feitas em parte, as em aberto e as canceladas.
 4. Confira a data de cada evento. Ela vem no mesmo dia da semana e na mesma semana do mês, como **Data a definir**. Os feriados já vêm na data certa.
 5. Clique em **Trazer para** o ano novo.
 

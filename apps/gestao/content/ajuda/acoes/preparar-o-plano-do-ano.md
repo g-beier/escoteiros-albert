@@ -52,6 +52,6 @@ Os órgãos são quem promove os eventos: o grupo, o distrito, a região. Cada u
 
 ## Preencher o plano
 
-Para começar pelo que já existia, [traga rotinas, eventos e ações do ano anterior](encerrar-o-ano.md#trazer-para-o-ano-seguinte).
+Para começar pelo que já existia, [traga ações e eventos do ano anterior](encerrar-o-ano.md#trazer-para-o-ano-seguinte).
 
 Com o plano criado, [cadastre os eventos](cadastrar-um-evento.md) e [as ações](cadastrar-uma-acao.md). Para trazer muitos de uma vez, veja [como importar dados](../geral/importar-e-exportar-dados.md).
