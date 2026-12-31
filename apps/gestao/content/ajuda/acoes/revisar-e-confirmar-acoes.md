@@ -25,7 +25,7 @@ Revisar é uma permissão. Em **Para revisar** ficam as ações, os eventos e as
 
 Para sinalizar um evento, abra o menu **⋯** dele em [**Eventos**](/acoes/eventos) e escolha **Sinalizar para revisar**. Se quiser explicar o motivo, escreva um comentário. Sinaliza quem tem a permissão **Criar**.
 
-1. Leia cada item. Clique em **Corrigir** para abri-lo e ajustar o que for preciso.
+1. Leia cada item. Clique em **Corrigir** para abri-lo e ajustar o que for preciso. No formulário do evento, **Marcar como revisado** já vem ligado: ao salvar, ele sai da lista. Desligue se ainda faltar conferir algo.
 2. Marque os que estão certos, ou use **Selecionar tudo**.
 3. Clique em **Aceitar**.
 

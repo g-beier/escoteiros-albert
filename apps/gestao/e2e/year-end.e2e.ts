@@ -96,6 +96,17 @@ test("encerrar o ano com tudo decidido e trazer para o seguinte", async ({ page 
     await expect(flag).toHaveCount(0);
     await choose("Sinalizar para revisar");
     await expect(flag).toBeVisible();
+    // editar já marca como revisado, a menos que se desligue a caixinha
+    for (const keep of [true, false]) {
+      await choose("Editar evento…");
+      const dialog = page.getByRole("dialog", { name: "Editar evento" });
+      const reviewed = dialog.getByRole("checkbox", { name: "Marcar como revisado" });
+      await expect(reviewed).toBeChecked();
+      if (keep) await reviewed.click();
+      await dialog.getByRole("button", { name: "Salvar alterações" }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(flag).toHaveCount(keep ? 1 : 0);
+    }
   } finally {
     psql(clean);
   }

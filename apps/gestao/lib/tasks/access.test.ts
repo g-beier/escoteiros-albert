@@ -88,8 +88,14 @@ describe("a trava do ano", () => {
     expect(formAccess(all, "encerrado")).toEqual({
       creates: [],
       canManagePlan: false,
+      canReview: false,
     });
-    expect(formAccess(all, "aprovado").canManagePlan).toBe(true);
+    expect(formAccess(all, "aprovado")).toMatchObject({ canManagePlan: true, canReview: false });
+    const reviewer = viewer("acoes:criar", "acoes:revisar-acoes");
+    expect([formAccess(reviewer, "aprovado").canReview, formAccess(reviewer, "encerrado").canReview]).toEqual([
+      true,
+      false,
+    ]);
   });
 
   it("cancelada ou de evento cancelado não recebe marca", () => {

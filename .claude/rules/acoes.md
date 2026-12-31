@@ -44,7 +44,7 @@ Replaces the Doc 04 spreadsheet. Model, vocabulary and screens: `apps/gestao/doc
 
 ## Review and confirmation (`lib/tasks/review.ts`)
 
-- Tasks, events and marks written by someone without `acoes:revisar-acoes`, and every mark sent by the offline queue, are `para_revisar`. So are the events brought from another year (default in `carriedToReview`, changed per event in `/trazer`) and any event flagged from its menu (`task_event_flag_review`, by who has `acoes:criar`; no reason field: that goes in a comment).
+- Tasks, events and marks written by someone without `acoes:revisar-acoes`, and every mark sent by the offline queue, are `para_revisar`. So are the events brought from another year (default in `carriedToReview`, changed per event in `/trazer`) and any event flagged from its menu (`task_event_flag_review`, by who has `acoes:criar`; no reason field: that goes in a comment). Editing one of these offers "Marcar como revisado", on by default (`saveEvent`).
 - A mark with a future date is `planned`: `isDone` ignores it and the day after asks whether it happened. NÃO and `-----` refuse future dates. The group's own past events ask Realizado/Cancelado.
 
 ## Comments and notices (`lib/tasks/comments.ts`)

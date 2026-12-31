@@ -480,6 +480,13 @@ export async function saveEvent(_previous: ActionResult, formData: FormData): Pr
           throw error;
         }
       }
+      // por último: o que ainda falhar acima deixa o evento para revisar
+      if (event.id && can("acoes:revisar-acoes") && text(formData, "reviewed") === "on")
+        await tasks.review(db, groupId, {
+          tasks: current && follow ? [current.id] : [],
+          events: [eventId],
+          checks: [],
+        });
       // deixou de acompanhar: a ação do evento (e as marcas dela) sai
       if (!follow && current) {
         await tasks.remove(db, current.id);

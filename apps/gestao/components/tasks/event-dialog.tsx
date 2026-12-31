@@ -73,6 +73,15 @@ export function EventDialog({
       hidden={{}}
       validate={eventIssues}
       marksRequired
+      footerStart={
+        event?.toReview &&
+        context.canReview && (
+          <label className="flex items-center gap-2 text-sm">
+            <Checkbox name="reviewed" defaultChecked />
+            Marcar como revisado
+          </label>
+        )
+      }
     >
       <EventFields
         context={context}

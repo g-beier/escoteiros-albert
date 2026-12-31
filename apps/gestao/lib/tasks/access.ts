@@ -74,6 +74,8 @@ export const formAccess = (viewer: Pick<TaskViewer, "can">, status: PlanStatus) 
   creates: creatableKinds(viewer, status),
   /** Quem planeja: marca o supersábado do mês pelo diálogo do evento. */
   canManagePlan: viewer.can("acoes:planejar") && status !== "encerrado",
+  /** Quem revisa: o formulário de um evento para revisar oferece marcar como revisado. */
+  canReview: viewer.can("acoes:revisar-acoes") && status !== "encerrado",
 });
 
 /** Para quem criava ações e, com o ano aprovado ou encerrado, não cria mais: o porquê e a quem pedir. */
