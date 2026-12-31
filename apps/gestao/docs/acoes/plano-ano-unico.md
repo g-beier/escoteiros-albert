@@ -1,6 +1,6 @@
 # Ações e Plano de Grupo: um ano só, do Indaba ao Indaba
 
-> Plano combinado em 30/12/2026. Etapas 1 a 3 implementadas no mesmo dia; cada uma passa por teste em uso antes da seguinte. O que existe hoje está em [modelo.md](modelo.md).
+> Plano combinado em 30/12/2026. As cinco etapas foram implementadas no mesmo dia; falta o teste em uso da etapa 5 e o deploy. O que existe hoje está em [modelo.md](modelo.md).
 
 ## Andamento
 

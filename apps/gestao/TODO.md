@@ -20,8 +20,9 @@ como o Doc 01 junto com a evolução de `task_origins`.
 (prazo e forma de verificação por meta, resultados registrados), diagnóstico, ações do ano por indicador com o andamento e o acompanhamento em janela, correção do
 plano aprovado com permissão própria, versões com comparação (aba Alterações), PDF do Documento 2 e CSV.
 
-**A fazer:** ano único, origens em lista, cancelar e adiar, duplicar evento, comentários e balanço do ano, em cinco
-etapas: [docs/acoes/plano-ano-unico.md](docs/acoes/plano-ano-unico.md).
+**Feito também** (30/12/2026): ano único, origens por nome, cancelar, duplicar evento, comentários com sininho, balanço e
+ano seguinte. Plano e decisões: [docs/acoes/plano-ano-unico.md](docs/acoes/plano-ano-unico.md). Falta o deploy, com os
+arquivos de `db/changes/` de 29 e 30/12 na mesma janela.
 
 ## Conferência anual (módulo Inventário)
 
