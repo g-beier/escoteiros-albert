@@ -42,6 +42,17 @@ Tema, horário, local e responsáveis também podem ficar **a definir**. Em Even
 
 Em **Mais opções**, clique em **Parte** para cada etapa e escolha **EAD** ou **Presencial**, com as datas e o local. A data do evento é calculada pelas partes.
 
+## Repetir um evento em outras datas
+
+Para uma reunião mensal ou outro evento que se repete, cadastre o primeiro e duplique:
+
+1. No **⋯** do evento, em Eventos, escolha **Duplicar evento…**.
+2. Confira a data sugerida para a cópia. Para repetir no resto do ano, clique em **Todo mês até dezembro**: as cópias caem no mesmo dia da semana (por exemplo, sempre na segunda terça do mês).
+3. Troque as datas que forem diferentes, remova as que sobram e marque **a definir** nas que faltam confirmar.
+4. Clique em **Criar cópias**.
+
+As cópias levam o órgão, o horário, o local, as seções e o acompanhamento, com os mesmos responsáveis e a mesma origem. Tema, inscrições, link, observação e marcas começam em branco. Depois de criada, cada cópia é um evento à parte: mudar uma não muda as outras.
+
 ## Mudar ou excluir
 
 No **⋯** do evento, em Eventos:

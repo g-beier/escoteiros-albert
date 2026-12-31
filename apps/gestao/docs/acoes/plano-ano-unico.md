@@ -1,12 +1,12 @@
 # Ações e Plano de Grupo: um ano só, do Indaba ao Indaba
 
-> Plano combinado em 30/12/2026. Etapas 1 e 2 implementadas no mesmo dia; cada uma passa por teste em uso antes da seguinte. O que existe hoje está em [modelo.md](modelo.md).
+> Plano combinado em 30/12/2026. Etapas 1 a 3 implementadas no mesmo dia; cada uma passa por teste em uso antes da seguinte. O que existe hoje está em [modelo.md](modelo.md).
 
 ## Andamento
 
 - [x] **Etapa 1:** ano único, trava após a aprovação e comparação de todas as ações
 - [x] **Etapa 2:** origens, indicadores à vista e cancelar
-- [ ] **Etapa 3:** duplicar evento
+- [x] **Etapa 3:** duplicar evento
 - [ ] **Etapa 4:** comentários e sininho
 - [ ] **Etapa 5:** balanço e montagem do ano seguinte (antes do Indaba de novembro de 2027)
 
@@ -79,7 +79,7 @@ No plano de 2027 são 232 ações: 127 vêm de indicador, 63 do calendário, 21 
 ## Etapa 3: duplicar evento
 
 - "Duplicar…" no menu do evento: uma ou várias cópias, com as datas de cada uma ou "todo mês", conferidas antes de salvar. Dia desconhecido fica "a definir".
-- Copia órgão, responsáveis, seções, origem e acompanhamento (com a mesma antecedência). Não copia marcas, comentários, tema nem inscrição.
+- Copia órgão, responsáveis, seções, origem e acompanhamento (com a mesma antecedência). Não copia marcas, comentários, tema, inscrição, link nem observação.
 - Tudo é gravado numa transação só, por função SQL auditada, com o formulário de evento atual como base.
 - Com isso a Reunião de Diretoria vira 12 eventos no Calendário. A ação contínua "Reuniões de diretoria" é excluída à mão depois de criá-los, não pela migração.
 

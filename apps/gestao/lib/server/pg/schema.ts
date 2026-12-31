@@ -1986,6 +1986,7 @@ export type Functions = {
   task_event_alternatives_set: { Args: { p_event_id: string; p_dates: Json }; Returns: undefined };
   task_event_color_set: { Args: { p_id: string; p_color: string }; Returns: undefined };
   task_event_delete: { Args: { p_event_id: string } | { p_event_id: string; p_delete_task_ids: string[] }; Returns: undefined };
+  task_event_duplicate: { Args: { p_event_id: string; p_copies: Json }; Returns: string[] };
   task_event_for_edit: { Args: { p_event_id: string }; Returns: Tables["task_events"] };
   task_event_holiday_set: { Args: { p_id: string; p_on: boolean }; Returns: undefined };
   task_event_is_mine: { Args: { p_event_id: string }; Returns: boolean };

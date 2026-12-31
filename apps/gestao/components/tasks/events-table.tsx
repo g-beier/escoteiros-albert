@@ -6,6 +6,7 @@ import { EmptyState } from "@geas/ui/components/empty-state";
 import { Badge } from "@geas/ui/components/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
 import { cn } from "@geas/ui/lib/utils";
+import { DuplicateEventDialog } from "@/components/tasks/duplicate-event-dialog";
 import { DeleteEventDialog, type EventDeletionAction } from "@/components/tasks/delete-event-dialog";
 import { RowActionsButton, RowContextMenu, type RowActionGroups } from "@/components/shell/row-actions";
 import { NewDialog } from "@/components/tasks/new-task-button";
@@ -59,6 +60,7 @@ export function EventsTable({
   const { onDelete: removeTracking, removing } = useDeleteTask();
   const cancelling = useEventCancel();
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [duplicating, setDuplicating] = useState<EventLine | null>(null);
   const { focusedId, clearFocus } = useFocusedEvent();
   useEffect(() => {
     if (!focusedId) return;
@@ -155,6 +157,10 @@ export function EventsTable({
                         onSelect: () => setEditing({ event: e, follow: true }),
                       },
                     e.canEdit && { label: "Editar evento…", onSelect: () => setEditing({ event: e, follow: false }) },
+                    context.creates.includes("evento") && {
+                      label: "Duplicar evento…",
+                      onSelect: () => setDuplicating(e),
+                    },
                     e.canCancel &&
                       !e.outcome && {
                         label: "Cancelar evento…",
@@ -335,6 +341,15 @@ export function EventsTable({
               : deleting.linkedActions
           }
           onClose={() => setDeletingId(null)}
+        />
+      )}
+      {duplicating && (
+        <DuplicateEventDialog
+          event={duplicating}
+          plan={plan}
+          events={context.events}
+          followed={Boolean(duplicating.task)}
+          onClose={() => setDuplicating(null)}
         />
       )}
       {creating && (

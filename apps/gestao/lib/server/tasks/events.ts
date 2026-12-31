@@ -164,6 +164,15 @@ export async function save(db: Db, groupId: string, e: EventInput, pending: Even
 export const remove = (db: Db, id: string, deleteTaskIds: string[] = []) =>
   rpc(db, "task_event_delete", { p_event_id: id, p_delete_task_ids: deleteTaskIds });
 
+/** Cópias do evento, uma por data, todas ou nenhuma. Devolve quantas criou. */
+export async function duplicate(db: Db, id: string, copies: { startsOn: string; pending: boolean }[]) {
+  const created = await rpc(db, "task_event_duplicate", {
+    p_event_id: id,
+    p_copies: copies.map((copy) => ({ starts_on: copy.startsOn, date_pending: copy.pending })),
+  });
+  return created.length;
+}
+
 /** Datas alternativas de um evento (substitui a lista; vazia = só a data do evento). */
 export const setAlternatives = (db: Db, id: string, dates: DateOption[]) =>
   rpc(db, "task_event_alternatives_set", {

@@ -44,7 +44,7 @@ import {
   type TaskOrigin,
 } from "@/lib/tasks/model";
 import type { Issue } from "@geas/ui/lib/live-validation";
-import { eventIssues, taskIssues } from "@/lib/tasks/validation";
+import { duplicateIssues, eventIssues, taskIssues } from "@/lib/tasks/validation";
 import { date, id, notes, optionalId, text } from "./form-data";
 
 /** Marca o acompanhamento; o banco confere se a ação é da pessoa. */
@@ -485,6 +485,26 @@ export async function saveEvent(_previous: ActionResult, formData: FormData): Pr
       }
       revalidate();
       return event.id ? "Evento salvo." : "Evento cadastrado.";
+    },
+  );
+}
+
+/** Cópias de um evento (`copyStartsOn` e `copyPending`, uma por linha). */
+export async function duplicateEvent(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
+  return runAction(
+    () => permissionOrError("acoes:criar"),
+    async ({ db }) => {
+      check(duplicateIssues(formData));
+      const pending = formData.getAll("copyPending").map(String);
+      const copies = formData.getAll("copyStartsOn").map((value, index) => {
+        const startsOn = String(value).trim();
+        if (!ISO_DATE.test(startsOn)) throw new InputError("Informe a data de cada cópia.", "copyStartsOn");
+        return { startsOn, pending: pending[index] === "on" };
+      });
+      if (!copies.length) throw new InputError("Informe a data de cada cópia.");
+      const created = await events.duplicate(db, id(formData, "eventId"), copies);
+      revalidate();
+      return created === 1 ? "Cópia criada." : `${created} cópias criadas.`;
     },
   );
 }

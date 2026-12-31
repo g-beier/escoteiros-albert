@@ -59,6 +59,23 @@ export function eventIssues(data: FormData): Issue[] {
   return issues;
 }
 
+/** Datas das cópias de um evento, uma por linha. Os limites vêm da tela; o banco confere de novo. */
+export function duplicateIssues(
+  data: FormData,
+  limits?: { from: string; year: number; taken: readonly string[] },
+): Issue[] {
+  const dates = list(data, "copyStartsOn");
+  return dates.flatMap((day, index): Issue[] => {
+    const issue = (message: string, missing?: true): Issue[] => [{ field: "copyStartsOn", index, message, missing }];
+    if (!day) return issue("Informe a data ou remova a linha.", true);
+    if (!isDay(day)) return [];
+    if (dates.indexOf(day) < index) return issue("Data repetida.");
+    if (limits?.taken.includes(day)) return issue("Já existe este evento nesta data.");
+    if (limits && (day < limits.from || day > `${limits.year}-12-31`)) return issue(`Fora do ano de ${limits.year}.`);
+    return [];
+  });
+}
+
 type StageDraft = { label?: unknown; startsOn?: unknown; endsOn?: unknown };
 
 function stageIssues(json: string): Issue[] {

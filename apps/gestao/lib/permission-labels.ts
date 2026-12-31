@@ -106,7 +106,7 @@ export const PERMISSION_GROUPS: { title: string; items: Partial<Record<Permissio
       },
       "acoes:editar-eventos": {
         label: "Mudar qualquer evento",
-        help: "Mudar e excluir os de todos e, com o ano aprovado, criar e cancelar.",
+        help: "Mudar e excluir os de todos e, com o ano aprovado, criar, duplicar e cancelar.",
       },
       "acoes:revisar-acoes": {
         label: "Revisar",
