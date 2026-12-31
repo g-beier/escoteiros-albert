@@ -2,9 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { InputError, zodFailure, zodInputError } from "@/lib/action";
+import { actionError, InputError, zodFailure, zodInputError } from "@/lib/action";
 import { entrySchema } from "@/lib/finance/entry-schema";
-import { DataError, type Db } from "@/lib/server/db";
+import type { Db } from "@/lib/server/db";
 import * as reconciliation from "@/lib/server/finance/reconciliation";
 import { permissionOrError } from "@/lib/server/session";
 
@@ -21,8 +21,7 @@ async function reconcile(work: (db: Db) => Promise<ReconciliationResult>): Promi
     if (result.success) revalidatePath("/", "layout");
     return result;
   } catch (error) {
-    if (error instanceof InputError || error instanceof DataError) return { error: error.message };
-    throw error;
+    return { error: actionError(error).error };
   }
 }
 
@@ -74,8 +73,7 @@ export async function acceptSuggestions(pairs: unknown): Promise<ReconciliationR
       await reconciliation.link(ctx.db, [pair.lineId], [pair.entryId]);
       accepted += 1;
     } catch (error) {
-      if (!(error instanceof DataError)) throw error;
-      firstError ??= error.message;
+      firstError ??= actionError(error).error;
     }
   }
   if (accepted) revalidatePath("/", "layout");

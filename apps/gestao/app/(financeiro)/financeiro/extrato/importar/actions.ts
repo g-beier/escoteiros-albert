@@ -1,9 +1,9 @@
 "use server";
 
-import { zodFailure } from "@/lib/action";
+import { actionError, zodFailure } from "@/lib/action";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { DataError, type Db } from "@/lib/server/db";
+import type { Db } from "@/lib/server/db";
 import * as statements from "@/lib/server/finance/statements";
 import { memberOrError } from "@/lib/server/session";
 import {
@@ -44,8 +44,7 @@ async function withDb<T>(
   try {
     return await work(ctx.db, ctx.groupId);
   } catch (error) {
-    if (error instanceof DataError) return { error: error.message };
-    throw error;
+    return { error: actionError(error).error };
   }
 }
 

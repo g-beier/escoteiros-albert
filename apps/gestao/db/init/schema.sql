@@ -9240,7 +9240,7 @@ begin
   select sum(amount_cents) into line_sum from public.statement_lines where id = any(line_ids);
   select sum(total_cents) into entry_sum from public.ledger_entries where id = any(entry_ids);
   if line_sum <> entry_sum then
-    raise exception '%', public.err('as_somas_nao_batem_extrato_e_lancamentos_centavos', jsonb_build_array(line_sum, entry_sum));
+    raise exception '%', public.err('as_somas_nao_batem_extrato_e_lancamentos_centavos', jsonb_build_array(public.debt_money(line_sum), public.debt_money(entry_sum)));
   end if;
 
   if exists (select 1 from jsonb_object_keys(coalesce(p_names, '{}')) k where not (k = any(entry_ids::text[]))) then

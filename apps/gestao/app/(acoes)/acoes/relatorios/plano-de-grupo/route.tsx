@@ -2,7 +2,7 @@ import type { ReactElement } from "react";
 import type { NextRequest } from "next/server";
 import type { DocumentProps } from "@react-pdf/renderer";
 import { GroupPlanReport } from "@/components/tasks/reports/group-plan-report";
-import { errorResponse } from "@/lib/finance/export/route-helpers";
+import { errorResponse } from "@/lib/server/error-response";
 import { pdfResponse, renderReport } from "@/lib/server/reports";
 import { tasksReaderOrError, type Member } from "@/lib/server/session";
 import { tasksContext } from "@/lib/server/tasks/context";

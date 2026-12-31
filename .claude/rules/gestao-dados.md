@@ -42,6 +42,9 @@ Infrastructure, roles and Azure runbook: `apps/gestao/db/README.md`.
 ## Error messages
 
 - SQL never carries user-facing text: `raise exception 'chave'`, or `raise exception '%', public.err('chave', jsonb_build_array(a, b))`. The text lives in `lib/db-errors.json` (`{1}`, `{2}`); a new key goes in both (a test checks). pgTAP asserts keys, not text. Error text stored as data is a key too.
+- What Postgres itself writes (English, table and constraint names) goes to the log; `dbErrorText` answers with a general sentence by SQLSTATE. Text saved or nested in another message goes through `savedErrorText`.
+- Only `InputError` and `DataError` carry text for people, so a `DataError` never names a function, a variable or a setting. Anything else: `actionError(error)` in actions, `errorText(error)` in reads, never `error.message` (`lib/error-leaks.test.ts`). `runAction` catches unexpected errors too, so the form keeps what was typed.
+- zod without a message of its own answers in English: read issues with `firstIssue`/`zodFailure`/`zodInputError`, never `issues[0].message`.
 
 ## Schema
 

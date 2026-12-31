@@ -12,7 +12,7 @@ import {
 } from "@/lib/finance/entry-rows";
 import type { EditableEntry } from "@/lib/finance/entries";
 import { likePattern, type EntryFilters, type EntrySort, type EntrySortKey } from "@/lib/finance/filters";
-import type { Db } from "@/lib/server/db";
+import { errorText, type Db } from "@/lib/server/db";
 import { count, one, rows, rpc, run, type Tx, value, where } from "@/lib/server/pg/db";
 import { ATTACHMENT_BUCKET } from "@/lib/finance/attachments";
 import { ATTACHMENTS_ENABLED } from "@/lib/features";
@@ -135,7 +135,7 @@ export async function fetchEntryPage(
         }
       : { view, rows: await withAttachmentCounts(db, data as LedgerRow[]), total };
   } catch (error) {
-    return { view, rows: [], total: null, error: (error as Error).message };
+    return { view, rows: [], total: null, error: errorText(error) };
   }
 }
 

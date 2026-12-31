@@ -1,5 +1,5 @@
 import postgres, { type Fragment, type PendingQuery, type Row, type TransactionSql } from "postgres";
-import { dbErrorText } from "@/lib/db-errors";
+import { dbErrorText, isUnknownDbError } from "@/lib/db-errors";
 import { DataError, type Db } from "@/lib/server/db";
 import { pool } from "./client";
 import type { Functions } from "./schema";
@@ -27,6 +27,27 @@ export const ownerDb = (): Db => ({ kind: "owner" }) as unknown as Db;
 export type Tx = TransactionSql;
 export type { Fragment };
 
+const UNAVAILABLE = "O Gestão está sem acesso aos dados agora. Tente de novo em instantes.";
+const UNREACHABLE = new Set([
+  "ECONNREFUSED",
+  "ECONNRESET",
+  "ENOTFOUND",
+  "EHOSTUNREACH",
+  "ETIMEDOUT",
+  "CONNECT_TIMEOUT",
+  "CONNECTION_CLOSED",
+  "CONNECTION_ENDED",
+  "CONNECTION_DESTROYED",
+]);
+
+/** Uma chave nossa vira o texto do catálogo; o que o próprio Postgres escreveu vai para o log e a pessoa lê uma frase geral. */
+function fromPostgres(message: string, code = ""): DataError {
+  // desligando, reiniciando ou sem vaga para conexão
+  const down = /^(08|57P0|53300)/.test(code);
+  if (isUnknownDbError(message)) console.error("erro do banco", code, message);
+  return new DataError(down ? UNAVAILABLE : dbErrorText(message, code), code);
+}
+
 function toDataError(error: unknown): Error {
   if (error instanceof DataError) return error;
   // Pelos campos que o servidor manda (`severity`, `code`), nunca pela classe: no build de produção o nome dela é minificado, e
@@ -35,9 +56,11 @@ function toDataError(error: unknown): Error {
   // consulta cortada pelo tempo limite (client.ts)
   if (pg?.code === "57014") return new DataError("A consulta demorou demais. Tente de novo em instantes.", pg.code);
   if (error instanceof postgres.PostgresError || (pg?.severity && pg.code))
-    return new DataError(dbErrorText(pg.message || "Erro no banco de dados."), pg.code);
-  if (pg?.code === "ECONNREFUSED" || pg?.code === "CONNECT_TIMEOUT")
-    return new DataError("Banco de dados indisponível. Tente de novo em instantes.", pg.code);
+    return fromPostgres(pg.message ?? "", pg.code);
+  if (pg?.code && UNREACHABLE.has(pg.code)) {
+    console.error("banco fora do ar", pg.code);
+    return new DataError(UNAVAILABLE, pg.code);
+  }
   return error instanceof Error ? error : new Error(String(error));
 }
 
@@ -152,7 +175,7 @@ function pick(name: string, list: Overload[], given: string[]): Overload {
     const required = names.slice(0, overload.nargs - overload.ndefaults);
     return given.every((arg) => names.includes(arg)) && required.every((arg) => given.includes(arg));
   });
-  if (!match) throw new DataError(`Função ${name}(${given.join(", ")}) não encontrada no banco.`);
+  if (!match) throw new Error(`Função ${name}(${given.join(", ")}) não encontrada no banco.`);
   return match;
 }
 
@@ -171,7 +194,7 @@ export async function rpc<F extends keyof Functions & string>(
 ): Promise<Functions[F]["Returns"]> {
   const entries = Object.entries(args as Record<string, unknown>).filter(([, value]) => value !== undefined);
   if (![fn, ...entries.map(([name]) => name)].every((name) => /^[a-z_][a-z0-9_]*$/.test(name)))
-    throw new DataError(`Nome inválido em ${fn}.`);
+    throw new Error(`Nome inválido em ${fn}.`);
   const given = entries.map(([name]) => name);
   let signature: Overload;
   try {

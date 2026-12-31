@@ -4,7 +4,7 @@ import type { DocumentProps } from "@react-pdf/renderer";
 import { CountSheetReport } from "@/components/inventory/reports/count-sheet-report";
 import { reportFilename } from "@/lib/associates/reports";
 import { todayISO } from "@/lib/associates/model";
-import { errorResponse } from "@/lib/finance/export/route-helpers";
+import { errorResponse } from "@/lib/server/error-response";
 import { COUNT_SHEET_TITLE, type CountSheet } from "@/lib/inventory/report";
 import * as locations from "@/lib/server/inventory/locations";
 import { countSheetData } from "@/lib/server/inventory/report";

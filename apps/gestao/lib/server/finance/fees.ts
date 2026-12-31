@@ -1,5 +1,5 @@
 import type { RegistrationSettings } from "@/lib/finance/registration";
-import type { Db } from "@/lib/server/db";
+import { errorText, type Db } from "@/lib/server/db";
 import { one, rows, rpc, run } from "@/lib/server/pg/db";
 import { exportYears } from "@/lib/finance/export/period";
 import {
@@ -138,7 +138,7 @@ export async function fetchFeeYear(db: Db, groupId: string, year: number, today 
     fetchFeePrices(db, groupId),
     one<{ data: FeeYearData | null }>(db, (sql) => sql`select public.fee_year_data(${groupId}, ${year}) as data`)
       .then((row) => ({ data: row?.data ?? NO_FEES, error: undefined as string | undefined }))
-      .catch((failure: Error) => ({ data: NO_FEES, error: failure.message })),
+      .catch((failure) => ({ data: NO_FEES, error: errorText(failure) })),
   ]);
   const { individual, movements, associates, records, exemptions, splits, payers: financial, adult_payers } = data;
   const feeRecords: FeeRecord[] = records.map((r) => ({

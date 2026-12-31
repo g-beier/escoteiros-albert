@@ -1,3 +1,4 @@
+import { errorText } from "@/lib/server/db";
 import { notFound } from "next/navigation";
 import { IconDownload } from "@tabler/icons-react";
 import { AppHeader } from "@/components/finance/app-header";
@@ -34,8 +35,7 @@ export default async function RealizedPage({ searchParams }: { searchParams: Pro
   try {
     model = await fetchRealizedModel(member.db, member.groupId, year);
   } catch (e) {
-    console.error("realizado", e);
-    error = e instanceof Error ? e.message : "erro desconhecido";
+    error = errorText(e);
   }
 
   // No desktop a página não rola: a tabela ocupa o resto da tela, com cabeçalho, primeira coluna e saldo fixos.

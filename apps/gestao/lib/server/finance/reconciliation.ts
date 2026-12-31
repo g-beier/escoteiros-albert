@@ -2,7 +2,7 @@ import type { CategoryItem } from "@/lib/finance/categories";
 import type { EntryInput } from "@/lib/finance/entry-schema";
 import { toRpcSplits } from "@/lib/finance/entry-schema";
 import type { MonthCount, StatementCorrection } from "@/lib/finance/reconciliation";
-import type { Db } from "@/lib/server/db";
+import { errorText, type Db } from "@/lib/server/db";
 import { rows, rpc, run } from "@/lib/server/pg/db";
 
 // Extrato › Conciliar (013): linhas do extrato × lançamentos de uma conta e período, vínculos e recusas.
@@ -77,7 +77,7 @@ export async function accounts(db: Db, groupId: string): Promise<{ accounts: Rec
       ),
     };
   } catch (error) {
-    return { accounts: [], error: (error as Error).message };
+    return { accounts: [], error: errorText(error) };
   }
 }
 
@@ -211,7 +211,7 @@ export async function board(
       };
     });
   } catch (error) {
-    return { ...empty, error: (error as Error).message };
+    return { ...empty, error: errorText(error) };
   }
 }
 

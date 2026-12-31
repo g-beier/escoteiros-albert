@@ -1,6 +1,6 @@
 import { ATTACHMENT_KINDS, COMMON_ATTACHMENT, type AttachmentKind } from "@/lib/finance/attachments";
 import { upperCaseName } from "@geas/ui/lib/text";
-import { dbErrorText } from "@/lib/db-errors";
+import { savedErrorText } from "@/lib/db-errors";
 import { dateBR, money } from "@/lib/format";
 import { receiptNumber } from "./receipts";
 
@@ -238,7 +238,7 @@ export function describeEntryEvent(row: AuditRow, names: HistoryNames): { title:
       return {
         title: "Tentativa de exclusão em lote falhou",
         changes: [
-          ...(typeof details.error === "string" ? [{ label: "Motivo", after: dbErrorText(details.error) }] : []),
+          ...(typeof details.error === "string" ? [{ label: "Motivo", after: savedErrorText(details.error) }] : []),
           ...(typeof details.note === "string"
             ? [
                 {

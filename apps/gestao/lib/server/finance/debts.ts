@@ -1,6 +1,6 @@
 import type { Debt, DebtOrigin, DebtPayment, OpenDebt } from "@/lib/finance/debts";
 import { saleLotName, type DebtLinesInput } from "@/lib/finance/sales";
-import type { Db } from "@/lib/server/db";
+import { errorText, type Db } from "@/lib/server/db";
 import { rows, rpc } from "@/lib/server/pg/db";
 
 // Devedores (Mensalidades › Devedores; 038, 023): leitura por `debt_rows`; pagamentos são rateios ligados à dívida.
@@ -30,7 +30,7 @@ export async function fetchDebts(db: Db, groupId: string): Promise<{ debts: Debt
   try {
     data = (await rpc(db, "debt_rows", { p_group_id: groupId })) as unknown as DebtRow[];
   } catch (failure) {
-    error = (failure as Error).message;
+    error = errorText(failure);
   }
   const debts = data.map((row): Debt => ({
     id: row.id,

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { IconChevronDown, IconDownload } from "@tabler/icons-react";
 import { toast } from "sonner";
 import { OptionSelect } from "@geas/ui/components/option-controls";
+import { isConnectionError } from "@/lib/offline-queue";
 import { Button } from "@geas/ui/components/button";
 import {
   Dialog,
@@ -55,16 +56,19 @@ const DESCRIPTIONS = {
     "CSV em partida dobrada, uma linha por rateio: débito e crédito pelas contas contábeis da rubrica e da conta, histórico e ID OFX. Toda rubrica usada precisa ter conta contábil.",
 } as const;
 
+/** Falha com texto nosso, para mostrar como está. */
+class DownloadError extends Error {}
+
 /** Baixa o arquivo da rota; em caso de erro, mostra a mensagem da rota em um toast. */
 async function download(url: string) {
   const response = await fetch(url);
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as { error?: string } | null;
-    throw new Error(body?.error ?? "Não foi possível gerar o arquivo.");
+    throw new DownloadError(body?.error ?? "Não foi possível gerar o arquivo.");
   }
   // sem sessão, o proxy redireciona para /login e a resposta vira HTML
   if (response.redirected || !/attachment/.test(response.headers.get("Content-Disposition") ?? "")) {
-    throw new Error("Sessão expirada. Entre novamente para exportar.");
+    throw new DownloadError("Sessão expirada. Entre novamente para exportar.");
   }
   const filename =
     /filename="([^"]+)"/.exec(response.headers.get("Content-Disposition") ?? "")?.[1] ?? "exportacao.xlsx";
@@ -141,7 +145,13 @@ export function ExportMenu({
       toast.success(`${filename} baixado.`);
       setMode(null);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Não foi possível gerar o arquivo.", { duration: 10_000 });
+      const text =
+        error instanceof DownloadError
+          ? error.message
+          : isConnectionError(error)
+            ? "Sem conexão. Tente de novo quando o sinal voltar."
+            : "Não foi possível gerar o arquivo.";
+      toast.error(text, { duration: 10_000 });
     } finally {
       setPending(false);
     }

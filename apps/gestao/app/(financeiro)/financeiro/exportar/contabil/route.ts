@@ -5,7 +5,8 @@ import { encodeCsv, isCsvEncoding, toCsv, type CsvEncoding } from "@/lib/finance
 import { recordExport } from "@/lib/server/exports";
 import { ExportTooLargeError, fetchAllSplitRows } from "@/lib/server/finance/reports";
 import { periodBounds } from "@/lib/finance/export/period";
-import { csvResponse, errorResponse, exportContext } from "@/lib/finance/export/route-helpers";
+import { csvResponse, exportContext } from "@/lib/finance/export/route-helpers";
+import { errorResponse } from "@/lib/server/error-response";
 
 /**
  * GET /exportar/contabil?de=AAAA-MM-DD&ate=AAAA-MM-DD[&conta=<uuid>&codificacao=windows-1252|utf-8]

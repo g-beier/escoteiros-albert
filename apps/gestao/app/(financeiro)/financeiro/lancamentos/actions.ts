@@ -1,8 +1,9 @@
 "use server";
 
+import { actionError } from "@/lib/action";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { DataError } from "@/lib/server/db";
+
 import * as attachments from "@/lib/server/finance/attachments";
 import { permissionOrError } from "@/lib/server/session";
 import { ATTACHMENT_KINDS, attachmentProblem, type AttachmentKind } from "@/lib/finance/attachments";
@@ -22,8 +23,7 @@ const kindSchema = z.enum(Object.keys(ATTACHMENT_KINDS) as [AttachmentKind, ...A
 const targetSchema = z.object({ kind: kindSchema, splitId: z.uuid().nullable() });
 
 const failure = (error: unknown) => {
-  if (error instanceof DataError) return { error: error.message };
-  throw error;
+  return { error: actionError(error).error };
 };
 
 /**

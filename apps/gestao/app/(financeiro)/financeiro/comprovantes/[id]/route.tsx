@@ -4,7 +4,7 @@ import type { DocumentProps } from "@react-pdf/renderer";
 import { z } from "zod";
 import { ReceiptPdf } from "@/components/finance/receipts/receipt-pdf";
 import { receiptFilename } from "@/lib/finance/receipts";
-import { errorResponse } from "@/lib/finance/export/route-helpers";
+import { errorResponse } from "@/lib/server/error-response";
 import * as receipts from "@/lib/server/finance/receipts";
 import { pdfResponse, renderReport } from "@/lib/server/reports";
 import { permissionOrError } from "@/lib/server/session";

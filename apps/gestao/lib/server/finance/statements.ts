@@ -1,4 +1,4 @@
-import type { Db } from "@/lib/server/db";
+import { errorText, type Db } from "@/lib/server/db";
 import { one, rows, rpc } from "@/lib/server/pg/db";
 import type { ImportProfile } from "@/app/(financeiro)/financeiro/extrato/importar/actions";
 
@@ -27,7 +27,7 @@ export async function fetchRecentImports(db: Db, groupId: string, accountId: str
       ),
     };
   } catch (error) {
-    return { rows: [] as RecentImport[], error: (error as Error).message };
+    return { rows: [] as RecentImport[], error: errorText(error) };
   }
 }
 
@@ -56,7 +56,7 @@ export async function fetchImportProfiles(db: Db, groupId: string) {
       ),
     };
   } catch (error) {
-    return { profiles: [] as ImportProfile[], error: (error as Error).message };
+    return { profiles: [] as ImportProfile[], error: errorText(error) };
   }
 }
 

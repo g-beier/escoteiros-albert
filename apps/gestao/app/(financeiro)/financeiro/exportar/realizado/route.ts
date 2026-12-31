@@ -1,7 +1,8 @@
 import type { NextRequest } from "next/server";
 import { recordExport } from "@/lib/server/exports";
 import { fetchRealizedModel } from "@/lib/server/finance/reports";
-import { errorResponse, exportContext, xlsxResponse } from "@/lib/finance/export/route-helpers";
+import { exportContext, xlsxResponse } from "@/lib/finance/export/route-helpers";
+import { errorResponse } from "@/lib/server/error-response";
 import { realizedWorkbook } from "@/lib/finance/export/xlsx";
 
 /** GET /exportar/realizado?ano=AAAA */

@@ -2,11 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { InputError, zodFailure, zodInputError } from "@/lib/action";
+import { actionError, InputError, zodFailure, zodInputError } from "@/lib/action";
+import { firstIssue } from "@/lib/zod-messages";
 import { entrySchema } from "@/lib/finance/entry-schema";
 import type { EntryPage } from "@/lib/finance/entry-rows";
 import { parseEntrySort, parseFilters } from "@/lib/finance/filters";
-import { DataError } from "@/lib/server/db";
+
 import * as entries from "@/lib/server/finance/entries";
 import * as debts from "@/lib/server/finance/debts";
 import { memberOrError, type Member, permissionOrError } from "@/lib/server/session";
@@ -21,15 +22,12 @@ async function withMember<T extends object>(
   guard: () => Promise<Member | { error: string }>,
   work: (member: Member) => Promise<T>,
 ): Promise<T | { error: string; field?: string }> {
-  const member = await guard();
-  if ("error" in member) return member;
   try {
+    const member = await guard();
+    if ("error" in member) return member;
     return await work(member);
   } catch (error) {
-    if (error instanceof InputError)
-      return error.field ? { error: error.message, field: error.field } : { error: error.message };
-    if (error instanceof DataError) return { error: error.message };
-    throw error;
+    return actionError(error);
   }
 }
 
@@ -127,7 +125,7 @@ export async function moveEntriesAccount(entryIds: unknown, accountId: unknown):
     .max(500, "Selecione no máximo 500 lançamentos por vez.")
     .safeParse(entryIds);
   const account = z.uuid().safeParse(accountId);
-  if (!ids.success) return { error: ids.error.issues[0]?.message ?? "Seleção inválida." };
+  if (!ids.success) return { error: firstIssue(ids.error, "Seleção inválida.") };
   if (!account.success) return { error: "Escolha a conta." };
   return withMember(
     () =>
@@ -150,7 +148,7 @@ export async function reviewEntries(entryIds: unknown): Promise<{ error?: string
     .min(1, "Selecione ao menos um lançamento.")
     .max(500, "Selecione no máximo 500 lançamentos por vez.")
     .safeParse(entryIds);
-  if (!ids.success) return { error: ids.error.issues[0]?.message ?? "Seleção inválida." };
+  if (!ids.success) return { error: firstIssue(ids.error, "Seleção inválida.") };
   return withMember(
     () => permissionOrError("financeiro:revisar-lancamentos", "Sem permissão para revisar lançamentos."),
     async ({ db, groupId }) => {
@@ -174,14 +172,14 @@ export async function flagEntriesForReview(
     .min(1, "Selecione ao menos um lançamento.")
     .max(500, "Selecione no máximo 500 lançamentos por vez.")
     .safeParse(entryIds);
-  if (!ids.success) return { error: ids.error.issues[0]?.message ?? "Seleção inválida." };
+  if (!ids.success) return { error: firstIssue(ids.error, "Seleção inválida.") };
   const text = z
     .string()
     .trim()
     .min(1, "Escreva o motivo: o que precisa ser conferido.")
     .max(500, "Motivo longo demais (até 500 caracteres).")
     .safeParse(reason);
-  if (!text.success) return { error: text.error.issues[0]?.message ?? "Motivo inválido.", field: "motivo" };
+  if (!text.success) return { error: firstIssue(text.error, "Motivo inválido."), field: "motivo" };
   return withMember(
     () =>
       ids.data.length > 1
@@ -205,7 +203,7 @@ type BulkResult = { error?: string; changed?: number };
 
 export async function setSplitsFiled(splitIds: unknown, filed: unknown): Promise<BulkResult> {
   const ids = bulkIds(splitIds, "rateio");
-  if (!ids.success) return { error: ids.error.issues[0]?.message ?? "Seleção inválida." };
+  if (!ids.success) return { error: firstIssue(ids.error, "Seleção inválida.") };
   if (typeof filed !== "boolean") return { error: "Escolha arquivado ou pendente." };
   return withMember(
     () => permissionOrError("financeiro:revisar-lancamentos"),
@@ -219,7 +217,7 @@ export async function setSplitsFiled(splitIds: unknown, filed: unknown): Promise
 
 export async function setSplitsDocument(splitIds: unknown, document: unknown, file: unknown): Promise<BulkResult> {
   const ids = bulkIds(splitIds, "rateio");
-  if (!ids.success) return { error: ids.error.issues[0]?.message ?? "Seleção inválida." };
+  if (!ids.success) return { error: firstIssue(ids.error, "Seleção inválida.") };
   const number = z.string().trim().min(1).max(60).safeParse(document);
   if (!number.success) return { error: "Informe um número de documento de até 60 caracteres." };
   if (typeof file !== "boolean") return { error: "Indique se os documentos devem ser arquivados." };
@@ -237,7 +235,7 @@ export async function setSplitsDocument(splitIds: unknown, document: unknown, fi
 export async function setEntriesPaymentMethod(entryIds: unknown, paymentMethodId: unknown): Promise<BulkResult> {
   const ids = bulkIds(entryIds, "lançamento");
   const method = z.uuid().safeParse(paymentMethodId);
-  if (!ids.success) return { error: ids.error.issues[0]?.message ?? "Seleção inválida." };
+  if (!ids.success) return { error: firstIssue(ids.error, "Seleção inválida.") };
   if (!method.success) return { error: "Escolha a forma de pagamento." };
   return withMember(
     () =>
@@ -263,7 +261,7 @@ export type BulkDeleteResult = {
 /** Lote: exclui os selecionados que puderem sair; os que falharem ficam para revisar com o motivo na observação. */
 export async function deleteEntries(entryIds: unknown): Promise<BulkDeleteResult> {
   const ids = bulkIds(entryIds, "lançamento");
-  if (!ids.success) return { error: ids.error.issues[0]?.message ?? "Seleção inválida." };
+  if (!ids.success) return { error: firstIssue(ids.error, "Seleção inválida.") };
   return withMember(
     () =>
       permissionOrError(
@@ -282,7 +280,7 @@ export async function deleteEntries(entryIds: unknown): Promise<BulkDeleteResult
 export async function setSplitsCategory(splitIds: unknown, categoryId: unknown): Promise<BulkResult> {
   const ids = bulkIds(splitIds, "rateio");
   const category = z.uuid().safeParse(categoryId);
-  if (!ids.success) return { error: ids.error.issues[0]?.message ?? "Seleção inválida." };
+  if (!ids.success) return { error: firstIssue(ids.error, "Seleção inválida.") };
   if (!category.success) return { error: "Escolha a rubrica." };
   return withMember(
     () =>
@@ -302,7 +300,7 @@ export async function setSplitsCategory(splitIds: unknown, categoryId: unknown):
 export async function setSplitsAssociate(splitIds: unknown, associateId: unknown): Promise<BulkResult> {
   const ids = bulkIds(splitIds, "rateio");
   const associate = z.union([z.uuid(), z.literal("")]).safeParse(associateId);
-  if (!ids.success) return { error: ids.error.issues[0]?.message ?? "Seleção inválida." };
+  if (!ids.success) return { error: firstIssue(ids.error, "Seleção inválida.") };
   if (!associate.success) return { error: "Associado inválido." };
   return withMember(
     () =>
@@ -337,7 +335,7 @@ export async function mergeSplitEntries(
   data: unknown,
 ): Promise<{ error?: string; entryId?: string }> {
   const ids = bulkIds(splitIds, "rateio");
-  if (!ids.success) return { error: ids.error.issues[0]?.message ?? "Seleção inválida." };
+  if (!ids.success) return { error: firstIssue(ids.error, "Seleção inválida.") };
   const entry = mergeSchema.safeParse(data);
   if (!entry.success) return zodFailure(entry.error, "Dados do lançamento inválidos.");
   return withMember(
@@ -357,7 +355,7 @@ export async function mergeSplitEntries(
 /** Detalhamento: cada rateio marcado vira um lançamento próprio. */
 export async function splitSplitEntries(splitIds: unknown): Promise<BulkResult> {
   const ids = bulkIds(splitIds, "rateio");
-  if (!ids.success) return { error: ids.error.issues[0]?.message ?? "Seleção inválida." };
+  if (!ids.success) return { error: firstIssue(ids.error, "Seleção inválida.") };
   return withMember(
     () =>
       permissionOrError(

@@ -58,7 +58,10 @@ async function createSigner(): Promise<Signer> {
     };
   }
   const accountUrl = process.env.AZURE_STORAGE_ACCOUNT_URL;
-  if (!accountUrl) throw new DataError("Armazenamento de arquivos não configurado.");
+  if (!accountUrl) {
+    console.error("arquivos: falta o endereço do armazenamento");
+    throw new DataError("Os arquivos estão indisponíveis agora. Avise um administrador do Gestão.");
+  }
   const { DefaultAzureCredential } = await import("@azure/identity");
   const service = new BlobServiceClient(accountUrl, new DefaultAzureCredential());
   const accountName = new URL(accountUrl).hostname.split(".")[0];
@@ -145,7 +148,7 @@ export async function fileProperties(container: string, path: string): Promise<{
       .getProperties();
     return { contentType: properties.contentType ?? "", size: properties.contentLength ?? 0 };
   } catch {
-    throw new DataError("Arquivo não encontrado no armazenamento.");
+    throw new DataError("O arquivo não foi encontrado. Envie de novo.");
   }
 }
 
