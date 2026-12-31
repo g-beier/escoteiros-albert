@@ -237,6 +237,7 @@ export function GoalsBoard({
         "m-0 leading-relaxed text-pretty break-words whitespace-pre-line",
         !item.situation && "text-muted-foreground",
       )}
+      data-copy={item.situation ? "" : undefined}
     >
       {item.situation ?? "Situação ainda não descrita."}
     </p>
@@ -267,7 +268,7 @@ export function GoalsBoard({
               render={<li className="flex items-start justify-between gap-3 py-2 first:pt-0 last:pb-0" />}
             >
               <div className="grid min-w-0 flex-1 gap-1">
-                <p className="m-0 leading-relaxed text-pretty">
+                <p className="m-0 leading-relaxed text-pretty" data-copy>
                   <Statement text={entry.statement} />
                 </p>
                 {notes && (
@@ -308,6 +309,7 @@ export function GoalsBoard({
                   <p
                     id={checkId}
                     className="m-0 rounded-md bg-muted px-3 py-2 text-xs leading-relaxed whitespace-pre-line"
+                    data-copy
                   >
                     <span className="font-semibold">Verificação:</span> {entry.verification}
                   </p>
@@ -461,6 +463,7 @@ export function GoalsBoard({
                 <h3
                   id={`indicador-${item.code}-titulo`}
                   className="m-0 grid gap-x-4 gap-y-1 text-base leading-snug font-semibold sm:grid-cols-[auto_minmax(0,1fr)]"
+                  data-copy
                 >
                   <span className="font-medium text-muted-foreground">
                     <CodeLabel code={item.code} merged={item.merged} />

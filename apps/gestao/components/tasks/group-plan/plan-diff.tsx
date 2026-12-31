@@ -76,7 +76,7 @@ export function PlanDiff({ items, year, hidden }: { items: ItemDiff[]; year: num
                   </Badge>
                 </span>
                 <div className="grid min-w-0 gap-1.5">
-                  <p className="m-0 max-w-prose font-medium text-pretty">
+                  <p className="m-0 max-w-prose font-medium text-pretty" data-copy>
                     <span className="num text-muted-foreground">{item.codes.join(", ")}</span>{" "}
                     {href ? (
                       <Link href={href} className="underline-offset-2 hover:underline">
@@ -90,7 +90,7 @@ export function PlanDiff({ items, year, hidden }: { items: ItemDiff[]; year: num
                     {item.fields.map((field) => (
                       <div key={field.label} className="contents">
                         <dt className="text-xs leading-5 font-medium text-muted-foreground">{field.label}</dt>
-                        <dd className="m-0 max-w-prose break-words whitespace-pre-line">
+                        <dd className="m-0 max-w-prose break-words whitespace-pre-line" data-copy>
                           <Parts parts={field.parts} />
                         </dd>
                       </div>

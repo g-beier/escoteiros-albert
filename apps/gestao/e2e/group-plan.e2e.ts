@@ -60,6 +60,20 @@ test("do plano novo às alterações depois da aprovação", async ({ page }) =>
     await saved();
     await expect(page.locator("[data-mark=alvo]")).toHaveCount(2);
 
+    // indicador, diagnóstico e meta se selecionam para copiar (o resto do app não); com seleção, o clique direito é do navegador
+    const card = page.locator("#indicador-069");
+    for (const text of [
+      card.locator("h3 > span").last(),
+      card.getByText("Falta acompanhamento."),
+      card.getByText("dos adultos com plano pessoal em dia"),
+    ]) {
+      await text.click({ clickCount: 3 });
+      const selected = await page.evaluate(() => getSelection()!.toString().trim());
+      expect(selected).toContain((await text.innerText()).trim());
+      await text.click({ button: "right" });
+      await expect(page.getByRole("menu")).toHaveCount(0);
+    }
+
     // aprovar e corrigir: a mudança fica sinalizada
     await page.getByRole("button", { name: "Mais ações do plano" }).click();
     await page.getByRole("menuitem", { name: "Aprovar o ano…" }).click();

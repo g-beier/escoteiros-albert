@@ -84,7 +84,11 @@ export function DiagnosisDialog({
           <p className="m-0 text-xs font-medium">
             No plano {previous.year}: {answerLabel(previous.answer)}
           </p>
-          {previous.situation && <p className="m-0 whitespace-pre-line">{previous.situation}</p>}
+          {previous.situation && (
+            <p className="m-0 whitespace-pre-line" data-copy>
+              {previous.situation}
+            </p>
+          )}
         </div>
       )}
     </ActionDialog>

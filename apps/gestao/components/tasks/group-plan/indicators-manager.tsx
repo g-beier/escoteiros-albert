@@ -135,7 +135,9 @@ export function IndicatorsManager({ indicators }: { indicators: GroupIndicator[]
                           <span className="block text-xs font-medium text-muted-foreground md:hidden">
                             <CodeLabel code={item.code} merged={item.merged} />
                           </span>
-                          <span className="text-pretty">{item.text}</span>{" "}
+                          <span className="text-pretty" data-copy>
+                            {item.text}
+                          </span>{" "}
                           {isOwnIndicator(item.code) && <Badge variant="info">Do grupo</Badge>}
                           {item.edition && (
                             <span className="text-xs whitespace-nowrap text-muted-foreground">
