@@ -2,6 +2,7 @@ import { todayInSaoPaulo } from "@/lib/finance/fees";
 import { calendarRange } from "@/lib/home-calendar";
 import type { Member } from "@/lib/server/session";
 import * as catalog from "@/lib/server/tasks/catalog";
+import * as comments from "@/lib/server/tasks/comments";
 import * as events from "@/lib/server/tasks/events";
 import * as tasksData from "@/lib/server/tasks/tasks";
 import { tasksOverview, type TasksOverview } from "@/lib/tasks/alerts";
@@ -19,6 +20,8 @@ export type TasksHome = {
   /** Escopo escolhido para "Meus avisos". */
   personalScope: "minhas" | "area";
   review: { toReview: number; toConfirm: number };
+  /** Comentários não lidos do sininho, e onde abre o mais recente. */
+  notices: { unread: number; href: string } | null;
   /** Eventos do calendário do Início. */
   events: EventRow[];
   saturday: SaturdayAgenda;
@@ -35,16 +38,18 @@ export async function overview(member: Member, wholeGroup: boolean): Promise<Tas
   const { db, groupId } = member;
   const today = todayInSaoPaulo();
   const saturday = nextSaturday(today);
-  const [plans, saved, organizers, sections] = await Promise.all([
+  const [plans, saved, organizers, sections, unread] = await Promise.all([
     catalog.plans(db, groupId),
     catalog.alertPrefs(db, groupId, member.user.id),
     catalog.organizers(db, groupId),
     catalog.sections(db, groupId),
+    comments.unreadCount(member),
   ]);
   const personalScope = saved.scope === "minhas" ? "minhas" : "area";
   const prefs: AlertPrefs = { ...saved, scope: wholeGroup || !member.associateId ? "todas" : personalScope };
   const open = plans.filter((p) => p.status !== "encerrado" && p.startsOn <= today && `${p.year}-12-31` >= today);
   if (open.length === 0) return null;
+  const latest = unread ? (await comments.notices(member, 1))[0] : undefined;
   const lists = await Promise.all(
     open.map(async (p) => {
       const [t, c, e] = await Promise.all([
@@ -102,6 +107,7 @@ export async function overview(member: Member, wholeGroup: boolean): Promise<Tas
       toReview: queue.toReview.length,
       toConfirm: queue.confirmEvents.length + queue.confirmChecks.length,
     },
+    notices: latest ? { unread, href: latest.href } : null,
     overview: overviewWithin(prefs.windowDays),
     calendar: { upcoming: calendar.upcoming, registrations: calendar.registrations },
   };

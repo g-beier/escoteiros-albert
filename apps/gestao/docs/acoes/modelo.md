@@ -97,6 +97,16 @@ Os mesmos cinco níveis dos outros módulos, em `memberships.tasks_role`:
 | Editor        | Tudo: marcar por qualquer um, confirmar reservas, plano, áreas, órgãos, espaços e importação.                                                          |
 | Administrador | Também gerencia os usuários do módulo.                                                                                                                 |
 
+## Comentários e avisos
+
+- **Conversa** (`task_comments`): de uma ação ou de um evento, com respostas em um nível. A ação que acompanha um evento usa a
+  conversa do evento. Aparece na janela de acompanhamento (que abre também para evento sem ações) e na página da ação.
+- Comenta quem tem `acoes:ver`, com o ano em rascunho ou aprovado. O autor edita e apaga; apaga também quem tem
+  `acoes:editar-acoes` (ação) ou `acoes:editar-eventos` (evento). Apagado com respostas vira "Comentário apagado".
+- **Menção**: `@Nome` na tela, `@[id do associado]` no banco. Sugere só adultos com acesso às Ações.
+- **Sininho** (`task_comment_notices`, `/menu/avisos`): um aviso por pessoa e comentário, pelo motivo mais direto: menção,
+  resposta na mesma sequência ou comentário numa ação pela qual responde. Abrir a conversa marca como lido.
+
 ## Telas
 
 | Rota                                                              | O quê                                                                                                                                                                                                                                                                                                                     |
@@ -114,6 +124,5 @@ Os mesmos cinco níveis dos outros módulos, em `memberships.tasks_role`:
 ## Fora por ora
 
 - Do Plano de Grupo: respostas individuais dos voluntários aos indicadores, que ficam fora do app.
-- Comentários e balanço do ano: planejados em
-  [plano-ano-unico.md](plano-ano-unico.md).
+- Balanço do ano: planejado em [plano-ano-unico.md](plano-ano-unico.md).
 - Acompanhamento (OK/NÃO) por CSV; notificações por e-mail ou push; busca global de ações.

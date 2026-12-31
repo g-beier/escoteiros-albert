@@ -1191,6 +1191,26 @@ export type Tables = {
     reviewed_at: string | null;
     planned: boolean;
   };
+  task_comment_notices: {
+    comment_id: string;
+    user_id: string;
+    group_id: string;
+    kind: string;
+    created_at: string;
+    read_at: string | null;
+  };
+  task_comments: {
+    id: string;
+    group_id: string;
+    task_id: string | null;
+    event_id: string | null;
+    parent_id: string | null;
+    author_id: string | null;
+    author_associate_id: string | null;
+    body: string | null;
+    created_at: string;
+    edited_at: string | null;
+  };
   task_display_settings: {
     group_id: string;
     group_row_color: string;
@@ -1243,6 +1263,7 @@ export type Tables = {
     color: string | null;
     holiday: boolean | null;
     plan_status: string | null;
+    comments: number | null;
   };
   task_event_sections: {
     event_id: string;
@@ -1394,6 +1415,7 @@ export type Tables = {
     outcome_note: string | null;
     outcome_on: string | null;
     event_outcome: string | null;
+    comments: number | null;
   };
   task_sections: {
     task_id: string;
@@ -1797,6 +1819,7 @@ export type Functions = {
   import_task_areas: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
   import_task_bookings: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
   import_task_checks: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
+  import_task_comments: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
   import_task_events: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
   import_task_new_areas: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
   import_task_organizers: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
@@ -1981,6 +2004,15 @@ export type Functions = {
   task_check_set: { Args: { p_task_id: string; p_period: string; p_section_id: string; p_value: string; p_done_on: string; p_note: string; p_associate_id?: string; p_stage_id?: string; p_quick?: boolean }; Returns: undefined };
   task_check_undo_review: { Args: { p_id: string; p_reason: string }; Returns: undefined };
   task_color_set: { Args: { p_id: string; p_color: string }; Returns: undefined };
+  task_comment_add: { Args: { p_task_id: string; p_event_id: string; p_parent_id: string; p_body: string }; Returns: string };
+  task_comment_counts: { Args: Record<string, never>; Returns: { target_id: string; comments: number }[] };
+  task_comment_delete: { Args: { p_id: string }; Returns: undefined };
+  task_comment_edit: { Args: { p_id: string; p_body: string }; Returns: undefined };
+  task_comment_for_edit: { Args: { p_id: string; p_moderate: boolean }; Returns: Tables["task_comments"] };
+  task_comment_notices_read: { Args: { p_group_id: string; p_ids?: string[] }; Returns: number };
+  task_comment_notify: { Args: { p_comment_id: string; p_only_mentions?: boolean }; Returns: undefined };
+  task_comment_people: { Args: { p_group_id: string }; Returns: { id: string; name: string; nickname: string }[] };
+  task_comment_text: { Args: { p_body: string }; Returns: string };
   task_delete: { Args: { p_task_id: string }; Returns: undefined };
   task_edit_undo_review: { Args: { p_id: string; p_event: boolean; p_reason: string }; Returns: undefined };
   task_event_alternatives_set: { Args: { p_event_id: string; p_dates: Json }; Returns: undefined };

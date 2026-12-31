@@ -5,6 +5,7 @@ import { LastListLink } from "@/components/shell/last-list";
 import { SetupNeeded } from "@/components/shell/setup-needed";
 import { AppHeader } from "@/components/tasks/app-header";
 import { DeleteTaskButton } from "@/components/tasks/delete-task-button";
+import { Conversation } from "@/components/tasks/conversation";
 import { MonthBoard } from "@/components/tasks/month-board";
 import { TaskMotives } from "@/components/tasks/task-motives";
 import { pageSession } from "@/lib/server/session";
@@ -109,6 +110,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
           showOpen={false}
         />
         <TaskMotives motives={motives} year={plan.year} />
+        <Conversation target={{ taskId: task.id }} />
       </PageBody>
     </div>
   );

@@ -303,6 +303,8 @@ export type TaskRow = {
   /** Dia em que foi cancelada. */
   outcomeOn?: string | null;
   eventOutcome?: EventOutcome | null;
+  /** Comentários da conversa (a do evento, na ação que o acompanha). */
+  comments?: number;
 };
 
 export type TaskCheck = {
@@ -432,6 +434,7 @@ export type EventRow = {
   color: AreaColor | null;
   /** Data especial que é feriado: pinta de cinza o sábado próximo no Calendário. */
   holiday: boolean;
+  comments?: number;
 };
 
 export type EventOutcome = "realizado" | "cancelado";

@@ -455,6 +455,13 @@ export default async function Home({
             {
               group: "Ações",
               tone: "todo",
+              count: tasks.notices?.unread ?? 0,
+              label: plural(tasks.notices?.unread ?? 0, "comentário para você ler", "comentários para você ler"),
+              href: tasks.notices?.href ?? "/acoes/mes",
+            },
+            {
+              group: "Ações",
+              tone: "todo",
               count: tasks.overview.unmarked.length,
               label: plural(
                 tasks.overview.unmarked.length,

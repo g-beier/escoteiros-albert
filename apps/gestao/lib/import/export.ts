@@ -1120,6 +1120,31 @@ export function taskBookingsCsv(extra: StateTasksExtra, tasks: StateTasks, secti
   );
 }
 
+/** `aaaa-mm-ddThh:mm:ss` → `dd/mm/aaaa hh:mm:ss`. */
+const showMoment = (moment: string | null) => (moment ? `${showDate(moment.slice(0, 10))} ${moment.slice(11)}` : "");
+
+/** acoes-comentarios.csv: cada comentário depois do que ele responde. */
+export function taskCommentsCsv(extra: StateTasksExtra, tasks: StateTasks, people: ExportPerson[]): string {
+  const title = new Map([...tasks.tasks, ...tasks.events].map(({ id, title }) => [id, title]));
+  const person = personCells(people);
+  const comments = extra.comments ?? [];
+  return writeImportCsv(
+    header("acoes-comentarios"),
+    [...comments.filter((c) => !c.parentId), ...comments.filter((c) => c.parentId)].map((c) => [
+      c.id,
+      c.taskId,
+      c.eventId,
+      title.get(c.taskId ?? c.eventId ?? "") ?? "",
+      c.parentId,
+      ...person(c.associateId),
+      showMoment(c.createdAt),
+      showMoment(c.editedAt),
+      c.body === null ? "sim" : "",
+      c.body,
+    ]),
+  );
+}
+
 /** lojinha-vendas.csv: itens vendidos, com os dados que acham o lote (o id dele muda na importação). */
 export function saleItemsCsv(finance: StateFinance): string {
   return writeImportCsv(
@@ -1301,6 +1326,7 @@ export const EXPORTABLE = [
   "acoes",
   "acoes-acompanhamento",
   "acoes-reservas",
+  "acoes-comentarios",
   "frequencia-previsao",
   "formacao",
   "formacao-necessidades",

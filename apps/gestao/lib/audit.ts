@@ -101,6 +101,7 @@ export const AUDIT_ENTITY_TYPES: Record<AuditModule, Record<string, string>> = {
     areas: "Áreas",
     task_organizer: "Órgão",
     task_space: "Espaço",
+    task_comment: "Comentário",
     task_booking: "Reserva",
     task_responsible_alias: "Responsável importado",
     group_indicator: "Indicador",
@@ -526,6 +527,8 @@ export function auditChanges(row: AuditLogRow, module: AuditModule): AuditChange
   }
   // só ids, na ordem: o título e o nome da área já dizem o que mudou
   if (row.action === "task_area.member_order_saved") return [];
+  // o texto do comentário nunca vai para o histórico; o título já é o nome do registro
+  if (row.action.startsWith("task_comment.")) return [];
   const before = details.before;
   const after = details.after;
   const prefix: AuditChange[] = row.item_label ? [{ label: "Item", after: row.item_label }] : [];

@@ -11,6 +11,7 @@ import {
 } from "@tabler/icons-react";
 import { Badge } from "@geas/ui/components/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@geas/ui/components/tooltip";
+import { Link } from "@geas/ui/components/link";
 import { confirmAction } from "@geas/ui/components/confirm-dialog";
 import { cn } from "@geas/ui/lib/utils";
 import { useActionToast } from "@geas/ui/lib/use-action-toast";
@@ -18,6 +19,7 @@ import { readLastList } from "@/components/shell/last-list";
 import { deleteTask } from "@/app/(acoes)/acoes/actions";
 import { RowActionsButton } from "@/components/shell/row-actions";
 import { CheckGrid, isSingleBox } from "@/components/tasks/check-grid";
+import { COMMENT_MARK_BUTTON, CommentMark } from "@/components/tasks/comment-mark";
 import { EventDialog } from "@/components/tasks/event-dialog";
 import { TaskDialog, type TaskFormContext } from "@/components/tasks/task-dialog";
 import { responsibleGroups, type MonthCard, type PinnedGroup } from "@/lib/tasks/monthly";
@@ -45,7 +47,7 @@ const LABEL = "flex shrink-0 items-center bg-muted px-3 text-xs font-semibold te
  * bem largo).
  */
 const COLUMNS =
-  "@3xl:grid @3xl:grid-cols-[minmax(0,1fr)_8rem_8rem_2.5rem] @5xl:grid-cols-[minmax(0,1fr)_13rem_13rem_2.5rem] @6xl:grid-cols-[minmax(0,1fr)_16rem_16rem_2.5rem]";
+  "@3xl:grid @3xl:grid-cols-[minmax(0,1fr)_8rem_8rem_4.75rem] @5xl:grid-cols-[minmax(0,1fr)_13rem_13rem_4.75rem] @6xl:grid-cols-[minmax(0,1fr)_16rem_16rem_4.75rem]";
 
 /** Ícone do tipo antes do título: classifica a linha sem disputar com ela (o nome do tipo só no hover). */
 const KIND_ICONS: Record<TaskKind, Icon> = {
@@ -85,13 +87,13 @@ export function useDeleteTask(onDeleted?: () => void, toList = false) {
       task.kind === "evento" && task.eventId
         ? {
             title: `Excluir o acompanhamento de “${task.title}”?`,
-            description: "Todas as marcas vão junto. O evento continua em Eventos.",
+            description: "Todas as marcas vão junto. O evento, com os comentários, continua em Eventos.",
             confirmLabel: "Excluir acompanhamento",
             destructive: true,
           }
         : {
             title: `Excluir a ação “${task.title}”?`,
-            description: "Todo o acompanhamento (marcas, datas e observações) vai junto.",
+            description: "Todo o acompanhamento (marcas, datas e observações) e os comentários vão junto.",
             confirmLabel: "Excluir ação",
             destructive: true,
           },
@@ -246,6 +248,7 @@ export function TaskRowView({
   onDelete,
   showPlan = false,
   showOpen = true,
+  showComments = showOpen,
   compactClosed = false,
   userId,
   canReview,
@@ -260,6 +263,8 @@ export function TaskRowView({
   showPlan?: boolean;
   /** "Abrir a ação" no menu (não na própria página da ação). */
   showOpen?: boolean;
+  /** Marca de comentários e "Comentários…" no menu; não onde a conversa já está embaixo. */
+  showComments?: boolean;
   /** Nas listas, a cancelada é uma linha só; por inteiro, fica na janela e na página dela. */
   compactClosed?: boolean;
   userId?: string;
@@ -280,6 +285,7 @@ export function TaskRowView({
         [
           card.canEdit && onEdit && { label: followsEvent ? "Editar evento…" : "Editar…", onSelect: onEdit },
           showOpen && { label: "Abrir a ação", href: `/acoes/${task.id}` },
+          showComments && { label: "Comentários…", href: `/acoes/${task.id}#comentarios` },
         ],
         moves.items,
         [
@@ -292,6 +298,11 @@ export function TaskRowView({
         ],
       ]}
     />
+  );
+  const comments = showComments && Boolean(task.comments) && (
+    <Link href={`/acoes/${task.id}#comentarios`} className={COMMENT_MARK_BUTTON}>
+      <CommentMark count={task.comments} />
+    </Link>
   );
   const date = (
     <span
@@ -330,7 +341,12 @@ export function TaskRowView({
             </span>
           )}
         </div>
-        {menu && <span className="-mr-1.5 shrink-0">{menu}</span>}
+        {(comments || menu) && (
+          <span className="-mr-1.5 flex shrink-0 items-center">
+            {comments}
+            {menu}
+          </span>
+        )}
         {moves.dialog}
       </article>
     );
@@ -366,7 +382,12 @@ export function TaskRowView({
             </div>
             {single && <div className="ml-auto shrink-0">{grid}</div>}
           </div>
-          {menu && <span className={cn(line, "-mr-1.5 shrink-0 @3xl:hidden")}>{menu}</span>}
+          {(comments || menu) && (
+            <span className={cn(line, "-mr-1.5 shrink-0 @3xl:hidden")}>
+              {comments}
+              {menu}
+            </span>
+          )}
         </div>
         {/* embaixo da linha do título, na largura toda da ação (também sob a caixa única) */}
         <div className="pl-6">
@@ -404,7 +425,10 @@ export function TaskRowView({
         <div className={cn(line, "justify-center")}>{origin}</div>
       </div>
       <div className="hidden py-2.5 @3xl:block">
-        <div className={cn(line, "justify-center")}>{menu}</div>
+        <div className={cn(line, "justify-end pr-2")}>
+          {comments}
+          {menu}
+        </div>
       </div>
       {!single && <div className="@3xl:col-span-4">{grid}</div>}
       {moves.dialog}

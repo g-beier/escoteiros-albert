@@ -48,6 +48,7 @@ import {
   tasksCsv,
   taskAreasCsv,
   taskBookingsCsv,
+  taskCommentsCsv,
   taskChecksCsv,
   taskOrganizersCsv,
   taskPlanCsv,
@@ -347,6 +348,11 @@ export async function tasksState(db: Db, groupId: string): Promise<StateTasks> {
           'startsAt', to_char(starts_at, 'HH24:MI'), 'endsAt', to_char(ends_at, 'HH24:MI'), 'eventId', event_id, 'sectionId', section_id,
           'areaId', area_id, 'status', status, 'notes', notes) order by booked_on, starts_at nulls first, id)
           from public.task_space_bookings where group_id = ${groupId}), '[]'),
+        'comments', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'taskId', task_id, 'eventId', event_id, 'parentId', parent_id,
+          'associateId', author_associate_id, 'body', body,
+          'createdAt', to_char(created_at at time zone 'America/Sao_Paulo', 'YYYY-MM-DD"T"HH24:MI:SS'),
+          'editedAt', to_char(edited_at at time zone 'America/Sao_Paulo', 'YYYY-MM-DD"T"HH24:MI:SS')) order by created_at, id)
+          from public.task_comments where group_id = ${groupId}), '[]'),
         'checks', coalesce((select jsonb_agg(jsonb_build_object('taskId', task_id, 'period', period, 'stageId', stage_id,
           'sectionId', section_id, 'associateId', associate_id, 'value', value, 'doneOn', done_on, 'note', note)
           order by task_id, period nulls first, stage_id, section_id nulls first, associate_id)
@@ -790,6 +796,8 @@ const EXPORTERS: Record<ExportableKind, Exporter> = {
     ),
   "acoes-reservas": async (source) =>
     taskBookingsCsv(await source.extra(), await source.tasks(), (await source.state()).sections),
+  "acoes-comentarios": async (source) =>
+    taskCommentsCsv(await source.extra(), await source.tasks(), (await source.state()).people),
 };
 
 /** As mesmas de `can_import_tasks`: a planilha cria e muda ações, eventos, plano, áreas e órgãos, já revisados. */

@@ -394,7 +394,7 @@ export function ImportBatch({
       <SectionCard>
         <SectionHeader
           title="Modelos e dados atuais"
-          description="O formato de cada arquivo está no contrato: entregue-o junto com a planilha a quem (ou à IA que) for converter. Os dados atuais vêm no mesmo formato, com o id: corrija numa planilha e reimporte. “Exportar tudo” baixa um ZIP com todos os arquivos dos módulos que você vê; enviado aqui, recria os dados (num banco novo, com os mesmos ids)."
+          description="O formato de cada arquivo está no contrato: entregue-o junto com a planilha a quem (ou à IA que) for converter. Os dados atuais vêm no mesmo formato, com o id: corrija numa planilha e reimporte. “Exportar tudo” baixa um ZIP com todos os arquivos dos módulos que você vê; enviado aqui, recria os dados (num banco novo, com os mesmos ids). O ZIP traz dados pessoais, e os comentários das Ações são texto livre, que pode citar jovens: guarde-o com cuidado."
         >
           <a
             href="/importar/exportar"

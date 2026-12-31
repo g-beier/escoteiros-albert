@@ -12,8 +12,10 @@ import * as catalog from "@/lib/server/tasks/catalog";
 import * as events from "@/lib/server/tasks/events";
 import * as tasks from "@/lib/server/tasks/tasks";
 import { trackingCards, type TrackingCard, type TrackingTarget } from "@/lib/server/tasks/card";
+import * as comments from "@/lib/server/tasks/comments";
 import { eventOutcomeOrError, permissionOrError, tasksReaderOrError } from "@/lib/server/session";
 import { describeCheck, normalizeCheck, parseCheckBase, replayDecision } from "@/lib/tasks/checks";
+import type { CommentTarget } from "@/lib/tasks/comments";
 import { weekday } from "@/lib/tasks/dates";
 import { originNameIssue } from "@/lib/tasks/labels";
 import {
@@ -852,10 +854,67 @@ export async function loadTrackingCards(target: TrackingTarget): Promise<{ cards
   if ("error" in member) return { error: member.error };
   try {
     const cards = await trackingCards(member, target);
-    if (cards.length) return { cards };
-    return { error: "taskId" in target ? "Ação não encontrada." : "Este evento não tem ações." };
+    // evento sem ações: a janela abre só com a conversa dele
+    if (cards.length || "eventId" in target) return { cards };
+    return { error: "Ação não encontrada." };
   } catch (error) {
     console.error("cartões de acompanhamento", error);
     return { error: "Não foi possível abrir o acompanhamento. Tente de novo." };
   }
+}
+
+// Comentários ----------------------------------------------------------------------------------------------------------
+
+function commentTarget(target: CommentTarget): CommentTarget {
+  const id = target && ("taskId" in target ? target.taskId : target.eventId);
+  if (typeof id !== "string" || !UUID.test(id)) throw new InputError("Ação inválida.");
+  return "taskId" in target ? { taskId: id } : { eventId: id };
+}
+
+/** A conversa da ação ou do evento; abrir marca os avisos dela como lidos. */
+export async function loadConversation(
+  target: CommentTarget,
+): Promise<{ conversation?: comments.Conversation; error?: string }> {
+  const member = await tasksReaderOrError();
+  if ("error" in member) return { error: member.error };
+  try {
+    const conversation = await comments.conversation(member, commentTarget(target));
+    return conversation ? { conversation } : { error: "Conversa não encontrada." };
+  } catch (error) {
+    console.error("comentários", error);
+    return { error: "Não foi possível abrir os comentários. Tente de novo." };
+  }
+}
+
+/** Comenta, responde (`parentId`) ou, com `id`, muda o próprio comentário. O texto já vem com as menções por id. */
+export async function saveComment(input: {
+  target: CommentTarget;
+  parentId?: string | null;
+  id?: string | null;
+  body: string;
+}): Promise<ActionResult> {
+  return runAction(tasksReaderOrError, async (member) => {
+    const body = typeof input?.body === "string" ? input.body.trim() : "";
+    if (!body) throw new InputError("Escreva o comentário.", "body");
+    for (const id of [input.id, input.parentId])
+      if (id != null && !UUID.test(id)) throw new InputError("Comentário inválido.");
+    if (input.id) await comments.edit(member, input.id, body);
+    else await comments.add(member, commentTarget(input.target), input.parentId ?? null, body);
+    revalidate();
+  });
+}
+
+export async function deleteComment(id: string): Promise<ActionResult> {
+  return runAction(tasksReaderOrError, async (member) => {
+    if (!UUID.test(id)) throw new InputError("Comentário inválido.");
+    await comments.remove(member, id);
+    revalidate();
+  });
+}
+
+/** "Marcar todos como lidos", no sininho. */
+export async function readAllNotices(): Promise<ActionResult> {
+  return runAction(tasksReaderOrError, async (member) => {
+    await comments.readAll(member);
+  });
 }

@@ -80,6 +80,7 @@ type Raw = {
   outcome_note: string | null;
   outcome_on: string | null;
   event_outcome: EventOutcome | null;
+  comments: number;
 };
 
 const toOrigin = (o: Raw["origins"][number]): TaskOrigin =>
@@ -141,6 +142,7 @@ const toTask = (r: Raw): TaskRow => ({
   outcomeNote: r.outcome_note,
   outcomeOn: r.outcome_on,
   eventOutcome: r.event_outcome,
+  comments: Number(r.comments),
 });
 
 /** Ações de um plano (ou de todos os planos do grupo), na ordem do cadastro. Busca: todas as palavras. */
@@ -162,7 +164,7 @@ export async function list(
       event_ends_on, event_registration_until, event_organizer_id, starts_on, due_on, date_text, months, remind_days,
       notes, position, created_by, responsibles, origins, section_ids, unit, group_line, stages, due_kind, people, mine,
       pending_fields, event_pending_fields, event_alternatives, event_parts, review_status, event_date_label,
-      event_color, color, outcome, outcome_note, outcome_on, event_outcome
+      event_color, color, outcome, outcome_note, outcome_on, event_outcome, comments
     from public.task_rows
     ${where(sql, [
       sql`group_id = ${groupId}`,

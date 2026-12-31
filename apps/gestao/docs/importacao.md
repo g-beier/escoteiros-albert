@@ -1176,6 +1176,37 @@ espaço;data;início;fim;evento id;evento;seção;área;situação;observação
 Salão;20/03/2027;14:00;17:30;;;Alcateia Seeonee;;confirmado;
 ```
 
+### `acoes-comentarios.csv`: Ações: comentários de ações e eventos
+
+- **Uma linha por:** comentário ou resposta.
+- **Identificação:** `id` do comentário.
+- **Reimportar:** Cria os comentários que faltam; um que já existe nunca muda. Não avisa ninguém.
+- Texto livre: pode citar jovens. Trate o arquivo como dado pessoal.
+- O autor sem associado ligado ao acesso, ou fora do cadastro, vai vazio e aparece “Sem nome”.
+- O que cada pessoa já leu (sininho) não vai: é de cada usuário.
+
+| Coluna | Obrigatória | Valores | O que é | Exemplo |
+|---|---|---|---|---|
+| `id` | sim | id do app | Id do comentário (vem da exportação). | 0b8f2a52-6f0d-4d0e-9c55-1f1d9d1b0c11 |
+| `ação id` (ou `acao_id`) | se sem evento id | id do app | Id da ação comentada (a que acompanha um evento usa o evento). | 5c2f7b8e-3c4e-4a7e-8a53-2f7d5a1e9b22 |
+| `evento id` (ou `evento_id`) | se sem ação id | id do app | Id do evento comentado. |  |
+| `ação ou evento` |  | texto (até 200) | Nome da ação ou do evento (só para conferir). | Reunião de pais |
+| `resposta a` |  | id do app | Id do comentário respondido. Vazio = começa uma conversa. |  |
+| `autor id` (ou `autor_id`) |  | id do app | Id do associado no app (vem da exportação). Com ele, o nome não precisa bater. |  |
+| `autor` (ou `nome do autor`) |  | texto (até 120) | Nome do associado, como em pessoas.csv. | Bruno Lima |
+| `nascimento do autor` |  | data dd/mm/aaaa | Desempata nomes iguais. | 02/09/2012 |
+| `data` | sim | texto (até 19) | Dia e hora do comentário (dd/mm/aaaa hh:mm:ss), no horário de Brasília. | 15/03/2027 20:14:05 |
+| `editado em` |  | texto (até 19) | Dia e hora da última mudança do texto. Vazio = nunca editado. |  |
+| `apagado` |  | sim/não | sim = apagado que ficou por causa das respostas (sem texto nem autor). Padrão: não. |  |
+| `texto` | se se não apagado | texto (até 4000) | O comentário. Menção = @[id do associado]. | Falta confirmar o salão. |
+
+Exemplo:
+
+```csv
+id;ação id;evento id;ação ou evento;resposta a;autor id;autor;nascimento do autor;data;editado em;apagado;texto
+0b8f2a52-6f0d-4d0e-9c55-1f1d9d1b0c11;5c2f7b8e-3c4e-4a7e-8a53-2f7d5a1e9b22;;Reunião de pais;;;Bruno Lima;;15/03/2027 20:14:05;;;Falta confirmar o salão.
+```
+
 ### `frequencia-previsao.csv`: Previsão de presença dos adultos
 
 - **Uma linha por:** resposta de um adulto num lançamento, ou só a ligação do lançamento com um evento (sem pessoa).

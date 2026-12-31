@@ -319,6 +319,18 @@ export type StateTasksExtra = {
     alerts: string[];
   }[];
   spaces: { id: string; name: string; needsRequest: boolean; requestUrl: string | null }[];
+  comments?: {
+    id: string;
+    taskId: string | null;
+    eventId: string | null;
+    parentId: string | null;
+    associateId: string | null;
+    /** Nulo = apagado, mantido por causa das respostas. */
+    body: string | null;
+    /** `aaaa-mm-ddThh:mm:ss`, no horário de Brasília. */
+    createdAt: string;
+    editedAt: string | null;
+  }[];
   bookings: {
     id: string;
     /** Nulo = "Fora da sede". */

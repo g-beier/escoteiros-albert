@@ -90,7 +90,7 @@ export const PERMISSION_GROUPS: { title: string; items: Partial<Record<Permissio
   {
     title: "Ações",
     items: {
-      "acoes:ver": { label: "Ver as Ações", help: "Calendário, acompanhamento e relatórios." },
+      "acoes:ver": { label: "Ver as Ações", help: "Calendário, acompanhamento, relatórios e comentários." },
       "acoes:marcar-minhas": {
         label: "Marcar as próprias",
         help: "As ações e os eventos pelos quais a pessoa responde.",

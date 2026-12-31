@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { PageBody, PageHeader } from "@geas/ui";
 import { AttentionLink } from "@geas/ui/components/attention-link";
 import { IconAlertTriangle } from "@tabler/icons-react";
+import { ClearParams } from "@/components/shell/clear-params";
 import { SetupNeeded } from "@/components/shell/setup-needed";
 import { AppHeader } from "@/components/tasks/app-header";
 import { EventFilters } from "@/components/tasks/event-filters";
@@ -33,6 +34,7 @@ export default async function EventsPage({
     de?: string;
     ate?: string;
     definir?: string;
+    conversa?: string;
   }>;
 }) {
   const search = await searchParams;
@@ -174,7 +176,12 @@ export default async function EventsPage({
             }
           />,
         )}
-        <TrackingDialog context={context} userId={member.user.id}>
+        <TrackingDialog
+          context={context}
+          userId={member.user.id}
+          initialEventId={ctx.events.find((event) => event.id === search.conversa)?.id}
+        >
+          {search.conversa && <ClearParams names={["conversa"]} />}
           <EventsTable
             events={rows}
             context={context}

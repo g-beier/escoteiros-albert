@@ -76,6 +76,7 @@ export type FileKind =
   | "acoes"
   | "acoes-acompanhamento"
   | "acoes-reservas"
+  | "acoes-comentarios"
   | "frequencia-previsao"
   | "formacao"
   | "formacao-necessidades"
@@ -4393,6 +4394,125 @@ export const FILES: readonly FileSpec[] = [
       header: ["espaço", "data", "início", "fim", "evento id", "evento", "seção", "área", "situação", "observação"],
       rows: [["Salão", "20/03/2027", "14:00", "17:30", "", "", "Alcateia Seeonee", "", "confirmado", ""]],
     },
+  },
+  {
+    kind: "acoes-comentarios",
+    file: "acoes-comentarios.csv",
+    title: "Ações: comentários de ações e eventos",
+    module: "acoes",
+    row: "comentário ou resposta",
+    key: "`id` do comentário",
+    reimport: "Cria os comentários que faltam; um que já existe nunca muda. Não avisa ninguém.",
+    columns: [
+      {
+        key: "id",
+        header: "id",
+        type: { kind: "id" },
+        required: "sempre",
+        help: "Id do comentário (vem da exportação).",
+        example: "0b8f2a52-6f0d-4d0e-9c55-1f1d9d1b0c11",
+      },
+      {
+        key: "taskId",
+        header: "ação id",
+        aliases: ["acao_id"],
+        type: { kind: "id" },
+        required: "sem evento id",
+        help: "Id da ação comentada (a que acompanha um evento usa o evento).",
+        example: "5c2f7b8e-3c4e-4a7e-8a53-2f7d5a1e9b22",
+      },
+      {
+        key: "eventId",
+        header: "evento id",
+        aliases: ["evento_id"],
+        type: { kind: "id" },
+        required: "sem ação id",
+        help: "Id do evento comentado.",
+        example: "",
+      },
+      {
+        key: "title",
+        header: "ação ou evento",
+        type: text(200),
+        help: "Nome da ação ou do evento (só para conferir).",
+        example: "Reunião de pais",
+      },
+      {
+        key: "parentId",
+        header: "resposta a",
+        type: { kind: "id" },
+        help: "Id do comentário respondido. Vazio = começa uma conversa.",
+        example: "",
+      },
+      ...personColumns("autor", ""),
+      {
+        key: "createdAt",
+        header: "data",
+        type: text(19, 10),
+        required: "sempre",
+        help: "Dia e hora do comentário (dd/mm/aaaa hh:mm:ss), no horário de Brasília.",
+        example: "15/03/2027 20:14:05",
+      },
+      {
+        key: "editedAt",
+        header: "editado em",
+        type: text(19, 10),
+        help: "Dia e hora da última mudança do texto. Vazio = nunca editado.",
+        example: "",
+      },
+      {
+        key: "deleted",
+        header: "apagado",
+        type: { kind: "sim_nao" },
+        help: "sim = apagado que ficou por causa das respostas (sem texto nem autor). Padrão: não.",
+        example: "",
+      },
+      {
+        key: "body",
+        header: "texto",
+        type: text(4000, 1),
+        required: "se não apagado",
+        help: "O comentário. Menção = @[id do associado].",
+        example: "Falta confirmar o salão.",
+      },
+    ],
+    example: {
+      header: [
+        "id",
+        "ação id",
+        "evento id",
+        "ação ou evento",
+        "resposta a",
+        "autor id",
+        "autor",
+        "nascimento do autor",
+        "data",
+        "editado em",
+        "apagado",
+        "texto",
+      ],
+      rows: [
+        [
+          "0b8f2a52-6f0d-4d0e-9c55-1f1d9d1b0c11",
+          "5c2f7b8e-3c4e-4a7e-8a53-2f7d5a1e9b22",
+          "",
+          "Reunião de pais",
+          "",
+          "",
+          "Bruno Lima",
+          "",
+          "15/03/2027 20:14:05",
+          "",
+          "",
+          "Falta confirmar o salão.",
+        ],
+      ],
+    },
+    notes: [
+      "Texto livre: pode citar jovens. Trate o arquivo como dado pessoal.",
+      "O autor sem associado ligado ao acesso, ou fora do cadastro, vai vazio e aparece “Sem nome”.",
+      "O que cada pessoa já leu (sininho) não vai: é de cada usuário.",
+    ],
   },
   {
     kind: "frequencia-previsao",

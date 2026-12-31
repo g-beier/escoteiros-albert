@@ -126,6 +126,76 @@
     white-space: nowrap;
   }
 }
+/* Sininho: painel preso ao botão; no celular, quase a largura da tela (o botão não fica na ponta). */
+.geas-notices {
+  position: relative;
+}
+.geas-notices__button {
+  position: relative;
+  display: grid;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+.geas-notices__button:hover,
+.geas-notices__button[aria-expanded="true"] {
+  background: var(--muted);
+}
+.geas-notices__count {
+  position: absolute;
+  top: 0;
+  right: 0;
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font: 700 11px/16px var(--geas-font);
+  text-align: center;
+}
+.geas-notices__content {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 60;
+  width: 380px;
+  max-height: min(560px, calc(100dvh - 80px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 10px 28px rgb(42 42 45 / 0.14);
+}
+@media (pointer: coarse), (max-width: 1023px) {
+  .geas-notices__button {
+    width: 44px;
+    height: 44px;
+  }
+  .geas-notices__count {
+    top: 3px;
+    right: 2px;
+  }
+}
+@media (max-width: 1023px) {
+  .geas-notices {
+    position: static;
+  }
+  .geas-notices__content {
+    top: calc(100% + 4px);
+    right: 8px;
+    left: 8px;
+    width: auto;
+    max-width: 480px;
+    margin-left: auto;
+  }
+}
 .geas-user-menu {
   position: relative;
 }
@@ -739,5 +809,18 @@
     width: 100%;
     animation: none;
     opacity: 0.7;
+  }
+}
+
+/* Aparelhos de 320px: os quatro botões do cabeçalho cedem 4px cada, e o nome do módulo cabe inteiro. */
+@media (max-width: 359px) {
+  .geas-header__bar .geas-header__search,
+  .geas-header__bar .geas-header__quick,
+  .geas-header__bar .geas-notices__button,
+  .geas-header__bar .geas-menu__button {
+    width: 38px;
+  }
+  .geas-header__bar .geas-header__title {
+    font-size: 15px;
   }
 }

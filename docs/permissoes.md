@@ -137,7 +137,7 @@ O CPF do extrato, na página do lançamento, aparece só para quem concilia ou e
 
 | Permissão                       | Permite                                                                   | Exige                 | Hoje           |
 | ------------------------------- | ------------------------------------------------------------------------- | --------------------- | -------------- |
-| `acoes:ver`                     | Calendário, acompanhamento e relatórios                                   |                       | Consulta       |
+| `acoes:ver`                     | Calendário, acompanhamento e relatórios; comentar                         |                       | Consulta       |
 | `acoes:marcar-minhas`           | Marcar as ações pelas quais responde                                      | `acoes:ver`           | Colaborador    |
 | `acoes:marcar-todas`            | Marcar as de qualquer responsável e o resultado de eventos                | `acoes:marcar-minhas` | Editor         |
 | `acoes:criar`                   | Ano em rascunho: criar ações e eventos e mudar os seus                    | `acoes:ver`           | Colaborador    |

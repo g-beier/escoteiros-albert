@@ -46,6 +46,15 @@ Replaces the Doc 04 spreadsheet. Model, vocabulary and screens: `apps/gestao/doc
 - Tasks, events and marks written by someone without `acoes:revisar-acoes`, and every mark sent by the offline queue, are `para_revisar`.
 - A mark with a future date is `planned`: `isDone` ignores it and the day after asks whether it happened. NÃO and `-----` refuse future dates. The group's own past events ask Realizado/Cancelado.
 
+## Comments and notices (`lib/tasks/comments.ts`)
+
+- One conversation per action or event; the action of an event has none of its own (`task_comment_add` redirects to the event, `task_comment_counts` counts there). Duplicating an event never copies it, and it is not part of the plan's versions nor of Alterações.
+- Body stores mentions as `@[associate id]`, never the name, so leaving the registry removes it; the audit log keeps only the title, never the text (deleting is really deleting). No e-mail or push (decided).
+- Writing needs only `acoes:ver`, in `rascunho` and `aprovado`; no permission of its own. Authors edit, authors and the coordination delete; nobody edits someone else's text.
+- Notices are written in the same transaction as the comment, one per person with the most direct reason (mention > reply > mine); imports write none. The bell asks `/menu/avisos` after the page opens, never in the page render; opening a conversation marks its notices as read.
+- The comment count (`CommentMark`) sits beside the ⋯, in a fixed place, never after the title: titles wrap to several lines (refused).
+- `Conversation` loads itself (Server Action), in the tracking dialog and on the action page. Drafts survive closing the dialog, which has no "Descartar?".
+
 ## Screens
 
 - `TaskCardView` + `CheckGrid` are shared by month, list, detail and calendar dialog (fetched on click by `loadTrackingCards`: one action, or every action of an event when opened from the event, in Calendário and Eventos alike). Marks autosave with debounce, no success toast.

@@ -2,7 +2,7 @@
 title: Como montar o Plano de Grupo
 summary: Criar o plano do ano, registrar o diagnóstico, escrever as metas, ligar as ações e acompanhar o que mudou.
 module: acoes
-order: 8
+order: 9
 ---
 
 O Plano de Grupo fica em [**Ações › Plano de Grupo**](/acoes/plano-de-grupo) e corresponde ao Documento 2. Cada plano é de um ano: as ações são daquele ano, e as metas costumam vencer no fim do terceiro. Quem vê as Ações vê o plano. Para montar, é preciso a permissão **Planejar o ano**.

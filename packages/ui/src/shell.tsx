@@ -35,6 +35,7 @@ export function AppHeader({
   navigation = [],
   settings,
   quick,
+  notices,
   account,
 }: {
   /** Nome do módulo, à vista só no celular. */
@@ -46,6 +47,8 @@ export function AppHeader({
   settings?: AppNavItem;
   /** Registro rápido (para quem registra em algum módulo). */
   quick?: AppNavItem;
+  /** Sininho, ao lado da conta (no celular, do Menu). */
+  notices?: ReactNode;
   account?: ReactNode;
 }) {
   const hasNav = navigation.length > 0 || settings !== undefined;
@@ -71,6 +74,7 @@ export function AppHeader({
               <span>{quick.label}</span>
             </Link>
           )}
+          {notices}
           {account}
         </div>
       </div>

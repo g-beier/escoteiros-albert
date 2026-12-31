@@ -14,6 +14,7 @@ import { MonthBoard } from "@/components/tasks/month-board";
 import { NewTaskButton } from "@/components/tasks/new-task-button";
 import { NoPlan } from "@/components/tasks/no-plan";
 import { TaskFilters } from "@/components/tasks/task-filters";
+import { COMMENT_MARK_BUTTON, CommentMark } from "@/components/tasks/comment-mark";
 import { TrackingButton, TrackingDialog } from "@/components/tasks/tracking-dialog";
 import { PlanSelect } from "@/components/tasks/plan-select";
 import { ReviewNotices } from "@/components/tasks/review-notices";
@@ -290,6 +291,9 @@ export default async function TasksListPage({
                           <TableHead className="w-36">Data</TableHead>
                           <TableHead className="w-32">Origem</TableHead>
                           <TableHead className="w-32">Situação</TableHead>
+                          <TableHead className="w-14">
+                            <span className="sr-only">Comentários</span>
+                          </TableHead>
                           <TableHead className="w-10">
                             <span className="sr-only">Opções</span>
                           </TableHead>
@@ -347,6 +351,13 @@ export default async function TasksListPage({
                               <TableCell className="text-xs whitespace-normal">{originsLabel(t.origins)}</TableCell>
                               <TableCell>
                                 <Badge variant={STATE_BADGE[state]}>{TASK_STATE_LABELS[state]}</Badge>
+                              </TableCell>
+                              <TableCell className="px-0 text-right">
+                                {Boolean(t.comments) && (
+                                  <TrackingButton taskId={t.id} comments className={COMMENT_MARK_BUTTON}>
+                                    <CommentMark count={t.comments} />
+                                  </TrackingButton>
+                                )}
                               </TableCell>
                               <TableCell className="px-1 text-right">
                                 <RowActionsButton

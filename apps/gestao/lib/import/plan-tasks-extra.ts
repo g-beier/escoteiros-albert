@@ -6,7 +6,7 @@ import {
 } from "@/lib/import/contract";
 import type { ReadFile, Values } from "@/lib/import/read";
 import type { StateTasks, StateTasksExtra } from "@/lib/import/state";
-import { nameKey, parseChoice } from "@/lib/import/values";
+import { nameKey, parseChoice, parseDate } from "@/lib/import/values";
 import {
   citedPerson,
   emptyPlan,
@@ -570,5 +570,90 @@ export function planTaskBookings(file: ReadFile, ctx: PlanContext): PlannedFile 
         notes,
       });
   }
+  return plan;
+}
+
+// acoes-comentarios.csv ------------------------------------------------------------------------------------------
+
+/** `dd/mm/aaaa[ hh:mm[:ss]]` → `aaaa-mm-ddThh:mm:ss`. */
+function moment(text: string | undefined, column: string, errors: string[]): string | null {
+  if (!text) return null;
+  const [day = "", time = "00:00"] = text.trim().split(/\s+/);
+  const date = parseDate(day);
+  if (date.error !== undefined || !/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(time)) {
+    errors.push(`${column}: "${text}" inválida (dd/mm/aaaa hh:mm:ss)`);
+    return null;
+  }
+  return `${date.value}T${time.length === 5 ? `${time}:00` : time}`;
+}
+
+/** Cria os comentários que faltam, pelo id; um que já existe não muda. O que se responde vem antes da resposta. */
+export function planTaskComments(file: ReadFile, ctx: PlanContext): PlannedFile {
+  const plan = emptyPlan(file);
+  const known = tasksOrErrors(file, ctx, plan);
+  if (!known) return plan;
+  const inApp = new Map((known.extra.comments ?? []).map((comment) => [comment.id, comment]));
+  const seen = new Map<string, number>();
+  const inFile = new Map(file.rows.map((row) => [str(row.values, "id"), row.values]));
+  const roots: PlannedFile["payload"] = [];
+  const replies: PlannedFile["payload"] = [];
+  for (const row of file.rows) {
+    const v = row.values;
+    const errors = [...row.errors];
+    const id = str(v, "id") ?? "";
+    const taskId = str(v, "taskId");
+    const eventId = str(v, "eventId");
+    const deleted = v.deleted === true;
+    const body = str(v, "body");
+    const label = str(v, "title") ?? `linha ${row.line}`;
+    if (seen.has(id)) errors.push(`mesmo comentário da linha ${seen.get(id)}`);
+    const current = inApp.get(id);
+    if (current && !errors.length) {
+      seen.set(id, row.line);
+      plan.rows.push({ line: row.line, action: "igual", label, changes: [], errors: [], warnings: [] });
+      continue;
+    }
+    const task = taskId ? known.tasks.tasks.find((t) => t.id === taskId) : undefined;
+    const event = eventId ? known.tasks.events.find((e) => e.id === eventId) : undefined;
+    if (!taskId === !eventId) errors.push("informe a ação id ou o evento id (um só)");
+    else if (taskId && !task && !ctx.plannedTasks.some((t) => t.id === taskId))
+      errors.push("ação não encontrada (envie acoes.csv junto)");
+    else if (eventId && !event && !ctx.plannedTaskEvents.some((e) => e.id === eventId))
+      errors.push("evento não encontrado (envie acoes-eventos.csv junto)");
+    const year = (task ?? event)?.year;
+    if (isClosedYear(known.tasks, year)) errors.push(CLOSED(year!));
+    const parentId = str(v, "parentId");
+    if (parentId) {
+      const kept = inApp.get(parentId);
+      const sent = inFile.get(parentId);
+      const same = kept
+        ? !kept.parentId && kept.taskId === (taskId ?? null) && kept.eventId === (eventId ?? null)
+        : sent && !str(sent, "parentId") && str(sent, "taskId") === taskId && str(sent, "eventId") === eventId;
+      if (!same) errors.push("resposta a: não é um comentário inicial da mesma ação ou evento");
+    }
+    if (!deleted && !body) errors.push("escreva o texto (ou apagado = sim)");
+    const person = v.person !== undefined || v.personId !== undefined ? citedPerson(ctx, v, errors) : undefined;
+    const createdAt = moment(str(v, "createdAt"), "data", errors);
+    const editedAt = moment(str(v, "editedAt"), "editado em", errors);
+    if (errors.length) {
+      plan.rows.push(errorRow(row, label, errors));
+      continue;
+    }
+    seen.set(id, row.line);
+    plan.rows.push({ line: row.line, action: "nova", label, changes: [], errors: [], warnings: [] });
+    (parentId ? replies : roots).push({
+      line: row.line,
+      id,
+      taskId: taskId ?? null,
+      eventId: eventId ?? null,
+      parentId: parentId ?? null,
+      ...(person ? personPayload(person) : {}),
+      createdAt,
+      editedAt,
+      deleted,
+      body: deleted ? null : body,
+    });
+  }
+  plan.payload.push(...roots, ...replies);
   return plan;
 }

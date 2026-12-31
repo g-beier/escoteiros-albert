@@ -136,6 +136,8 @@ export type TimelineItem = {
   prepTaskId: string | null;
   /** Títulos das outras ações vinculadas ao evento, para o cartão; a janela de acompanhamento mostra todas. */
   linkedActions: string[];
+  /** Comentários do evento, para o cartão. */
+  comments: number;
   /** Datas alternativas do evento ("17 ou 24"), para o cartão. */
   alternatives: DateOption[];
   /** Colunas (inclusive): início da preparação (ou do evento), início do evento e fim da peça (partes e alternativas). */
@@ -327,6 +329,7 @@ export function timelineRows(input: {
       link: e.link,
       prepTaskId: prep?.id ?? null,
       linkedActions: linked.get(e.id) ?? [],
+      comments: e.comments ?? 0,
       from: first,
       start,
       end,

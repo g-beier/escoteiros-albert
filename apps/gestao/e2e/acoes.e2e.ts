@@ -610,7 +610,7 @@ test("quem só consulta as Ações não cadastra nem marca", async ({ browser })
   // as células só mostram a marca, sem botão para marcar; o ⋯ só leva à página da ação
   await expect(card.getByRole("button")).toHaveCount(1);
   await card.getByRole("button", { name: /^Mais ações/ }).click();
-  await expect(page.getByRole("menuitem")).toHaveText(["Abrir a ação"]);
+  await expect(page.getByRole("menuitem")).toHaveText(["Abrir a ação", "Comentários…"]);
   // o Calendário não oferece o menu do sábado (supersábado, seção de serviço)
   await page.goto(`/acoes/calendario?ano=${year}`);
   await expect(page.getByRole("region", { name: "Calendário" })).toBeVisible();

@@ -25,6 +25,7 @@ import type { TaskFormContext } from "@/components/tasks/task-dialog";
 import { TrackingButton } from "@/components/tasks/tracking-dialog";
 import { dayMonth, fromToday, longDates, longDay } from "@/lib/tasks/dates";
 import { holidaySaturdays } from "@/lib/tasks/holidays";
+import { commentsLabel } from "@/lib/tasks/comments";
 import { eventDatesLabel, joinPt } from "@/lib/tasks/labels";
 import { PART_MODE_LABELS, pendingLabel, personShortName, type EventRow, type TaskRow } from "@/lib/tasks/model";
 import type { TimelineItem } from "@/lib/tasks/timeline";
@@ -370,6 +371,15 @@ function CardBody({
             {actions > 1 ? `Acompanhar ${actions} ações` : "Acompanhar ação"}
           </TrackingButton>
         )}
+        <TrackingButton
+          eventId={item.eventId}
+          comments
+          returnFocus={returnFocus}
+          onOpen={close}
+          className={buttonVariants({ variant: "outline" })}
+        >
+          {item.comments ? commentsLabel(item.comments) : "Comentar"}
+        </TrackingButton>
         {onEdit && (
           <Button
             variant="outline"

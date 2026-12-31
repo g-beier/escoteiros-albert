@@ -16,7 +16,9 @@ Para o extrato do banco, siga [importar e conciliar o extrato do mês](../financ
 
 Os arquivos têm dados pessoais, inclusive de jovens. Guarde-os em lugar protegido, não envie por grupos de mensagem e apague-os depois de usar.
 
-O ZIP não traz usuários, extratos e conciliação, recibos, anexos nem histórico de alterações.
+O ZIP não traz usuários, extratos e conciliação, recibos, anexos nem histórico de alterações. Os comentários das Ações vão, mas não o que cada pessoa já leu.
+
+O ZIP tem dados pessoais. Os comentários são texto livre e podem citar jovens: guarde o arquivo com cuidado e não o encaminhe.
 
 ## Preparar a planilha
 

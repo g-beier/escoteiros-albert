@@ -116,7 +116,7 @@ Padronizar uma coluna inteira pede as duas últimas.
 
 | Permissão                              | O que permite                                                                                            | Precisa de         |
 | -------------------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------ |
-| **Ver as Ações**                       | Ver o calendário, o acompanhamento e os relatórios.                                                      |                    |
+| **Ver as Ações**                       | Ver o calendário, o acompanhamento e os relatórios, e comentar.                                          |                    |
 | **Marcar as próprias**                 | Marcar o andamento das ações e dos eventos pelos quais a pessoa responde.                                | Ver as Ações       |
 | **Marcar todas**                       | Marcar as de qualquer responsável e dizer se um evento aconteceu.                                        | Marcar as próprias |
 | **Criar**                              | Com o ano em rascunho, criar ações e eventos e mudar os que criou ou pelos quais responde.               | Ver as Ações       |

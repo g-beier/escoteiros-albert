@@ -47,6 +47,10 @@ export const COVERAGE: Record<string, Coverage> = {
   "auth.users": { status: "fora", reason: USERS },
   "auth.sessions": { status: "fora", reason: USERS },
   "public.memberships": { status: "fora", reason: USERS },
+  "public.task_comment_notices": {
+    status: "fora",
+    reason: "Lido e não lido do sininho, de cada usuário (usuários ficam de fora).",
+  },
   "public.task_alert_prefs": { status: "fora", reason: "Preferência de cada usuário (usuários ficam de fora)." },
   "public.groups": { status: "fora", reason: "O grupo é criado no banco novo (bootstrap); os dados entram nele." },
   "public.planning_indicators": { status: "fora", reason: "Catálogo global, vem do schema." },
@@ -208,6 +212,11 @@ export const COVERAGE: Record<string, Coverage> = {
     note: "Repete o plano da meta (chave composta); o plano ganha id novo.",
   },
   "public.task_space_bookings": { status: "exportado" },
+  "public.task_comments": {
+    status: "exportado",
+    ignore: ["author_id"],
+    note: "O autor volta pelo associado; o usuário, não (usuários ficam de fora).",
+  },
 };
 
 /** Tabelas sem `group_id`: como achar as linhas do grupo (coluna → tabela que tem o grupo). */

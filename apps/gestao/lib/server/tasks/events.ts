@@ -46,6 +46,7 @@ type Raw = {
   outcome: EventOutcome | null;
   color: string | null;
   holiday: boolean;
+  comments: number;
 };
 
 export type PartRow = { mode: string; starts_on: string; ends_on: string | null; location: string };
@@ -85,6 +86,7 @@ const toEvent = (e: Raw): EventRow => ({
   outcome: e.outcome,
   color: isFillColor(e.color) ? e.color : null,
   holiday: e.holiday,
+  comments: Number(e.comments),
 });
 
 export async function list(

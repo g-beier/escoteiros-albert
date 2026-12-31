@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   taskAreasCsv,
   taskBookingsCsv,
+  taskCommentsCsv,
   taskChecksCsv,
   taskEventsCsv,
   taskOrganizersCsv,
@@ -17,6 +18,8 @@ import { EMPTY_STATE, type ImportState, type StateTasks, type StateTasksExtra } 
 // contra um banco novo cria tudo com os ids do arquivo e sem erros.
 
 const options = { filhotes: false, today: "2026-12-01" };
+const COMMENT = "00000000-0000-4000-8000-0000000000c1";
+const REPLY = "00000000-0000-4000-8000-0000000000c2";
 const ADULT = "00000000-0000-4000-8000-0000000000a1";
 const EVENT = "00000000-0000-4000-8000-0000000000e1";
 const TASK = "00000000-0000-4000-8000-0000000000f1";
@@ -94,6 +97,29 @@ const extra: StateTasksExtra = {
       areaId: "a1",
       status: "confirmado",
       notes: null,
+    },
+  ],
+  comments: [
+    // a resposta vem antes no estado: no arquivo, ela sai depois do que responde
+    {
+      id: REPLY,
+      taskId: TASK,
+      eventId: null,
+      parentId: COMMENT,
+      associateId: ADULT,
+      body: `@[${ADULT}] linha 1\nlinha 2; "aspas"`,
+      createdAt: "2027-03-02T21:30:05",
+      editedAt: "2027-03-03T08:00:00",
+    },
+    {
+      id: COMMENT,
+      taskId: TASK,
+      eventId: null,
+      parentId: null,
+      associateId: null,
+      body: null,
+      createdAt: "2027-03-01T10:00:00",
+      editedAt: null,
     },
   ],
   checks: [
@@ -208,6 +234,7 @@ function files() {
     "acoes.csv": tasksCsv(tasks, sections),
     "acoes-acompanhamento.csv": taskChecksCsv(extra, tasks, sections, people),
     "acoes-reservas.csv": taskBookingsCsv(extra, tasks, sections),
+    "acoes-comentarios.csv": taskCommentsCsv(extra, tasks, people),
   };
 }
 
@@ -298,6 +325,17 @@ describe("exportar e reimportar as Ações inteiras", () => {
     expect(byName["acoes-reservas.csv"]!.payload.slice(1).map((row) => row.space)).toEqual([
       "Fora da sede",
       "Fora da sede",
+    ]);
+    expect(byName["acoes-comentarios.csv"]!.payload).toEqual([
+      expect.objectContaining({ id: COMMENT, deleted: true, body: null, createdAt: "2027-03-01T10:00:00" }),
+      expect.objectContaining({
+        id: REPLY,
+        taskId: TASK,
+        parentId: COMMENT,
+        body: `@[${ADULT}] linha 1\nlinha 2; "aspas"`,
+        createdAt: "2027-03-02T21:30:05",
+        editedAt: "2027-03-03T08:00:00",
+      }),
     ]);
   });
 

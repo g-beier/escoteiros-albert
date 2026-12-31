@@ -58,6 +58,7 @@ As cópias levam o órgão, o horário, o local, as seções e o acompanhamento,
 No **⋯** do evento, em Eventos:
 
 - **Ver ações** abre o acompanhamento e as ações vinculadas ao evento.
+- **Comentários…** abre a [conversa do evento](comentar-e-receber-avisos.md).
 - **Editar evento…** muda os dados e o acompanhamento.
 - **Excluir acompanhamento…** apaga as marcas e mantém o evento.
 - **Excluir evento…** tira o evento do Calendário.

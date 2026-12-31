@@ -7,7 +7,7 @@
 - [x] **Etapa 1:** ano único, trava após a aprovação e comparação de todas as ações
 - [x] **Etapa 2:** origens, indicadores à vista e cancelar
 - [x] **Etapa 3:** duplicar evento
-- [ ] **Etapa 4:** comentários e sininho
+- [x] **Etapa 4:** comentários e sininho
 - [ ] **Etapa 5:** balanço e montagem do ano seguinte (antes do Indaba de novembro de 2027)
 
 Cada etapa inclui a exportação e a importação dos seus dados e a revisão das permissões. A ordem começa pela base, porque

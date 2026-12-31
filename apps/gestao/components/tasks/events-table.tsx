@@ -13,7 +13,8 @@ import { NewDialog } from "@/components/tasks/new-task-button";
 import { useDeleteTask } from "@/components/tasks/task-card";
 import { useEventCancel } from "@/components/tasks/task-moves";
 import { EventDialog } from "@/components/tasks/event-dialog";
-import { useOpenTracking } from "@/components/tasks/tracking-dialog";
+import { COMMENT_MARK_BUTTON, CommentMark } from "@/components/tasks/comment-mark";
+import { TrackingButton, useOpenTracking } from "@/components/tasks/tracking-dialog";
 import { useFocusedEvent } from "@/components/tasks/focused-event";
 import type { TaskFormContext } from "@/components/tasks/task-dialog";
 import { daysBetween, shortRange } from "@/lib/tasks/dates";
@@ -105,6 +106,9 @@ export function EventsTable({
                 <TableHead className="w-44">Responsável</TableHead>
                 <TableHead className="w-36">Órgão</TableHead>
                 {showRegistration && <TableHead className="w-40">Inscrições até</TableHead>}
+                <TableHead className="w-14">
+                  <span className="sr-only">Comentários</span>
+                </TableHead>
                 <TableHead className="w-10">
                   <span className="sr-only">Opções</span>
                 </TableHead>
@@ -146,6 +150,10 @@ export function EventsTable({
                     (e.task || e.linkedActions.length > 0) && {
                       label: "Ver ações",
                       onSelect: () => openTracking({ eventId: e.id }),
+                    },
+                    {
+                      label: "Comentários…",
+                      onSelect: () => openTracking({ eventId: e.id }, null, true),
                     },
                     context.creates.some((kind) => kind !== "evento") && {
                       label: "Criar ação vinculada…",
@@ -314,6 +322,13 @@ export function EventsTable({
                         )}
                       </TableCell>
                     )}
+                    <TableCell className="px-0 text-right">
+                      {Boolean(e.comments) && (
+                        <TrackingButton eventId={e.id} comments className={COMMENT_MARK_BUTTON}>
+                          <CommentMark count={e.comments} />
+                        </TrackingButton>
+                      )}
+                    </TableCell>
                     <TableCell className="px-1 text-right">
                       <RowActionsButton groups={groups} label={`Mais ações de ${e.title}`} />
                     </TableCell>

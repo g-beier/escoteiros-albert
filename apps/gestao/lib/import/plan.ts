@@ -10,6 +10,7 @@ import {
 import {
   planTaskAreas,
   planTaskBookings,
+  planTaskComments,
   planTaskChecks,
   planTaskOrganizers,
   planTaskPlan,
@@ -2091,6 +2092,7 @@ const PLANNERS: Partial<Record<FileKind, Planner>> = {
   acoes: (file, ctx) => planTasks(file, tasksContext(ctx)),
   "acoes-acompanhamento": planTaskChecks,
   "acoes-reservas": planTaskBookings,
+  "acoes-comentarios": planTaskComments,
   "frequencia-previsao": planAttendanceForecast,
   formacao: planTraining,
   "formacao-necessidades": planTrainingNeeds,
