@@ -10,6 +10,8 @@ import { creatableKinds } from "@/lib/tasks/access";
 import { eventDatesLabel, responsiblesLabel, taskDateLabel } from "@/lib/tasks/labels";
 import { YEAR_RESULT_LABELS, carriedDate, carriedToReview, yearResult } from "@/lib/tasks/year-end";
 
+export const metadata = { title: "Trazer do ano anterior" };
+
 const capital = (text: string) => text[0]!.toUpperCase() + text.slice(1);
 
 /** Montar o ano com o que veio do anterior: ações contínuas, eventos e as ações que ficaram para trás. */

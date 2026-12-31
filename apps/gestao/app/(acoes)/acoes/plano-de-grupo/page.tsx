@@ -16,6 +16,8 @@ import { actionMonth, canEditPlan, chooseGroupPlan, tasksByIndicator } from "@/l
 import { responsiblesLabel, taskDateLabel, taskFill } from "@/lib/tasks/labels";
 import { indexChecks, taskState } from "@/lib/tasks/periods";
 
+export const metadata = { title: "Plano de Grupo" };
+
 const count = (total: number, one: string, many: string) => `${total} ${total === 1 ? one : many}`;
 
 /** O Plano de Grupo de um ano: por indicador, o diagnóstico, as metas (trienais) e as ações do ano. */

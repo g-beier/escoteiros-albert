@@ -7,6 +7,8 @@ import { todayISO } from "@/lib/associates/model";
 import { pageSession } from "@/lib/server/session";
 import * as groupPlan from "@/lib/server/tasks/group-plan";
 
+export const metadata = { title: "Novo Plano de Grupo" };
+
 /** Plano novo: o ano e os indicadores, começando pelos do plano anterior. */
 export default async function NewGroupPlanPage({ searchParams }: { searchParams: Promise<{ ano?: string }> }) {
   const [{ user, member }, search] = await Promise.all([pageSession(), searchParams]);

@@ -8,6 +8,8 @@ import { pageSession } from "@/lib/server/session";
 import * as groupPlan from "@/lib/server/tasks/group-plan";
 import { canEditPlan, chooseGroupPlan } from "@/lib/tasks/group-plan";
 
+export const metadata = { title: "Indicadores do plano" };
+
 /** Corrigir os indicadores de um plano que já existe. */
 export default async function PlanIndicatorsPage({ searchParams }: { searchParams: Promise<{ plano?: string }> }) {
   const [{ user, member }, search] = await Promise.all([pageSession(), searchParams]);

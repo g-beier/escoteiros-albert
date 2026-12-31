@@ -21,6 +21,8 @@ import { responsiblesLabel, taskDateLabel } from "@/lib/tasks/labels";
 import type { TaskRow } from "@/lib/tasks/model";
 import { YEAR_RESULTS, YEAR_RESULT_LABELS, progress, yearResult, type YearResult } from "@/lib/tasks/year-end";
 
+export const metadata = { title: "Plano de Grupo: balanço" };
+
 type Entry = { task: TaskRow; result: YearResult; part: string | null };
 const RESULT_TITLES: Record<YearResult, string> = {
   feita: "Feitas",

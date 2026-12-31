@@ -8,6 +8,8 @@ import { pageSession } from "@/lib/server/session";
 import * as groupPlan from "@/lib/server/tasks/group-plan";
 import { permittedSettings } from "@/lib/tasks/access";
 
+export const metadata = { title: "Configurações: indicadores" };
+
 export default async function IndicatorsSettingsPage() {
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;

@@ -14,6 +14,8 @@ import { responsiblesLabel, taskDateLabel } from "@/lib/tasks/labels";
 import type { TaskRow } from "@/lib/tasks/model";
 import type { OpenCell } from "@/lib/tasks/year-end";
 
+export const metadata = { title: "Encerrar o ano" };
+
 /** "Falta mar., abr. e mai." nas de mês a mês; nas outras, só que não tem marca. */
 function missingLabel(task: TaskRow, cells: OpenCell[]) {
   if (task.cadence !== "mensal" && task.cadence !== "continua") return "Sem marca";

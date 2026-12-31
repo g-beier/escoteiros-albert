@@ -15,6 +15,8 @@ import { canEditPlan, chooseGroupPlan } from "@/lib/tasks/group-plan";
 import { diffPlans } from "@/lib/tasks/group-plan-diff";
 import { dateBR } from "@/lib/format";
 
+export const metadata = { title: "Plano de Grupo: alterações" };
+
 /** O que mudou no ano desde a aprovação, ou entre duas versões guardadas: indicadores, metas, eventos e ações. */
 export default async function PlanChangesPage({
   searchParams,
