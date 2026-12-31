@@ -115,7 +115,7 @@ select is(pg_temp.does(:'gid_a', 'acoes:ver', 'acoes:planejar', 'acoes:corrigir-
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
 select throws_like(format($$select public.task_event_outcome_set(%L, 'cancelado')$$, :'evento'), '%o_ano_esta_encerrado%', 'encerrado: nem a situação do evento');
 select throws_like(format($$select public.task_plan_save(%L, %L, 2027, 'Outro nome', '2026-11-01', null)$$, :'gid_a', :'plano'), '%o_ano_esta_encerrado%', 'encerrado: nem o nome do plano');
-select throws_like(format($$select public.group_plan_goal_result_save(%L, current_date, '1', null)$$, :'meta'), '%o_ano_esta_encerrado%', 'encerrado: nem o resultado das metas');
+select throws_like(format($$select public.group_plan_goal_delete(%L)$$, :'meta'), '%o_ano_esta_encerrado%', 'encerrado: nem as metas');
 
 -- importar num ano já encerrado é recusado, mesmo para quem tem tudo
 select throws_like(format('select public.import_batch(%L, %L::jsonb)', :'gid_a',

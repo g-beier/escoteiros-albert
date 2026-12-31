@@ -25,7 +25,7 @@ dívidas, eventos, ações, áreas): `secoes` → `itens-controle` → `pessoas`
 `vida-escoteira` → `inventario-familias` → `inventario-divisoes` → `inventario-lotes` → `inventario-pecas` → `rubricas`
 → `contas` → `formas-pagamento` → `mensalidades-config` → `mensalidades-associados` → `mensalidades` → `dividas` →
 `lancamentos` → `lojinha-vendas` → `acoes-plano` → `acoes-orgaos` → `acoes-areas` → `acoes-espacos` → `indicadores` →
-`plano-de-grupo` → `plano-metas` → `plano-resultados` → `acoes-eventos` → `acoes` →
+`plano-de-grupo` → `plano-metas` → `acoes-eventos` → `acoes` →
 `acoes-acompanhamento` → `acoes-reservas` → `frequencia-previsao` → `formacao` → `formacao-necessidades` →
 `formacao-cursos`. Tudo numa transação só: um erro inesperado no banco
 desfaz o envio inteiro.
@@ -930,7 +930,7 @@ Salão;sim;https://forms.gle/exemplo
 | `código` (ou `codigo`, `indicador nº`) | sim | texto (até 10) | Três números no catálogo (069) ou G e dois números nos do grupo (G01). | G01 |
 | `área` (ou `area`) |  | texto (até 40) | Valores, Programa de Jovens, Recursos Humanos, Gestão, Finanças ou Crescimento. | Valores |
 | `indicador` (ou `pergunta`, `texto`) |  | texto (até 600) | O indicador, em forma de pergunta. Na criação, obrigatório. | As seções cuidam do material comum? |
-| `prioridade` |  | `máxima`, `média`, `sem prioridade` | Prioridade para o grupo; vazio = não classificado. | máxima |
+| `prioridade` |  | `máxima`, `média`, `mínima` | Prioridade para o grupo; vazio = não classificado. | máxima |
 | `nova edição` (ou `nova edicao`, `n.e.`) |  | texto (até 10) | Número na nova edição do Façamos um Plano de Grupo. | 15 |
 | `ativo` |  | sim/não | Não = aposentado: sai das escolhas e continua nos planos antigos. | sim |
 
@@ -977,36 +977,14 @@ ano do plano;código;área;indicador;diagnóstico;situação atual
 | `meta` (ou `enunciado`) | sim | texto (até 1000) | A meta. Entre asteriscos, o percentual ou a quantidade e o que será medido. | Ter *100%* das atividades com *plano de segurança registrado*. |
 | `indicadores` |  | texto (até 200) | Códigos dos indicadores da meta, separados por `;`. Precisam estar no plano. Na criação, obrigatório. | 059 |
 | `responsável` (ou `responsavel`, `área responsável`) |  | texto (até 24) | Sigla da área responsável (acoes-areas.csv). | DME |
-| `prazo` (ou `vence em`) |  | inteiro 2000–2110 | Ano em cujo fim a meta vence. Na criação, vazio = o terceiro ano do plano. | 2029 |
 | `verificação` (ou `verificacao`, `forma de verificação`) |  | texto (até 1000) | Como a meta será conferida. | Conferência dos planos de segurança. |
 | `continua a meta` |  | id do app | Id da mesma meta no plano anterior. |  |
-| `resultado` |  | `atingida`, `não atingida` | Só a partir do ano em que a meta vence. |  |
 
 Exemplo:
 
 ```csv
-meta id;ano do plano;meta;indicadores;responsável;prazo;verificação;continua a meta;resultado
-;2027;Ter *100%* das atividades com *plano de segurança registrado*.;059;DME;2029;Conferência dos planos de segurança.;;
-```
-
-### `plano-resultados.csv`: Ações: resultados registrados das metas
-
-- **Uma linha por:** resultado de uma meta num dia.
-- **Identificação:** meta id + data.
-- **Reimportar:** Inclui os registros que faltam e atualiza os do mesmo dia; nunca apaga.
-
-| Coluna | Obrigatória | Valores | O que é | Exemplo |
-|---|---|---|---|---|
-| `meta id` | sim | id do app | Id da meta (plano-metas.csv). |  |
-| `data` | sim | data dd/mm/aaaa | Dia do registro. | 30/06/2027 |
-| `resultado` | sim | texto (até 80) | Como a meta está. | 72% |
-| `comentário` (ou `comentario`) |  | texto (até 1000) | Observação. | Faltam dois planos. |
-
-Exemplo:
-
-```csv
-meta id;data;resultado;comentário
-00000000-0000-4000-8000-000000000001;30/06/2027;72%;Faltam dois planos.
+meta id;ano do plano;meta;indicadores;responsável;verificação;continua a meta
+;2027;Ter *100%* das atividades com *plano de segurança registrado*.;059;DME;Conferência dos planos de segurança.;
 ```
 
 ### `plano-versoes.csv`: Ações: versões guardadas do ano (base da aba Alterações)

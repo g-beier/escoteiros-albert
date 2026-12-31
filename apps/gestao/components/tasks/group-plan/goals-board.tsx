@@ -10,7 +10,7 @@ import { OptionSelect } from "@geas/ui/components/option-controls";
 import { SectionCard } from "@geas/ui/components/section-card";
 import { FILL_COLOR_HEX } from "@geas/ui/lib/fill-colors";
 import { cn } from "@geas/ui/lib/utils";
-import { deleteGoal, setGoalOutcome } from "@/app/(acoes)/acoes/plano-de-grupo/actions";
+import { deleteGoal } from "@/app/(acoes)/acoes/plano-de-grupo/actions";
 import { useCatalogCommand } from "@/components/shell/catalog-row";
 import { RowActionsButton, RowContextMenu, type RowActionGroups } from "@/components/shell/row-actions";
 import { NewDialog } from "@/components/tasks/new-task-button";
@@ -20,19 +20,17 @@ import { TrackingButton } from "@/components/tasks/tracking-dialog";
 import { ANSWER_LOOK } from "@/components/tasks/group-plan/answer-look";
 import { AREA_ICON, AreaIndex } from "@/components/tasks/group-plan/area-index";
 import { CodeLabel } from "@/components/tasks/group-plan/code-label";
-import { ResultDialog } from "@/components/tasks/group-plan/result-dialog";
-import { MONTHS_SHORT, dateBR } from "@/lib/format";
+import { MONTHS_SHORT } from "@/lib/format";
 import { DiagnosisDialog } from "@/components/tasks/group-plan/diagnosis-dialog";
 import { GoalDialog } from "@/components/tasks/group-plan/goal-dialog";
 import { Statement } from "@/components/tasks/group-plan/statement";
 import { useUrlFilters } from "@/components/tasks/group-plan/use-url-filters";
 import {
-  GOAL_OUTCOME_LABELS,
   INDICATOR_AREAS,
   answerLabel,
   indicatorLabel,
   plainStatement,
-  usualDueYear,
+  goalYear,
   type Answer,
   type GroupPlan,
   type PlanGoal,
@@ -94,7 +92,6 @@ export function GoalsBoard({
   tasks,
   taskContext,
   areas,
-  today,
   canEdit: editable,
 }: {
   plan: GroupPlan;
@@ -106,7 +103,6 @@ export function GoalsBoard({
   tasks: BoardTask[];
   taskContext: TaskFormContext;
   areas: { id: string; name: string; short: string }[];
-  today: string;
   canEdit: boolean;
 }) {
   const [params, setFilters] = useUrlFilters();
@@ -117,10 +113,8 @@ export function GoalsBoard({
   const [diagnosing, setDiagnosing] = useState<PlanIndicator | null>(null);
   const [goal, setGoal] = useState<{ goal: PlanGoal | null; codes: string[] } | null>(null);
   const [run, running] = useCatalogCommand();
-  const [measuring, setMeasuring] = useState<string | null>(null);
   const [newTask, setNewTask] = useState<string | null>(null);
   const marks = new Set(changed);
-  const usualDue = usualDueYear(goals, plan.startYear);
   const [checks, setChecks] = useState<ReadonlySet<string>>(new Set());
   const verifiable = goals.filter((item) => item.verification);
   const allChecks = verifiable.length > 0 && verifiable.every((item) => checks.has(item.id));
@@ -130,9 +124,6 @@ export function GoalsBoard({
       if (!next.delete(id)) next.add(id);
       return next;
     });
-  const measured = goals.find((item) => item.id === measuring);
-  // resultado das metas: correção do plano aprovado
-  const started = editable && plan.status === "aprovado";
   const goalsOf = (code: string) => goals.filter((item) => item.codes.includes(code));
   const labels = new Map(indicators.map((item) => [item.code, indicatorLabel(item.code, item.merged)]));
   const lacks = {
@@ -148,30 +139,8 @@ export function GoalsBoard({
   const present = INDICATOR_AREAS.filter((name) => indicators.some((item) => item.area === name));
 
   const goalActions = (item: PlanGoal): RowActionGroups => {
-    const closed = started && item.dueYear <= Number(today.slice(0, 4));
     return [
-      [started && { label: "Registrar resultado…", onSelect: () => setMeasuring(item.id) }],
       [editable && { label: "Editar…", onSelect: () => setGoal({ goal: item, codes: item.codes }) }],
-      [
-        closed &&
-          item.outcome !== "atingida" && {
-            label: "Marcar como atingida",
-            disabled: running,
-            onSelect: () => run(() => setGoalOutcome(item.id, "atingida")),
-          },
-        closed &&
-          item.outcome !== "nao_atingida" && {
-            label: "Marcar como não atingida",
-            disabled: running,
-            onSelect: () => run(() => setGoalOutcome(item.id, "nao_atingida")),
-          },
-        closed &&
-          item.outcome && {
-            label: "Tirar o resultado",
-            disabled: running,
-            onSelect: () => run(() => setGoalOutcome(item.id, null)),
-          },
-      ],
       [
         editable && {
           label: "Apagar…",
@@ -253,15 +222,7 @@ export function GoalsBoard({
           const others = entry.codes.filter((code) => code !== item.code);
           const checking = checks.has(entry.id);
           const checkId = `verificacao-${item.code}-${entry.id}`;
-          const [latest] = entry.results;
-          const notes =
-            entry.outcome ||
-            latest ||
-            marks.has(`meta:${entry.id}`) ||
-            entry.dueYear !== usualDue ||
-            entry.since ||
-            entry.area ||
-            others.length > 0;
+          const notes = marks.has(`meta:${entry.id}`) || entry.since || entry.area || others.length > 0;
           return (
             <RowContextMenu
               key={entry.id}
@@ -274,21 +235,7 @@ export function GoalsBoard({
                 </p>
                 {notes && (
                   <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                    {entry.outcome && (
-                      <Badge variant={entry.outcome === "atingida" ? "success" : "muted"}>
-                        {GOAL_OUTCOME_LABELS[entry.outcome]}
-                      </Badge>
-                    )}
                     {marks.has(`meta:${entry.id}`) && <Changed />}
-                    {latest && (
-                      <span className="num">
-                        <strong className="font-semibold text-foreground">{latest.result}</strong> em{" "}
-                        {dateBR(latest.date)}
-                      </span>
-                    )}
-                    {entry.dueYear !== usualDue && (
-                      <span className="num font-medium text-foreground">Prazo: fim de {entry.dueYear}</span>
-                    )}
                     {entry.since && <span className="num">Desde o plano {entry.since}</span>}
                     {entry.area && <span>Responsável: {entry.area}</span>}
                     {others.length > 0 && (
@@ -404,7 +351,7 @@ export function GoalsBoard({
   };
   const goalsTitle = (
     <>
-      Metas <span className="num font-normal text-muted-foreground">até o fim de {usualDue}</span>
+      Metas <span className="num font-normal text-muted-foreground">para {goalYear(plan.startYear)}</span>
     </>
   );
   const actionsTitle = (item: PlanIndicator) => {
@@ -582,7 +529,6 @@ export function GoalsBoard({
           onClose={() => setDiagnosing(null)}
         />
       )}
-      {measured && <ResultDialog goal={measured} today={today} onClose={() => setMeasuring(null)} />}
       {newTask && (
         <NewDialog
           open
@@ -598,7 +544,6 @@ export function GoalsBoard({
           codes={goal.codes}
           indicators={indicators}
           areas={areas}
-          planYear={plan.startYear}
           onClose={() => setGoal(null)}
         />
       )}

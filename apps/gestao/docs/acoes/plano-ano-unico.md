@@ -111,15 +111,15 @@ No plano de 2027 são 232 ações: 127 vêm de indicador, 63 do calendário, 21 
 
 Nenhuma etapa está pronta sem a ida e volta dos seus dados: exportar tudo, importar num banco vazio e obter o mesmo. `lib/import/coverage.ts` já obriga cada tabela nova a declarar se vai no ZIP.
 
-| Etapa | Arquivo                                                         | O que muda                                                                                                                                     |
-| ----- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1     | `acoes-plano.csv`                                               | Situação única do ano. `em execução` de arquivos antigos é lido como aprovado                                                                  |
-| 1     | `plano-de-grupo.csv`, `plano-metas.csv`, `plano-resultados.csv` | Passam a gravar no ano; a situação repetida em arquivo antigo é aceita, e divergência vira aviso na prévia                                     |
-| 1     | `plano-versoes.csv` (novo)                                      | As versões, hoje fora do ZIP. Sem elas se perde o ajuste no percurso. O conteúdo vai em JSON, com os ids que o ZIP já preserva                 |
-| 2     | `acoes.csv`                                                     | Coluna origem usa a lista; nome novo é oferecido para criar na prévia. Colunas para cancelada, observação e ação de onde veio                  |
-| 3     | `acoes-eventos.csv`                                             | Nada novo: cada cópia é um evento comum. Conferir que cópias com o mesmo nome não se confundem na reimportação                                 |
-| 4     | `acoes-comentarios.csv` (novo)                                  | Texto, data, "editado", resposta a qual e autor pelo cadastro de associados. Autor sem associado ligado fica sem nome. Menções seguem no texto |
-| 5     | `acoes.csv`, `acoes-eventos.csv`                                | De qual ação ou evento do ano anterior veio                                                                                                    |
+| Etapa | Arquivo                                 | O que muda                                                                                                                                     |
+| ----- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | `acoes-plano.csv`                       | Situação única do ano. `em execução` de arquivos antigos é lido como aprovado                                                                  |
+| 1     | `plano-de-grupo.csv`, `plano-metas.csv` | Passam a gravar no ano; a situação repetida em arquivo antigo é aceita, e divergência vira aviso na prévia                                     |
+| 1     | `plano-versoes.csv` (novo)              | As versões, hoje fora do ZIP. Sem elas se perde o ajuste no percurso. O conteúdo vai em JSON, com os ids que o ZIP já preserva                 |
+| 2     | `acoes.csv`                             | Coluna origem usa a lista; nome novo é oferecido para criar na prévia. Colunas para cancelada, observação e ação de onde veio                  |
+| 3     | `acoes-eventos.csv`                     | Nada novo: cada cópia é um evento comum. Conferir que cópias com o mesmo nome não se confundem na reimportação                                 |
+| 4     | `acoes-comentarios.csv` (novo)          | Texto, data, "editado", resposta a qual e autor pelo cadastro de associados. Autor sem associado ligado fica sem nome. Menções seguem no texto |
+| 5     | `acoes.csv`, `acoes-eventos.csv`        | De qual ação ou evento do ano anterior veio                                                                                                    |
 
 - **Fora do ZIP, com motivo registrado:** lido e não lido do sininho, por ser de cada usuário.
 - **Dados pessoais:** comentário é texto livre e pode citar jovens. O aviso da exportação precisa dizer isso.

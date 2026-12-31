@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   actionMonth,
-  usualDueYear,
+  goalYear,
   chooseGroupPlan,
   compareIndicators,
   goalIssues,
@@ -16,9 +16,8 @@ import { questionResolver, taskMotives, type PlanGoal } from "@/lib/tasks/group-
 import { originsInput, parseOrigins } from "@/lib/tasks/labels";
 
 describe("quadro do plano", () => {
-  it("o prazo da maioria vai para o título", () => {
-    expect(usualDueYear([{ dueYear: 2029 }, { dueYear: 2028 }, { dueYear: 2029 }], 2028)).toBe(2029);
-    expect(usualDueYear([], 2027)).toBe(2029);
+  it("as metas são para o terceiro ano do plano", () => {
+    expect(goalYear(2027)).toBe(2029);
   });
   it("mês da ação: prazo, evento ou primeiro mês marcado", () => {
     const task = { kind: "mes", cadence: "unica", dueOn: null, eventStartsOn: null, months: [] };
@@ -128,7 +127,7 @@ describe("taskMotives", () => {
         currentText: null,
       },
     ],
-    goals: [{ id: "g1", statement: "Ter *2*", dueYear: 2029, codes: ["069"] } as PlanGoal],
+    goals: [{ id: "g1", statement: "Ter *2*", codes: ["069"] } as PlanGoal],
   };
   it("pergunta, diagnóstico e metas do ano; o código unido leva ao principal, uma vez só", () => {
     const motives = taskMotives(
@@ -145,7 +144,7 @@ describe("taskMotives", () => {
         code: "069",
         merged: ["070"],
         text: "Texto do plano?",
-        plan: { answer: "parcial", situation: "Vai bem.", goals: [{ id: "g1", statement: "Ter *2*", dueYear: 2029 }] },
+        plan: { answer: "parcial", situation: "Vai bem.", goals: [{ id: "g1", statement: "Ter *2*" }] },
       },
       { code: "124", merged: [], text: "Fora do plano?", plan: null },
     ]);

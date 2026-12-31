@@ -1,6 +1,5 @@
 import { dateBR } from "@/lib/format";
 import {
-  GOAL_OUTCOME_LABELS,
   INDICATOR_AREAS,
   actionMonth,
   answerLabel,
@@ -8,7 +7,7 @@ import {
   indicatorLabel,
   parseStatement,
   tasksByIndicator,
-  usualDueYear,
+  goalYear,
   type GroupPlan,
   type IndicatorArea,
   type PlanGoal,
@@ -86,7 +85,7 @@ export type DocIndicator = {
 export type GroupPlanDoc = {
   title: string;
   year: number;
-  dueYear: number;
+  goalYear: number;
   notes: string[];
   areas: { name: IndicatorArea; codes: string[] }[];
   indicators: DocIndicator[];
@@ -106,21 +105,14 @@ export function buildGroupPlanDoc(input: {
   issuedOn: string;
 }): GroupPlanDoc {
   const { plan, indicators, goals } = input;
-  const dueYear = usualDueYear(goals, plan.startYear);
   const labels = new Map(indicators.map((item) => [item.code, indicatorLabel(item.code, item.merged)]));
   const byIndicator = tasksByIndicator(input.tasks, indicators);
 
   const docGoal = (goal: PlanGoal): DocGoal => {
-    const [latest] = goal.results;
     return {
       id: goal.id,
       parts: parseStatement(goal.statement),
-      notes: [
-        goal.dueYear !== dueYear ? `Prazo: fim de ${goal.dueYear}` : null,
-        goal.outcome ? GOAL_OUTCOME_LABELS[goal.outcome] : null,
-        latest ? `${latest.result} em ${dateBR(latest.date)}` : null,
-        goal.area ? `Responsável: ${goal.area}` : null,
-      ].filter((note) => note !== null),
+      notes: [goal.area ? `Responsável: ${goal.area}` : null].filter((note) => note !== null),
     };
   };
   const docAction = (task: TaskRow): DocAction => {
@@ -183,12 +175,12 @@ export function buildGroupPlanDoc(input: {
   return {
     title: `Plano de Grupo ${plan.startYear}${plan.status === "rascunho" ? " – Rascunho" : ""}`,
     year: plan.startYear,
-    dueYear,
+    goalYear: goalYear(plan.startYear),
     notes: [
       plan.status === "rascunho"
         ? `Rascunho de ${dateBR(input.issuedOn)}, ainda não aprovado.`
         : `${input.approvedOn ? `Aprovado em ${dateBR(input.approvedOn)}. ` : ""}Texto de ${dateBR(input.issuedOn)}, com as alterações feitas até esse dia.`,
-      `As ações são as de ${plan.startYear}. As metas vencem no fim de ${dueYear}, salvo quando outro prazo está indicado.`,
+      `As ações são as de ${plan.startYear}. As metas são para o fim de ${goalYear(plan.startYear)}.`,
       "Uma ação ou meta ligada a mais de um indicador é a mesma em todos, com registro único de execução.",
       ...(text.includes("n.e.") ? ["“n.e.”: número na nova edição do documento Façamos um Plano de Grupo."] : []),
     ],

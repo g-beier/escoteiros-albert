@@ -1,6 +1,6 @@
 -- pgTAP: Plano de Grupo (Doc 02): indicadores do grupo, edições, diagnóstico, metas e importação. `npm run test:db`.
 begin;
-select plan(62);
+select plan(54);
 \ir _fixture.psql
 
 select is((select count(*)::int from public.group_indicators where group_id = :'gid_a' and merged_into is null), 116, 'o grupo novo nasce com o catálogo');
@@ -35,17 +35,14 @@ select throws_ok(format('select public.group_plan_diagnosis_save(%L, %L, %L, nul
 select throws_ok(format('select public.group_plan_diagnosis_save(%L, %L, %L, null)', :'plan', '002', 'talvez'), 'resposta_do_diagnostico_invalida');
 
 select id as area from public.task_areas where group_id = :'gid_a' and short = 'DME' \gset
-select public.group_plan_goal_save(:'plan', null, 'Ter *100%* dos adultos *com PPF*', array['069', 'G01'], :'area', 2029, 'Relação dos adultos') as goal \gset
-select public.group_plan_goal_save(:'plan', null, 'Ter *80%* dos jovens', array['002'], null, 2027) as single \gset
+select public.group_plan_goal_save(:'plan', null, 'Ter *100%* dos adultos *com PPF*', array['069', 'G01'], :'area', 'Relação dos adultos') as goal \gset
+select public.group_plan_goal_save(:'plan', null, 'Ter *80%* dos jovens', array['002'], null) as single \gset
 select throws_ok(format('select public.group_plan_goal_save(%L, null, %L, array[%L], null)', :'plan', 'Fora do plano', '059'), 'indicador_fora_do_plano');
 select throws_ok(format('select public.group_plan_goal_save(%L, null, %L, %L, null)', :'plan', 'Sem indicador', '{}'), 'ligue_a_meta_a_um_indicador');
 select throws_ok(format('select public.group_plan_goal_save(%L, null, %L, array[%L], %L)', :'plan', 'Área de outro grupo', '002', :'other_area'), 'area_nao_encontrada_2');
 select throws_ok(format('select public.group_plan_indicator_set(%L, %L, false)', :'plan', '002'), 'indicador_tem_metas_so_dele');
 select lives_ok(format('select public.group_plan_indicator_set(%L, %L, false)', :'plan', 'G01'), 'meta com outro indicador deixa tirar este');
 select is((select array_agg(code) from public.group_plan_goal_indicators where goal_id = :'goal'), array['069'], 'e continua no outro');
-select throws_ok(format('select public.group_plan_goal_save(%L, null, %L, array[%L], null, 2026)', :'plan', 'Prazo antes do plano', '002'), 'prazo_da_meta_fora_do_plano');
-select throws_ok(format('select public.group_plan_goal_set_outcome(%L, %L)', :'goal', 'atingida'), 'aprove_o_plano_de_grupo_antes');
-select throws_ok(format('select public.group_plan_goal_result_save(%L, current_date, %L, null)', :'goal', '10%'), 'aprove_o_plano_de_grupo_antes');
 select throws_ok(format('select public.group_plan_version_save(%L, %L)', :'plan', 'Cedo demais'), 'aprove_o_plano_de_grupo_antes');
 select throws_ok(format('select public.group_plan_set_status(%L, %L)', :'plan', 'encerrado'), 'aprove_o_plano_de_grupo_antes_de_encerrar');
 
@@ -56,22 +53,16 @@ select tests.logout() \gset
 delete from public.membership_permissions where group_id = :'gid_a' and user_id = '00000000-0000-0000-0000-00000000f0a1' and permission = 'acoes:corrigir-plano-de-grupo';
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
 select throws_ok(format('select public.group_plan_indicators_replace(%L, array[%L, %L])', :'plan', '002', '059'), 'sem_permissao_para_corrigir_o_plano_de_grupo');
-select throws_ok(format('select public.group_plan_goal_result_save(%L, current_date, %L, null)', :'goal', '10%'), 'sem_permissao_para_corrigir_o_plano_de_grupo');
 select tests.logout() \gset
 insert into public.membership_permissions(group_id, user_id, permission) values (:'gid_a', '00000000-0000-0000-0000-00000000f0a1', 'acoes:corrigir-plano-de-grupo');
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
 select throws_ok(format('select public.group_plan_indicators_replace(%L, array[%L])', :'plan', '002'), 'indicador_tem_metas_so_dele');
 select lives_ok(format('select public.group_plan_indicators_replace(%L, array[%L, %L, %L])', :'plan', '002', '069', '059'), 'corrige os indicadores do aprovado');
 select is((select answer from public.group_plan_indicators where plan_id = :'plan' and code = '002'), 'parcial', 'os que ficam guardam o diagnóstico');
-select public.group_plan_goal_save(:'plan', :'goal', 'Ter *90%* dos adultos *com PPF*', array['069'], null, 2030, null) \gset
-select is((select (content->'goals'->0->>'dueYear') from public.group_plan_versions where plan_id = :'plan'), '2029', 'a versão aprovada não muda');
-select is(public.group_plan_snapshot(:'plan')->'goals'->0->>'dueYear', '2030', 'o plano de agora, sim');
+select public.group_plan_goal_save(:'plan', :'goal', 'Ter *90%* dos adultos *com PPF*', array['069'], null, null) \gset
+select is((select (content->'goals'->0->>'statement') from public.group_plan_versions where plan_id = :'plan'), 'Ter *100%* dos adultos *com PPF*', 'a versão aprovada não muda');
+select is(public.group_plan_snapshot(:'plan')->'goals'->0->>'statement', 'Ter *90%* dos adultos *com PPF*', 'o plano de agora, sim');
 select lives_ok(format('select public.group_plan_version_save(%L, %L)', :'plan', 'Revisão de junho'), 'guarda uma versão no caminho');
-select public.group_plan_goal_result_save(:'goal', current_date - 1, '40%', 'Primeira conta') \gset
-select public.group_plan_goal_result_save(:'goal', current_date - 1, '45%', null) \gset
-select is((select string_agg(result, ',') from public.group_plan_goal_results where goal_id = :'goal'), '45%', 'um registro por dia');
-select throws_ok(format('select public.group_plan_goal_result_save(%L, current_date + 1, %L, null)', :'goal', '99%'), 'data_do_resultado_invalida');
-select throws_ok(format('select public.group_plan_goal_set_outcome(%L, %L)', :'goal', 'atingida'), 'meta_ainda_no_prazo');
 select throws_ok(format('select public.group_plan_delete(%L)', :'plan'), 'plano_de_grupo_nao_esta_em_rascunho');
 select public.group_indicator_save(:'gid_a', '002', 'Valores', 'Texto mudado depois de aprovar?', 1, '02') \gset
 select isnt((select text from public.group_plan_indicators where plan_id = :'plan' and code = '002'), 'Texto mudado depois de aprovar?', 'o aprovado guarda o texto');
@@ -82,17 +73,13 @@ select is((select text from public.group_plan_indicators where plan_id = :'plan'
 select public.group_plan_create(:'gid_a', 2028, :'plan') as next \gset
 select is((select string_agg(code || ':' || coalesce(answer, '-'), ' ' order by code) from public.group_plan_indicators where plan_id = :'next'),
   '002:- 059:- 069:-', 'o plano seguinte leva os indicadores, sem o diagnóstico');
-select is((select string_agg(due_year || ':' || (continues_id = :'goal'), ',') from public.group_plan_goals where plan_id = :'next'), '2030:true',
-  'e as metas que não venceram, com o prazo delas');
+select is((select string_agg((continues_id = :'goal')::text, ',' order by position) from public.group_plan_goals where plan_id = :'next'), 'true,false',
+  'e todas as metas');
 select public.group_plan_create(:'gid_a', 2029, :'plan', array['002', '059']) as chosen \gset
 select is((select string_agg(code, ' ' order by code) from public.group_plan_indicators where plan_id = :'chosen'), '002 059', 'ou os escolhidos na criação');
 
 select public.group_plan_set_status(:'plan', 'encerrado') \gset
 select throws_ok(format('select public.group_plan_goal_delete(%L)', :'goal'), public.err('o_ano_esta_encerrado', '[2027]'));
-select tests.logout() \gset
-update public.group_plan_goals set outcome = 'atingida' where id = :'goal';
-select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
-select throws_ok(format('select public.group_plan_set_status(%L, %L)', :'plan', 'rascunho'), 'metas_com_resultado_impedem_reabrir');
 
 -- origem das ações
 select is((select confrelid from pg_constraint where conname = 'task_origins_indicator_fkey'), 'public.group_indicators'::regclass::oid, 'a origem aponta para o indicador do grupo');
@@ -101,11 +88,10 @@ select is((select confrelid from pg_constraint where conname = 'task_origins_ind
 select lives_ok(format('select public.import_batch(%L, %L::jsonb)', :'gid_a', $j$[
   {"kind":"indicadores","rows":[{"line":2,"code":"G07","area":"Finanças","text":"Indicador importado?","priority":2,"edition":null,"active":true}]},
   {"kind":"plano-de-grupo","rows":[{"line":2,"startYear":2030,"status":"encerrado","code":"G07","area":"Finanças","text":"Texto antigo?","answer":"nao","situation":null}]},
-  {"kind":"plano-metas","rows":[{"line":2,"id":"00000000-0000-4000-8000-0000000fe001","startYear":2030,"statement":"Ter *3* fontes","codes":["G07"],"area":"DF","dueYear":2032,"verification":"Balanço","continues":null,"outcome":"atingida"}]},
-  {"kind":"plano-resultados","rows":[{"line":2,"goal":"00000000-0000-4000-8000-0000000fe001","date":"2026-06-30","result":"2 fontes","comment":null}]}
+  {"kind":"plano-metas","rows":[{"line":2,"id":"00000000-0000-4000-8000-0000000fe001","startYear":2030,"statement":"Ter *3* fontes","codes":["G07"],"area":"DF","verification":"Balanço","continues":null}]}
 ]$j$), 'importa um plano já encerrado');
-select is((select p.status || '|' || i.text || '|' || g.outcome from public.group_plan_goals g join public.task_plans p on p.id = g.plan_id
-  join public.group_plan_indicators i on i.plan_id = p.id where g.id = '00000000-0000-4000-8000-0000000fe001'), 'encerrado|Texto antigo?|atingida', 'com o texto, o id e o resultado');
+select is((select p.status || '|' || i.text || '|' || g.verification from public.group_plan_goals g join public.task_plans p on p.id = g.plan_id
+  join public.group_plan_indicators i on i.plan_id = p.id where g.id = '00000000-0000-4000-8000-0000000fe001'), 'encerrado|Texto antigo?|Balanço', 'com o texto, o id e a verificação');
 
 -- acesso
 select tests.login('00000000-0000-0000-0000-00000000f0b1') \gset

@@ -23,12 +23,9 @@ const goal = (id: string, codes: string[], extra: Partial<PlanGoal> = {}): PlanG
   statement: "Ter *80%* dos jovens *participando das decisões*.",
   areaId: null,
   area: null,
-  outcome: null,
   codes,
-  dueYear: 2029,
   verification: "Contagem por semestre.",
   since: null,
-  results: [],
   ...extra,
 });
 const task = (id: string, codes: string[], extra: Partial<TaskRow> = {}): TaskRow =>
@@ -64,8 +61,7 @@ const input = {
   goals: [
     goal("g1", ["002"]),
     goal("g2", ["002", "069"], {
-      dueYear: 2028,
-      results: [{ date: "2027-06-30", result: "72%", comment: null, own: true }],
+      area: "DME",
     }),
   ],
   tasks: [
@@ -104,9 +100,9 @@ describe("Documento 2", () => {
     ]);
     expect(second.answer).toBe("Sem diagnóstico");
   });
-  it("metas: o prazo aparece quando difere do usual, com o resultado", () => {
-    expect(doc.dueYear).toBe(2029);
-    expect(first.goals.map((item) => item.notes)).toEqual([[], ["Prazo: fim de 2028", "72% em 30/06/2027"]]);
+  it("metas: para o terceiro ano, com o responsável", () => {
+    expect(doc.goalYear).toBe(2029);
+    expect(first.goals.map((item) => item.notes)).toEqual([[], ["Responsável: DME"]]);
   });
   it("ações na ordem do ano, as sem mês próprio por último; o código unido conta para o principal", () => {
     expect(second.actions.map((item) => item.id)).toEqual(["março", "junho", "etapas"]);

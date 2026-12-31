@@ -16,15 +16,13 @@ import {
   goalIssues,
   indicatorIssues,
   isAnswer,
-  isGoalOutcome,
   isIndicatorArea,
-  type GoalOutcome,
 } from "@/lib/tasks/group-plan";
 import { isPlanStatus, type PlanStatus } from "@/lib/tasks/model";
 import { carriedDate } from "@/lib/tasks/year-end";
 import { id, notes, optionalId, text } from "../form-data";
 
-// Plano de Grupo (Doc 02). As regras (quem muda em cada situação, limite de indicadores, prazo da meta) ficam nas funções
+// Plano de Grupo (Doc 02). As regras (quem muda em cada situação, limite de indicadores) ficam nas funções
 // SQL, que respondem em português; aqui só a leitura dos campos.
 
 const planner = () => permissionOrError("acoes:planejar");
@@ -245,7 +243,6 @@ export async function saveGoal(_previous: ActionResult, formData: FormData): Pro
       statement: notes(formData, "statement", STATEMENT_MAX, "Meta")!,
       codes: codes(formData),
       areaId: optionalId(formData, "areaId"),
-      dueYear: Number(text(formData, "dueYear")),
       verification: notes(formData, "verification", VERIFICATION_MAX, "Verificação"),
     });
     revalidate();
@@ -258,38 +255,5 @@ export async function deleteGoal(goalId: string): Promise<ActionResult> {
     await groupPlan.deleteGoal(db, goalId);
     revalidate();
     return "Meta apagada.";
-  });
-}
-
-export async function setGoalOutcome(goalId: string, outcome: GoalOutcome | null): Promise<ActionResult> {
-  return runAction(planner, async ({ db }) => {
-    if (outcome !== null && !isGoalOutcome(outcome)) throw new InputError("Resultado inválido.");
-    await groupPlan.setGoalOutcome(db, goalId, outcome);
-    revalidate();
-    return "Resultado salvo.";
-  });
-}
-
-export async function saveGoalResult(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
-  return runAction(planner, async ({ db }) => {
-    const date = text(formData, "date");
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new InputError("Informe a data.", "date");
-    const result = text(formData, "result");
-    if (!result) throw new InputError("Escreva o resultado.", "result");
-    await groupPlan.saveGoalResult(db, id(formData, "goalId"), {
-      date,
-      result,
-      comment: notes(formData, "comment", 1000, "Comentário"),
-    });
-    revalidate();
-    return "Resultado registrado.";
-  });
-}
-
-export async function deleteGoalResult(goalId: string, date: string): Promise<ActionResult> {
-  return runAction(planner, async ({ db }) => {
-    await groupPlan.deleteGoalResult(db, goalId, date);
-    revalidate();
-    return "Registro apagado.";
   });
 }

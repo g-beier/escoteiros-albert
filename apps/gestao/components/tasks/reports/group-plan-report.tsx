@@ -66,11 +66,11 @@ const Statement = ({ parts }: { parts: StatementPart[] }) => (
   </Text>
 );
 
-function Goals({ goals, dueYear }: { goals: DocGoal[]; dueYear: number }) {
+function Goals({ goals, goalYear }: { goals: DocGoal[]; goalYear: number }) {
   return (
     <View style={[styles.cell, styles.goals, { width: WIDTH }]}>
       <Text style={[styles.body, styles.strong]}>
-        {goals.length === 1 ? "Meta" : "Metas"} até o fim de {dueYear}:{goals.length === 0 ? " nenhuma." : ""}
+        {goals.length === 1 ? "Meta" : "Metas"} para {goalYear}:{goals.length === 0 ? " nenhuma." : ""}
       </Text>
       {goals.map((goal) => (
         <View key={goal.id} style={styles.goal}>
@@ -123,7 +123,7 @@ function Action({ action }: { action: DocAction }) {
   );
 }
 
-function Indicator({ item, year, dueYear }: { item: DocIndicator; year: number; dueYear: number }) {
+function Indicator({ item, year, goalYear }: { item: DocIndicator; year: number; goalYear: number }) {
   const { fill, color } = DOC_AREA_FILL[item.area];
   const [first, ...rest] = item.actions;
   return (
@@ -146,7 +146,7 @@ function Indicator({ item, year, dueYear }: { item: DocIndicator; year: number; 
             {item.situation ? ` ${item.situation}` : ""}
           </Text>
         </View>
-        <Goals goals={item.goals} dueYear={dueYear} />
+        <Goals goals={item.goals} goalYear={goalYear} />
         <Row>
           <Cell width={ACTION_W} fill={GRAY} bold>{`Ações de ${year}`}</Cell>
           <Cell width={WHO_W} fill={GRAY} bold>
@@ -211,7 +211,7 @@ export function GroupPlanReport({
       {cover}
       <View break>
         {doc.indicators.map((item) => (
-          <Indicator key={item.code} item={item} year={doc.year} dueYear={doc.dueYear} />
+          <Indicator key={item.code} item={item} year={doc.year} goalYear={doc.goalYear} />
         ))}
       </View>
       {doc.legend.length > 0 ? (

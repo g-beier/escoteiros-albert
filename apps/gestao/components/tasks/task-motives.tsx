@@ -3,7 +3,7 @@
 import { Statement } from "@/components/tasks/group-plan/statement";
 import { ANSWER_LOOK } from "@/components/tasks/group-plan/answer-look";
 import { cn } from "@geas/ui/lib/utils";
-import { answerLabel, indicatorLabel, type TaskMotive } from "@/lib/tasks/group-plan";
+import { answerLabel, goalYear, indicatorLabel, type TaskMotive } from "@/lib/tasks/group-plan";
 
 const LABEL = "m-0 mb-0.5 text-xs font-semibold text-muted-foreground";
 
@@ -38,7 +38,7 @@ export function TaskMotives({ motives, year }: { motives: TaskMotive[]; year: nu
                     </p>
                     {plan.situation && <p className="m-0 mt-0.5 whitespace-pre-line">{plan.situation}</p>}
                   </div>
-                  {plan.goals.length > 0 && <Goals goals={plan.goals} />}
+                  {plan.goals.length > 0 && <Goals goals={plan.goals} year={goalYear(year)} />}
                 </>
               ) : (
                 <p className="m-0 text-muted-foreground @2xl:pt-5">Fora do Plano de Grupo de {year}.</p>
@@ -51,20 +51,16 @@ export function TaskMotives({ motives, year }: { motives: TaskMotive[]; year: nu
   );
 }
 
-/** O prazo vai uma vez, no título; só aparece em cada meta quando elas têm prazos diferentes. */
-function Goals({ goals }: { goals: NonNullable<TaskMotive["plan"]>["goals"] }) {
-  const sameYear = goals.every((goal) => goal.dueYear === goals[0]!.dueYear);
+function Goals({ goals, year }: { goals: NonNullable<TaskMotive["plan"]>["goals"]; year: number }) {
   return (
     <div className="min-w-0 @2xl:col-span-2">
       <h4 className={LABEL}>
-        {goals.length === 1 ? "Meta" : "Metas"}
-        {sameYear && ` até o fim de ${goals[0]!.dueYear}`}
+        {goals.length === 1 ? "Meta" : "Metas"} para {year}
       </h4>
       <ul className={cn("m-0 list-none gap-x-8 p-0", goals.length > 1 && "@2xl:columns-2")}>
         {goals.map((goal) => (
           <li key={goal.id} className="mb-2 break-inside-avoid last:mb-0">
             <Statement text={goal.statement} />
-            {!sameYear && <span className="num text-muted-foreground"> (até o fim de {goal.dueYear})</span>}
           </li>
         ))}
       </ul>

@@ -4,7 +4,6 @@ import { rows, rpc } from "@/lib/server/pg/db";
 import {
   compareIndicators,
   type Answer,
-  type GoalOutcome,
   type PlanVersion,
   type GroupIndicator,
   type GroupPlan,
@@ -58,23 +57,18 @@ export async function planIndicators(db: Db, planId: string): Promise<PlanIndica
 }
 
 export async function goals(db: Db, planId: string): Promise<PlanGoal[]> {
-  const list = await rows<Omit<PlanGoal, "since" | "results"> & { line: Pick<PlanGoal, "since" | "results"> }>(
+  return rows<PlanGoal>(
     db,
     (sql) => sql`
-      select g.id, g.statement, g.area_id as "areaId", a.short as area, g.outcome, g.due_year as "dueYear", g.verification,
+      select g.id, g.statement, g.area_id as "areaId", a.short as area, g.verification,
         (with recursive line as (
-          select g.id, g.continues_id, 0 as depth
-          union all select o.id, o.continues_id, l.depth + 1 from line l join public.group_plan_goals o on o.id = l.continues_id where l.depth < 20
-        ) select jsonb_build_object(
-          'since', (select p.year from line l join public.group_plan_goals o on o.id = l.id join public.task_plans p on p.id = o.plan_id
-            where l.depth > 0 order by l.depth desc limit 1),
-          'results', coalesce((select jsonb_agg(jsonb_build_object('date', r.noted_on, 'result', r.result, 'comment', r.comment, 'own', l.depth = 0)
-            order by r.noted_on desc, l.depth) from line l join public.group_plan_goal_results r on r.goal_id = l.id), '[]'))) as line,
+          select g.continues_id, null::uuid as plan_id, 0 as depth
+          union all select o.continues_id, o.plan_id, l.depth + 1 from line l join public.group_plan_goals o on o.id = l.continues_id where l.depth < 20
+        ) select p.year from line l join public.task_plans p on p.id = l.plan_id order by l.depth desc limit 1) as since,
         array(select x.code from public.group_plan_goal_indicators x where x.goal_id = g.id order by x.code) as codes
       from public.group_plan_goals g left join public.task_areas a on a.id = g.area_id
       where g.plan_id = ${planId} order by g.position, g.id`,
   );
-  return list.map(({ line, ...goal }) => ({ ...goal, ...line }));
 }
 
 export async function versions(db: Db, planId: string): Promise<PlanVersion[]> {
@@ -163,7 +157,6 @@ export const saveGoal = (
     statement: string;
     codes: string[];
     areaId: string | null;
-    dueYear: number;
     verification: string | null;
   },
 ) =>
@@ -173,18 +166,6 @@ export const saveGoal = (
     p_statement: g.statement,
     p_codes: g.codes,
     p_area_id: g.areaId,
-    p_due_year: g.dueYear,
     p_verification: g.verification,
   });
 export const deleteGoal = (db: Db, id: string) => rpc(db, "group_plan_goal_delete", { p_id: id });
-export const setGoalOutcome = (db: Db, id: string, outcome: GoalOutcome | null) =>
-  rpc(db, "group_plan_goal_set_outcome", { p_id: id, p_outcome: outcome });
-export const saveGoalResult = (db: Db, goalId: string, r: { date: string; result: string; comment: string | null }) =>
-  rpc(db, "group_plan_goal_result_save", {
-    p_goal_id: goalId,
-    p_noted_on: r.date,
-    p_result: r.result,
-    p_comment: r.comment,
-  });
-export const deleteGoalResult = (db: Db, goalId: string, date: string) =>
-  rpc(db, "group_plan_goal_result_delete", { p_goal_id: goalId, p_noted_on: date });

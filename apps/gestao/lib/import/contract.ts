@@ -70,7 +70,6 @@ export type FileKind =
   | "indicadores"
   | "plano-de-grupo"
   | "plano-metas"
-  | "plano-resultados"
   | "plano-versoes"
   | "acoes-eventos"
   | "acoes"
@@ -334,16 +333,12 @@ export const TRAINING_STATUS_CHOICES: readonly Choice[] = [
 export const INDICATOR_PRIORITY_CHOICES: readonly Choice[] = [
   { value: "1", label: "máxima", aliases: ["maxima", "ok"] },
   { value: "2", label: "média", aliases: ["media"] },
-  { value: "3", label: "sem prioridade", aliases: ["nenhuma"] },
+  { value: "3", label: "mínima", aliases: ["minima", "sem prioridade", "nenhuma"] },
 ];
 export const DIAGNOSIS_CHOICES: readonly Choice[] = [
   { value: "sim", label: "Sim", aliases: ["s"] },
   { value: "parcial", label: "Em parte", aliases: ["parcialmente"] },
   { value: "nao", label: "Não", aliases: ["n"] },
-];
-export const GOAL_OUTCOME_CHOICES: readonly Choice[] = [
-  { value: "atingida", label: "atingida", aliases: ["sim"] },
-  { value: "nao_atingida", label: "não atingida", aliases: ["nao"] },
 ];
 
 export const BOOKING_STATUS_CHOICES: readonly Choice[] = [
@@ -3349,14 +3344,6 @@ export const FILES: readonly FileSpec[] = [
         example: "DME",
       },
       {
-        key: "dueYear",
-        header: "prazo",
-        aliases: ["vence em"],
-        type: { kind: "inteiro", min: 2000, max: 2110 },
-        help: "Ano em cujo fim a meta vence. Na criação, vazio = o terceiro ano do plano.",
-        example: "2029",
-      },
-      {
         key: "verification",
         header: "verificação",
         aliases: ["verificacao", "forma de verificação"],
@@ -3371,26 +3358,9 @@ export const FILES: readonly FileSpec[] = [
         help: "Id da mesma meta no plano anterior.",
         example: "",
       },
-      {
-        key: "outcome",
-        header: "resultado",
-        type: list(GOAL_OUTCOME_CHOICES),
-        help: "Só a partir do ano em que a meta vence.",
-        example: "",
-      },
     ],
     example: {
-      header: [
-        "meta id",
-        "ano do plano",
-        "meta",
-        "indicadores",
-        "responsável",
-        "prazo",
-        "verificação",
-        "continua a meta",
-        "resultado",
-      ],
+      header: ["meta id", "ano do plano", "meta", "indicadores", "responsável", "verificação", "continua a meta"],
       rows: [
         [
           "",
@@ -3398,59 +3368,10 @@ export const FILES: readonly FileSpec[] = [
           "Ter *100%* das atividades com *plano de segurança registrado*.",
           "059",
           "DME",
-          "2029",
           "Conferência dos planos de segurança.",
-          "",
           "",
         ],
       ],
-    },
-  },
-  {
-    kind: "plano-resultados",
-    file: "plano-resultados.csv",
-    title: "Ações: resultados registrados das metas",
-    module: "acoes",
-    row: "resultado de uma meta num dia",
-    key: "meta id + data",
-    reimport: "Inclui os registros que faltam e atualiza os do mesmo dia; nunca apaga.",
-    columns: [
-      {
-        key: "goal",
-        header: "meta id",
-        type: { kind: "id" },
-        required: "sempre",
-        help: "Id da meta (plano-metas.csv).",
-        example: "",
-      },
-      {
-        key: "date",
-        header: "data",
-        type: { kind: "data" },
-        required: "sempre",
-        help: "Dia do registro.",
-        example: "30/06/2027",
-      },
-      {
-        key: "result",
-        header: "resultado",
-        type: text(80),
-        required: "sempre",
-        help: "Como a meta está.",
-        example: "72%",
-      },
-      {
-        key: "comment",
-        header: "comentário",
-        aliases: ["comentario"],
-        type: text(1000),
-        help: "Observação.",
-        example: "Faltam dois planos.",
-      },
-    ],
-    example: {
-      header: ["meta id", "data", "resultado", "comentário"],
-      rows: [["00000000-0000-4000-8000-000000000001", "30/06/2027", "72%", "Faltam dois planos."]],
     },
   },
   {

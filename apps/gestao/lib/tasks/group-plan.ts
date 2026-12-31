@@ -20,7 +20,7 @@ export type Priority = 1 | 2 | 3;
 export const PRIORITIES: { value: Priority; label: string }[] = [
   { value: 1, label: "Máxima" },
   { value: 2, label: "Média" },
-  { value: 3, label: "Sem prioridade" },
+  { value: 3, label: "Mínima" },
 ];
 export const priorityLabel = (priority: Priority | null) =>
   PRIORITIES.find((item) => item.value === priority)?.label ?? "Não classificado";
@@ -31,7 +31,6 @@ export const STATEMENT_MAX = 1000;
 export const SITUATION_MAX = 2000;
 export const VERIFICATION_MAX = 1000;
 export const INDICATOR_MAX = 600;
-export const RESULT_MAX = 80;
 
 export type GroupIndicator = {
   code: string;
@@ -58,8 +57,8 @@ export const isOwnIndicator = (code: string) => code.startsWith("G");
 export type GroupPlan = { id: string; startYear: number; status: PlanStatus; indicators: number };
 /** `wholeYear`: guarda também os eventos e as ações sem indicador (as de antes do ano único, não). */
 export type PlanVersion = { id: string; number: number; label: string; createdAt: string; wholeYear: boolean };
-/** Prazo sugerido para uma meta nova: o fim do terceiro ano. As que continuam de outro plano guardam o delas. */
-export const defaultDueYear = (planYear: number) => planYear + 2;
+/** Todas as metas de um plano são para o fim do terceiro ano; as que continuam no seguinte passam ao prazo dele. */
+export const goalYear = (planYear: number) => planYear + 2;
 /** Quem muda indicadores, diagnóstico e metas: em rascunho, quem planeja; aprovado, quem corrige; encerrado, ninguém (`group_plan_for_edit`). */
 export const canEditPlan = (
   can: (permission: "acoes:planejar" | "acoes:corrigir-plano-de-grupo") => boolean,
@@ -103,26 +102,16 @@ export type PlanIndicator = {
   currentText: string | null;
 };
 
-export type GoalOutcome = "atingida" | "nao_atingida";
-export const GOAL_OUTCOME_LABELS: Record<GoalOutcome, string> = { atingida: "Atingida", nao_atingida: "Não atingida" };
-export const isGoalOutcome = (value: string): value is GoalOutcome => Object.hasOwn(GOAL_OUTCOME_LABELS, value);
-
 export type PlanGoal = {
   id: string;
   statement: string;
   areaId: string | null;
   area: string | null;
-  outcome: GoalOutcome | null;
   codes: string[];
-  /** Vence no fim deste ano. */
-  dueYear: number;
   verification: string | null;
   /** Ano do plano em que a meta começou, se veio de outro. */
   since: number | null;
-  /** Do mais recente ao mais antigo, com os dos planos de onde a meta veio (`own` = deste). */
-  results: GoalResult[];
 };
-export type GoalResult = { date: string; result: string; comment: string | null; own: boolean };
 
 /** Ordem do plano: as áreas do documento e, dentro delas, o código (os do grupo por último). */
 export function compareIndicators(a: { area: string; code: string }, b: { area: string; code: string }) {
@@ -206,13 +195,6 @@ export function indicatorIssues(data: FormData): Issue[] {
     : [];
 }
 
-/** O prazo da maioria das metas do plano: aparece uma vez no título, e só as que fogem dele mostram o seu. */
-export function usualDueYear(goals: readonly Pick<PlanGoal, "dueYear">[], planYear: number): number {
-  const count = new Map<number, number>();
-  for (const goal of goals) count.set(goal.dueYear, (count.get(goal.dueYear) ?? 0) + 1);
-  return [...count].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0]?.[0] ?? defaultDueYear(planYear);
-}
-
 /**
  * Mês em que a ação aparece na lista do indicador (aaaa-mm), pelo prazo, pelo evento ou pelo primeiro mês marcado; nulo
  * = sem mês certo (contínua, etapas, sem data).
@@ -240,8 +222,7 @@ export type TaskMotive = {
   merged: string[];
   text: string;
   /** Nulo = o indicador não está no Plano de Grupo do ano. */
-  plan:
-    (Pick<PlanIndicator, "answer" | "situation"> & { goals: Pick<PlanGoal, "id" | "statement" | "dueYear">[] }) | null;
+  plan: (Pick<PlanIndicator, "answer" | "situation"> & { goals: Pick<PlanGoal, "id" | "statement">[] }) | null;
 };
 
 /** Um código unido a outro (070 no 069) leva ao que o uniu; dois códigos do mesmo indicador aparecem uma vez. */
@@ -270,7 +251,7 @@ export function taskMotives(
             situation: inPlan.situation,
             goals: sources.goals
               .filter((goal) => goal.codes.includes(inPlan.code))
-              .map(({ id, statement, dueYear }) => ({ id, statement, dueYear })),
+              .map(({ id, statement }) => ({ id, statement })),
           }
         : null,
     });

@@ -384,12 +384,9 @@ export type StateGroupPlan = {
       id: string;
       statement: string;
       area: string | null;
-      outcome: string | null;
       codes: string[];
-      dueYear: number;
       verification: string | null;
       continues: string | null;
-      results: { date: string; result: string; comment: string | null }[];
     }[];
     /** Versões guardadas, da mais antiga para a mais nova; `content` com as áreas por id. */
     versions?: { number: number; label: string; createdAt: string; content: PlanSnapshot }[];

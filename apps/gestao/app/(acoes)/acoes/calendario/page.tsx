@@ -40,7 +40,7 @@ import { saturdaysNearHolidays } from "@/lib/tasks/holidays";
 import { addDays } from "@/lib/tasks/dates";
 import { sectionFill } from "@/lib/tasks/labels";
 import { indexChecks, taskState } from "@/lib/tasks/periods";
-import { canEditEvent, formAccess, lockedYearNote } from "@/lib/tasks/access";
+import { canCancelEvent, canEditEvent, formAccess, lockedYearNote } from "@/lib/tasks/access";
 import { CALENDAR_FOLDED, CALENDAR_PREPARATION, viewList } from "@/lib/view-cookies";
 
 export const metadata = { title: "Calendário" };
@@ -219,7 +219,12 @@ export default async function TimelinePage({
               </div>
             ) : (
               <TrackingDialog context={context} userId={member.user.id}>
-                <TimelineCards context={context} year={plan.year} editableIds={editableIds}>
+                <TimelineCards
+                  context={context}
+                  year={plan.year}
+                  editableIds={editableIds}
+                  canCancel={canCancelEvent(member, plan.status)}
+                >
                   <div className="sticky left-4 w-[calc(100cqw-2rem)] md:hidden">
                     <TimelineAgenda
                       months={agendaMonths(columns, rows, months, notes)}

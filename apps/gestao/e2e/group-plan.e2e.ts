@@ -55,10 +55,10 @@ test("do plano novo às alterações depois da aprovação", async ({ page }) =>
     await dialog.getByRole("searchbox", { name: "Buscar indicador do plano" }).fill(question.slice(0, 40));
     await dialog.getByRole("checkbox", { name: question }).click();
     await expect(dialog.getByText("2 escolhidos")).toBeVisible();
-    await expect(dialog.getByLabel("Prazo")).toHaveValue(String(year + 2));
     await dialog.getByRole("button", { name: "Salvar meta" }).click();
     await saved();
     await expect(page.locator("[data-mark=alvo]")).toHaveCount(2);
+    await expect(page.getByRole("heading", { name: `Metas para ${year + 2}` })).toHaveCount(2);
 
     // indicador, diagnóstico e meta se selecionam para copiar (o resto do app não); com seleção, o clique direito é do navegador
     const card = page.locator("#indicador-069");
@@ -85,14 +85,12 @@ test("do plano novo às alterações depois da aprovação", async ({ page }) =>
       .click();
     await page.getByRole("menuitem", { name: "Editar…" }).click();
     await statement.fill("Ter *90%* dos adultos com plano pessoal em dia");
-    await dialog.getByLabel("Prazo").fill(String(year + 1));
     await dialog.getByRole("button", { name: "Salvar meta" }).click();
     await saved();
     await expect(page.getByText("Alterado", { exact: true })).toHaveCount(2);
     await page.getByRole("link", { name: "Alterações (1)" }).click();
     await expect(page.locator("del").filter({ hasText: "80%" })).toBeVisible();
     await expect(page.locator("ins").filter({ hasText: "90%" })).toBeVisible();
-    await expect(page.locator("ins").filter({ hasText: String(year + 1) })).toBeVisible();
 
     // versão no caminho: a comparação recomeça dela
     await page.getByRole("button", { name: "Guardar versão" }).click();

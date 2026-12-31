@@ -67,9 +67,9 @@ apelidos (`merged_into`), para a origem guardar o código como a planilha escrev
 (`group_indicators`), que pode editar, aposentar e completar com indicadores próprios (G01, G02…).
 
 **Plano de Grupo** (Documento 2): faz parte do ano (`task_plans`), com a mesma situação das ações e dos eventos. As
-ações são só daquele ano; cada meta tem o ano em que vence (em geral, o terceiro) e a forma de verificação. No plano
-seguinte, os indicadores vêm marcados e as metas que não venceram continuam (`continues_id`), com o prazo e os resultados
-delas; o diagnóstico é refeito. O enunciado da meta é texto com destaques entre asteriscos (`parseStatement`). Metas e
+ações são só daquele ano; as metas são todas para o fim do terceiro (ano + 2, `goalYear`), sem prazo próprio. No plano
+seguinte, os indicadores vêm marcados e as metas continuam (`continues_id`), com o
+prazo do plano novo; o diagnóstico é refeito. O enunciado da meta é texto com destaques entre asteriscos (`parseStatement`). Metas e
 ações não têm ligação direta: encontram-se pelos indicadores.
 
 O plano aprovado muda, e a mudança fica à vista: aprovar guarda uma versão (`group_plan_versions`, conteúdo de

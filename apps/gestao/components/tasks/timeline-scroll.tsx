@@ -4,6 +4,8 @@ import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { Button } from "@geas/ui/components/button";
 import { WEEK_WIDTH } from "@/lib/tasks/timeline";
 
+/** Para a régua dizer o que ela rola (`aria-controls`). */
+export const CALENDAR_SCROLLER_ID = "calendario-rolagem";
 const COOKIE_PATH = "/acoes/calendario";
 const RETENTION_SECONDS = 90 * 24 * 60 * 60;
 
@@ -123,6 +125,7 @@ export function TimelineScroll({
   return (
     <div
       ref={ref}
+      id={CALENDAR_SCROLLER_ID}
       data-page-scroller
       className="shell @container h-dvh min-h-0 scroll-pt-20 overflow-x-auto overflow-y-scroll overscroll-x-contain"
     >

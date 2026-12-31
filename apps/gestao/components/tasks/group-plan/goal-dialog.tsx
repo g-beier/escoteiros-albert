@@ -3,7 +3,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { IconHighlight } from "@tabler/icons-react";
 import { Button } from "@geas/ui/components/button";
-import { Input } from "@geas/ui/components/input";
 import { OptionSelect } from "@geas/ui/components/option-controls";
 import { Textarea } from "@geas/ui/components/textarea";
 import { saveGoal } from "@/app/(acoes)/acoes/plano-de-grupo/actions";
@@ -14,7 +13,6 @@ import { Statement } from "@/components/tasks/group-plan/statement";
 import {
   STATEMENT_MAX,
   VERIFICATION_MAX,
-  defaultDueYear,
   goalIssues,
   parseStatement,
   toggleMark,
@@ -32,10 +30,8 @@ export function GoalDialog({
   codes,
   indicators,
   areas,
-  planYear,
   onClose,
 }: {
-  planYear: number;
   planId: string;
   goal: PlanGoal | null;
   codes: string[];
@@ -141,29 +137,16 @@ export function GoalDialog({
               rows={3}
             />
           </Field>
-          <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-start gap-3">
-            <Field id="goal-due" name="dueYear" label="Prazo" hint="Vence no fim do ano.">
-              <Input
-                id="goal-due"
-                name="dueYear"
-                type="number"
-                min={planYear}
-                max={planYear + 10}
-                defaultValue={goal?.dueYear ?? defaultDueYear(planYear)}
-                required
-              />
-            </Field>
-            <Field id="goal-area" label="Área responsável (opcional)" className="min-w-0 grid-cols-[minmax(0,1fr)]">
-              <OptionSelect
-                id="goal-area"
-                className="max-sm:min-w-0!"
-                value={areaId}
-                emptyLabel="Sem responsável"
-                options={areas.map((item) => ({ value: item.id, label: item.name, detail: item.short }))}
-                onValueChange={setAreaId}
-              />
-            </Field>
-          </div>
+          <Field id="goal-area" label="Área responsável (opcional)" className="min-w-0 grid-cols-[minmax(0,1fr)]">
+            <OptionSelect
+              id="goal-area"
+              className="max-sm:min-w-0!"
+              value={areaId}
+              emptyLabel="Sem responsável"
+              options={areas.map((item) => ({ value: item.id, label: item.name, detail: item.short }))}
+              onValueChange={setAreaId}
+            />
+          </Field>
         </div>
         <IndicatorChecklist
           id="goal-codes"

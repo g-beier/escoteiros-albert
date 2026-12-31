@@ -1,12 +1,6 @@
 // O que mudou no ano entre duas versões (`group_plan_snapshot`), como num git diff: por indicador, meta, evento e ação,
 // campo a campo e palavra a palavra. Puro.
-import {
-  GOAL_OUTCOME_LABELS,
-  answerLabel,
-  plainStatement,
-  type Answer,
-  type GoalOutcome,
-} from "@/lib/tasks/group-plan";
+import { answerLabel, plainStatement, type Answer } from "@/lib/tasks/group-plan";
 import { shortRange } from "@/lib/tasks/dates";
 import { eventDatesLabel, taskDateLabel } from "@/lib/tasks/labels";
 import { TASK_STATE_LABELS } from "@/lib/tasks/periods";
@@ -62,10 +56,8 @@ export type PlanSnapshot = {
   goals: {
     id: string;
     statement: string;
-    dueYear: number;
     verification: string | null;
     areaId: string | null;
-    outcome: GoalOutcome | null;
     codes: string[] | null;
   }[];
   tasks: SnapshotTask[];
@@ -275,11 +267,9 @@ export function diffPlans(from: PlanSnapshot, to: PlanSnapshot, year: number, na
         codes: g.codes ?? [],
         fields: [
           ["Meta", plainStatement(g.statement)],
-          ["Prazo", `fim de ${g.dueYear}`],
           ["Verificação", g.verification ?? ""],
           ["Responsável", g.areaId ? (names.area(g.areaId) ?? "(fora do cadastro)") : ""],
           ["Indicadores", spaced(g.codes)],
-          ["Resultado", g.outcome ? GOAL_OUTCOME_LABELS[g.outcome] : ""],
         ],
       }),
     ),

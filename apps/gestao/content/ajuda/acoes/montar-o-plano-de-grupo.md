@@ -5,7 +5,7 @@ module: acoes
 order: 9
 ---
 
-O Plano de Grupo fica em [**Ações › Plano de Grupo**](/acoes/plano-de-grupo) e corresponde ao Documento 2. Cada plano é de um ano: as ações são daquele ano, e as metas costumam vencer no fim do terceiro. Quem vê as Ações vê o plano. Para montar, é preciso a permissão **Planejar o ano**.
+O Plano de Grupo fica em [**Ações › Plano de Grupo**](/acoes/plano-de-grupo) e corresponde ao Documento 2. Cada plano é de um ano: as ações são daquele ano, e as metas são todas para o fim do terceiro (no plano de 2027, metas para 2029). Quem vê as Ações vê o plano. Para montar, é preciso a permissão **Planejar o ano**.
 
 ## Criar o plano do ano
 
@@ -14,7 +14,7 @@ O Plano de Grupo fica em [**Ações › Plano de Grupo**](/acoes/plano-de-grupo)
 3. Marque os indicadores. Os do plano anterior já vêm marcados. A busca, a área e a prioridade ajudam a encontrar outros.
 4. Clique em **Criar plano**.
 
-As metas do plano anterior que ainda não venceram continuam, com o mesmo prazo. O diagnóstico é feito de novo, e o anterior aparece ao lado para consulta.
+As metas do plano anterior também vêm, agora com o prazo do plano novo. Apague as que não servem mais. O diagnóstico é feito de novo, e o anterior aparece ao lado para consulta.
 
 ## Registrar o diagnóstico
 
@@ -26,7 +26,7 @@ As metas do plano anterior que ainda não venceram continuam, com o mesmo prazo.
 
 1. Clique em **Nova meta** e escreva a frase inteira.
 2. Selecione o quanto (100%, 3 fontes) e clique em **Destacar**. Faça o mesmo com o que será medido.
-3. Preencha a **Forma de verificação** e o **Prazo**, que é o fim do ano escolhido.
+3. Preencha a **Forma de verificação**.
 4. Se a meta atende a mais de um indicador, acrescente os outros em **Indicadores**. Ela aparece em todos, mas é uma só.
 
 O destaque fica entre asteriscos, e também dá para digitar assim:
@@ -58,10 +58,6 @@ No fim do ano, [veja o balanço e encerre](encerrar-o-ano.md). O mesmo menu desf
 O que entrou ou mudou desde a aprovação leva a marca **Alterado**. A aba **Alterações** mostra cada mudança em indicadores, metas, eventos e ações do ano: o texto riscado é o de antes, e o sublinhado é o de agora. **Só do Plano de Grupo** deixa apenas indicadores, metas e o que tem indicador na origem.
 
 Para marcar uma etapa, como a revisão de junho, clique em **Guardar versão**. Depois dá para comparar quaisquer duas versões.
-
-## Acompanhar as metas
-
-No menu **⋯** da meta, **Registrar resultado…** guarda a data, o resultado (72%) e um comentário. No ano em que a meta vence, o mesmo menu permite marcar como atingida ou não atingida.
 
 ## Levar o plano em PDF
 

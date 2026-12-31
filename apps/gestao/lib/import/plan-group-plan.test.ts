@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  groupIndicatorsCsv,
-  groupPlanGoalsCsv,
-  groupPlanResultsCsv,
-  groupPlansCsv,
-  groupPlanVersionsCsv,
-} from "@/lib/import/export";
+import { groupIndicatorsCsv, groupPlanGoalsCsv, groupPlansCsv, groupPlanVersionsCsv } from "@/lib/import/export";
 import { planBatch } from "@/lib/import/plan";
 import { readImportFile } from "@/lib/import/read";
 import type { PlanSnapshot } from "@/lib/tasks/group-plan-diff";
@@ -42,12 +36,9 @@ const group: StateGroupPlan = {
           id: GOAL,
           statement: 'Ter *80%*; "sempre"\nde tudo',
           area: "DME",
-          outcome: null,
           codes: ["002", "G01"],
-          dueYear: 2028,
           verification: "Lista;\nde nomes",
           continues: null,
-          results: [{ date: "2027-06-30", result: "72%", comment: "Quase; falta um" }],
         },
       ],
     },
@@ -67,7 +58,6 @@ const csv = {
   "indicadores.csv": groupIndicatorsCsv(group),
   "plano-de-grupo.csv": groupPlansCsv(group),
   "plano-metas.csv": groupPlanGoalsCsv(group),
-  "plano-resultados.csv": groupPlanResultsCsv(group),
 };
 const plan = (files: Record<string, string>, groupPlan = group) =>
   planBatch(
@@ -95,7 +85,6 @@ describe("Plano de Grupo em CSV", () => {
       ["igual", "igual", "nova"],
       ["nova", "nova"],
       ["nova"],
-      ["nova"],
     ]);
     expect(files[1]!.payload[0]).toMatchObject({ startYear: 2027, code: "002", text: "Texto do momento da escolha?" });
     expect(files[2]!.payload[0]).toMatchObject({
@@ -103,9 +92,7 @@ describe("Plano de Grupo em CSV", () => {
       startYear: 2027,
       codes: ["002", "G01"],
       area: "DME",
-      dueYear: 2028,
     });
-    expect(files[3]!.payload[0]).toMatchObject({ goal: GOAL, date: "2027-06-30", result: "72%" });
   });
   it("sem o arquivo de indicadores, usa o texto do cadastro", () => {
     const file = plan({ "plano-de-grupo.csv": "ano do plano;código;diagnóstico\n2027;59;em parte\n" })[0]!;
@@ -171,10 +158,8 @@ describe("Plano de Grupo em CSV", () => {
         {
           id: GOAL,
           statement: "Dois  espaços",
-          dueYear: 2029,
           verification: null,
           areaId: "a",
-          outcome: null,
           codes: ["002"],
         },
       ],

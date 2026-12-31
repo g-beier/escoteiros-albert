@@ -29,10 +29,8 @@ const task: SnapshotTask = {
 const goal: PlanSnapshot["goals"][number] = {
   id: "g1",
   statement: "Ter *80%* dos jovens",
-  dueYear: 2029,
   verification: null,
   areaId: null,
-  outcome: null,
   codes: ["002"],
 };
 const base: PlanSnapshot = {
@@ -83,10 +81,10 @@ describe("diffPlans", () => {
     expect(item).toMatchObject({ kind: "acao", op: "mudou", title: "Revisão dos PPFs" });
     expect(item!.fields.map((field) => field.label)).toEqual(["Responsáveis", "Prazo"]);
   });
-  it("destaque da meta não conta como mudança; prazo conta", () => {
+  it("destaque da meta não conta como mudança; verificação conta", () => {
     expect(diff({ goals: [{ ...goal, statement: "Ter *80%* dos *jovens*" }] })).toEqual([]);
-    expect(diff({ goals: [{ ...goal, dueYear: 2030 }] })[0]!.fields).toEqual([
-      { label: "Prazo", parts: wordDiff("fim de 2029", "fim de 2030") },
+    expect(diff({ goals: [{ ...goal, verification: "Lista nova" }] })[0]!.fields).toEqual([
+      { label: "Verificação", parts: wordDiff(goal.verification ?? "", "Lista nova") },
     ]);
   });
   it("entrou e saiu, inteiros", () => {

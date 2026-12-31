@@ -21,6 +21,7 @@ import { Popover, PopoverContent, PopoverTitle } from "@geas/ui/components/popov
 import { cn } from "@geas/ui/lib/utils";
 import { loadTrackingCards } from "@/app/(acoes)/acoes/actions";
 import { EventDialog } from "@/components/tasks/event-dialog";
+import { useEventCancel } from "@/components/tasks/task-moves";
 import type { TaskFormContext } from "@/components/tasks/task-dialog";
 import { TrackingButton } from "@/components/tasks/tracking-dialog";
 import { dayMonth, fromToday, longDates, longDay } from "@/lib/tasks/dates";
@@ -53,12 +54,15 @@ export function TimelineCards({
   context,
   year,
   editableIds,
+  canCancel,
   children,
 }: {
   context: TaskFormContext;
   year: number;
   /** Eventos que quem vê pode editar. */
   editableIds: string[];
+  /** Pode cancelar eventos do ano, e desfazer (`canCancelEvent`). */
+  canCancel: boolean;
   children: ReactNode;
 }) {
   const root = useRef<HTMLDivElement>(null);
@@ -177,6 +181,7 @@ export function TimelineCards({
               returnFocus={() => trigger.current as HTMLButtonElement | null}
               onEdit={editable.has(shown.item.eventId) ? () => edit(shown.item) : undefined}
               editPending={loadingEdit}
+              canRestore={canCancel && shown.item.cancelled}
             />
           )}
         </PopoverContent>
@@ -222,6 +227,7 @@ function CardBody({
   returnFocus,
   onEdit,
   editPending,
+  canRestore,
 }: {
   item: TimelineItem;
   context: TaskFormContext;
@@ -230,7 +236,9 @@ function CardBody({
   returnFocus: () => HTMLButtonElement | null;
   onEdit?: () => void;
   editPending: boolean;
+  canRestore: boolean;
 }) {
+  const { restore, pending: restoring } = useEventCancel(close);
   const { areas, adults, today } = context;
   // a definir: só o campo em vermelho
   const pending = (field: TimelineItem["pending"][number]) => item.pending.includes(field);
@@ -380,6 +388,11 @@ function CardBody({
         >
           {item.comments ? commentsLabel(item.comments) : "Comentar"}
         </TrackingButton>
+        {canRestore && (
+          <Button variant="outline" disabled={restoring} onClick={() => restore(item.eventId)}>
+            Desfazer o cancelamento
+          </Button>
+        )}
         {onEdit && (
           <Button
             variant="outline"

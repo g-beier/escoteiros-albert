@@ -56,7 +56,6 @@ import {
   groupIndicatorsCsv,
   groupPlansCsv,
   groupPlanGoalsCsv,
-  groupPlanResultsCsv,
   groupPlanVersionsCsv,
   forecastCsv,
   saleItemsCsv,
@@ -294,10 +293,8 @@ export async function tasksState(db: Db, groupId: string): Promise<StateTasks> {
         'plans', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'startYear', p.year, 'status', p.status,
           'indicators', coalesce((select jsonb_agg(jsonb_build_object('code', i.code, 'area', i.area, 'text', i.text, 'answer', i.answer,
             'situation', i.situation) order by i.code) from public.group_plan_indicators i where i.plan_id = p.id), '[]'),
-          'goals', coalesce((select jsonb_agg(jsonb_build_object('id', g.id, 'statement', g.statement, 'outcome', g.outcome,
-            'dueYear', g.due_year, 'verification', g.verification, 'continues', g.continues_id,
-            'results', coalesce((select jsonb_agg(jsonb_build_object('date', r.noted_on, 'result', r.result, 'comment', r.comment) order by r.noted_on)
-              from public.group_plan_goal_results r where r.goal_id = g.id), '[]'),
+          'goals', coalesce((select jsonb_agg(jsonb_build_object('id', g.id, 'statement', g.statement,
+            'verification', g.verification, 'continues', g.continues_id,
             'area', (select a.short from public.task_areas a where a.id = g.area_id),
             'codes', (select jsonb_agg(x.code order by x.code) from public.group_plan_goal_indicators x where x.goal_id = g.id))
             order by g.position, g.id) from public.group_plan_goals g where g.plan_id = p.id), '[]'),
@@ -782,7 +779,6 @@ const EXPORTERS: Record<ExportableKind, Exporter> = {
   indicadores: async (source) => groupIndicatorsCsv((await source.tasks()).groupPlan ?? EMPTY_GROUP_PLAN),
   "plano-de-grupo": async (source) => groupPlansCsv((await source.tasks()).groupPlan ?? EMPTY_GROUP_PLAN),
   "plano-metas": async (source) => groupPlanGoalsCsv((await source.tasks()).groupPlan ?? EMPTY_GROUP_PLAN),
-  "plano-resultados": async (source) => groupPlanResultsCsv((await source.tasks()).groupPlan ?? EMPTY_GROUP_PLAN),
   "plano-versoes": async (source) => {
     const { groupPlan, areas } = await source.tasks();
     return groupPlanVersionsCsv(groupPlan ?? EMPTY_GROUP_PLAN, areas);

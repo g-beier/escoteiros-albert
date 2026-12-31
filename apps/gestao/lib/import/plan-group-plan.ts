@@ -1,4 +1,4 @@
-import { GOAL_OUTCOME_CHOICES, INDICATOR_PRIORITY_CHOICES, PLAN_STATUS_CHOICES } from "@/lib/import/contract";
+import { INDICATOR_PRIORITY_CHOICES, PLAN_STATUS_CHOICES } from "@/lib/import/contract";
 import {
   emptyPlan,
   errorRow,
@@ -14,11 +14,11 @@ import { CLOSED } from "@/lib/import/plan-tasks";
 import type { ReadFile } from "@/lib/import/read";
 import { EMPTY_GROUP_PLAN, type StateGroupPlan, type StateTasks } from "@/lib/import/state";
 import { nameKey } from "@/lib/import/values";
-import { ANSWERS, defaultDueYear, MAX_PLAN_INDICATORS, isIndicatorArea, plainStatement } from "@/lib/tasks/group-plan";
+import { ANSWERS, MAX_PLAN_INDICATORS, isIndicatorArea, plainStatement } from "@/lib/tasks/group-plan";
 import { parseOrigins } from "@/lib/tasks/labels";
 
 /**
- * indicadores.csv, plano-de-grupo.csv, plano-metas.csv, plano-resultados.csv e plano-versoes.csv (Doc 02). Célula vazia =
+ * indicadores.csv, plano-de-grupo.csv, plano-metas.csv e plano-versoes.csv (Doc 02). Célula vazia =
  * não muda. O Plano de Grupo de um ano aprovado ou encerrado que já está no app não muda por aqui: é preciso reabrir na tela.
  */
 
@@ -230,9 +230,6 @@ export function planGroupPlanGoals(file: ReadFile, ctx: PlanContext): PlannedFil
     const area = str(v, "area") ?? goal?.area ?? null;
     if (area && !known.tasks.areas.some((item) => nameKey(item.short) === nameKey(area)))
       errors.push(`área ${area} não existe`);
-    const outcome = str(v, "outcome") ?? goal?.outcome ?? null;
-    const dueYear = typeof v.dueYear === "number" ? v.dueYear : (goal?.dueYear ?? defaultDueYear(year ?? 0));
-    if (year && (dueYear < year || dueYear > year + 10)) errors.push(`prazo ${dueYear}: use de ${year} a ${year + 10}`);
     const verification = str(v, "verification") ?? goal?.verification ?? null;
     const continues = str(v, "continues") ?? goal?.continues ?? null;
     const linked =
@@ -250,10 +247,8 @@ export function planGroupPlanGoals(file: ReadFile, ctx: PlanContext): PlannedFil
       compare("meta", goal.statement, statement);
       compare("indicadores", goal.codes.join("; "), [...codes].sort().join("; "));
       compare("responsável", goal.area, area);
-      compare("prazo", String(goal.dueYear), String(dueYear));
       compare("verificação", goal.verification, verification);
       compare("continua a meta", goal.continues, continues);
-      compare("resultado", showChoice(GOAL_OUTCOME_CHOICES, goal.outcome), showChoice(GOAL_OUTCOME_CHOICES, outcome));
     }
     if (current && current.status !== "rascunho" && (!goal || changes.length)) {
       plan.rows.push(errorRow(row, label, [LOCKED(year, current.status)]));
@@ -270,48 +265,9 @@ export function planGroupPlanGoals(file: ReadFile, ctx: PlanContext): PlannedFil
         statement,
         codes,
         area,
-        outcome,
-        dueYear,
         verification,
         continues,
       });
-  }
-  return plan;
-}
-
-export function planGroupPlanResults(file: ReadFile, ctx: PlanContext): PlannedFile {
-  const plan = emptyPlan(file);
-  const known = knownOrErrors(file, ctx, plan);
-  if (!known) return plan;
-  const goals = new Map(known.group.plans.flatMap((item) => item.goals.map((goal) => [goal.id, goal])));
-  const seen = new Map<string, number>();
-  for (const row of file.rows) {
-    const v = row.values;
-    const errors = [...row.errors];
-    const goalId = str(v, "goal") ?? "";
-    const date = str(v, "date") ?? "";
-    const result = str(v, "result") ?? "";
-    const goal = goals.get(goalId);
-    const label = [date, result].filter(Boolean).join(" ") || `linha ${row.line}`;
-    if (goalId && !goal && !ctx.goalIds.has(goalId)) errors.push("a meta não existe: envie plano-metas.csv junto");
-    const key = `${goalId}|${date}`;
-    if (seen.has(key)) errors.push(`mesma meta e mesmo dia da linha ${seen.get(key)}`);
-    if (errors.length) {
-      plan.rows.push(errorRow(row, label, errors));
-      continue;
-    }
-    seen.set(key, row.line);
-    const current = goal?.results.find((item) => item.date === date);
-    const comment = str(v, "comment") ?? current?.comment ?? null;
-    const changes: Change[] = [];
-    if (current) {
-      const compare = compareInto(changes);
-      compare("resultado", current.result, result);
-      compare("comentário", current.comment, comment);
-    }
-    const action = !current ? "nova" : changes.length ? "atualiza" : "igual";
-    plan.rows.push({ line: row.line, action, label, changes, errors: [], warnings: [] });
-    if (action !== "igual") plan.payload.push({ line: row.line, goal: goalId, date, result, comment });
   }
   return plan;
 }

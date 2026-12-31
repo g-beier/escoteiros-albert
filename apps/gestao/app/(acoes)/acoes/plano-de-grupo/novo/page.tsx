@@ -34,7 +34,7 @@ export default async function NewGroupPlanPage({ searchParams }: { searchParams:
           ]}
           description={
             previous
-              ? `Os indicadores do plano ${previous.startYear} já vêm marcados. As metas dele que ainda não venceram continuam; o diagnóstico é feito de novo.`
+              ? `Os indicadores do plano ${previous.startYear} já vêm marcados. As metas dele também vêm, com o prazo deste plano; o diagnóstico é feito de novo.`
               : "Escolha os indicadores que o grupo vai trabalhar."
           }
         />

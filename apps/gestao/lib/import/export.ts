@@ -30,7 +30,6 @@ import {
   TRAINING_LINE_CHOICES,
   INDICATOR_PRIORITY_CHOICES,
   DIAGNOSIS_CHOICES,
-  GOAL_OUTCOME_CHOICES,
   TRAINING_STATUS_CHOICES,
   ADULT_ATTENDANCE_CHOICES,
 } from "@/lib/import/contract";
@@ -993,20 +992,9 @@ export function groupPlanGoalsCsv(group: StateGroupPlan): string {
         goal.statement,
         goal.codes.join("; "),
         goal.area,
-        String(goal.dueYear),
         goal.verification,
         goal.continues,
-        showChoice(GOAL_OUTCOME_CHOICES, goal.outcome),
       ]),
-    ),
-  );
-}
-
-export function groupPlanResultsCsv(group: StateGroupPlan): string {
-  return writeImportCsv(
-    header("plano-resultados"),
-    group.plans.flatMap((plan) =>
-      plan.goals.flatMap((goal) => goal.results.map((r) => [goal.id, showDate(r.date), r.result, r.comment])),
     ),
   );
 }
@@ -1322,7 +1310,6 @@ export const EXPORTABLE = [
   "indicadores",
   "plano-de-grupo",
   "plano-metas",
-  "plano-resultados",
   "plano-versoes",
   "acoes-eventos",
   "acoes",

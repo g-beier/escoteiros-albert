@@ -102,7 +102,6 @@ export default async function GroupPlanPage({ searchParams }: { searchParams: Pr
         }))}
         taskContext={taskContext}
         areas={ctx.areas.map(({ id, name, short }) => ({ id, name, short }))}
-        today={ctx.today}
         canEdit={canEditPlan(member.can, plan.status)}
       />
     </TrackingDialog>
