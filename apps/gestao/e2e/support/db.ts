@@ -73,8 +73,8 @@ export async function ensureE2eGroup() {
 
 /**
  * Rede de segurança: como o administrador E2E e pelas funções auditadas, desfaz o que algum teste interrompido
- * deixou para trás no grupo E2E: importações de extrato, perfis de leitura, dívidas, lançamentos e rubricas com o
- * prefixo E2E. A RLS limita tudo ao grupo E2E (é o único grupo desse usuário).
+ * deixou para trás no grupo E2E: importações de extrato, perfis de leitura, dívidas, planos de Ações, lançamentos e
+ * rubricas com o prefixo E2E. A RLS limita tudo ao grupo E2E (é o único grupo desse usuário).
  */
 export function cleanupE2eGroup() {
   psql(`
@@ -111,6 +111,9 @@ export function cleanupE2eGroup() {
         perform public.renumber_categories(e2e_group_id);
       end if;
     end $$;
+    -- planos de Ações de qualquer ano: cada teste só apaga o seu, e a sobra de outro ano repete os nomes
+    delete from public.task_plans p using public.memberships m join auth.users u on u.id = m.user_id
+      where u.email = ${literal(E2E_ADMIN_EMAIL)} and p.group_id = m.group_id;
     -- associados das medições (e2e/perf/mensalidades.perf.ts); não há função de exclusão de associado
     delete from public.associates a using public.memberships m join auth.users u on u.id = m.user_id
       where u.email = ${literal(E2E_ADMIN_EMAIL)} and a.group_id = m.group_id and a.name like ${literal(`${E2E_PREFIX} Perf %`)};
