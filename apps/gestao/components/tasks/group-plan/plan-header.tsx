@@ -3,6 +3,7 @@ import { PageHeader, SectionTabs } from "@geas/ui";
 import { PlanStatusBadge } from "@/components/tasks/plan-status-badge";
 import { PlanControls } from "@/components/tasks/group-plan/plan-controls";
 import type { Member } from "@/lib/server/session";
+import { creatableKinds } from "@/lib/tasks/access";
 import { canEditPlan, type GroupPlan } from "@/lib/tasks/group-plan";
 
 /** Cabeçalho das telas do Plano de Grupo: abas, o ano e o que fazer com o plano. */
@@ -14,7 +15,7 @@ export function GroupPlanHeader({
   changes,
   description,
 }: {
-  tab: "plano" | "alteracoes";
+  tab: "plano" | "alteracoes" | "balanco";
   member: Member;
   plans: GroupPlan[];
   plan: GroupPlan | null;
@@ -30,7 +31,7 @@ export function GroupPlanHeader({
       crumbs={[
         { label: "Ações", href: "/acoes" },
         { label: "Plano de Grupo", href: base },
-        ...(tab === "alteracoes" ? [{ label: "Alterações" }] : []),
+        ...(tab === "plano" ? [] : [{ label: tab === "alteracoes" ? "Alterações" : "Balanço" }]),
       ]}
       tabs={
         <SectionTabs
@@ -42,6 +43,7 @@ export function GroupPlanHeader({
               label: changes ? `Alterações (${changes})` : "Alterações",
               active: tab === "alteracoes",
             },
+            { href: `${base}/balanco${query}`, label: "Balanço", active: tab === "balanco" },
           ]}
         />
       }
@@ -50,10 +52,11 @@ export function GroupPlanHeader({
           <PlanControls
             plans={plans}
             plan={plan}
-            path={tab === "plano" ? base : `${base}/alteracoes`}
+            path={tab === "plano" ? base : `${base}/${tab}`}
             canPlan={member.can("acoes:planejar")}
             canEdit={canEditPlan(member.can, plan.status)}
             canApprove={member.can("acoes:revisar-acoes")}
+            canCarry={creatableKinds(member, plan.status).length > 0}
           />
         )
       }

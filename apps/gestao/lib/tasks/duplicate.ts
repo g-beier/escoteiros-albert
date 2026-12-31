@@ -5,7 +5,7 @@ import { addDays, addMonths, daysBetween, monthOf, weekday } from "@/lib/tasks/d
 export const MAX_COPIES = 24;
 
 /** O mesmo dia da semana na mesma posição do mês: "2ª terça". O 5º, que nem todo mês tem, vale como o último. */
-function samePosition(source: string, month: string): string {
+export function samePosition(source: string, month: string): string {
   const position = Math.ceil(Number(source.slice(8, 10)) / 7);
   const first = addDays(month, (weekday(source) - weekday(month) + 7) % 7);
   const day = addDays(first, (position - 1) * 7);

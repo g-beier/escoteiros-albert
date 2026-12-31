@@ -69,6 +69,7 @@ function tasksMenu(viewer: MenuViewer, path: string): ModuleMenu | null {
         subs: [
           { href: "/acoes/plano-de-grupo", label: "Diagnóstico, metas e ações" },
           { href: "/acoes/plano-de-grupo/alteracoes", label: "Alterações" },
+          { href: "/acoes/plano-de-grupo/balanco", label: "Balanço" },
         ],
       },
     ],

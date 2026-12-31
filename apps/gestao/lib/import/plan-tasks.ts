@@ -214,6 +214,7 @@ const EVENT_LABELS: Record<string, string> = {
   outcome: "resultado",
   color: "cor",
   holiday: "feriado",
+  continues: "continua o evento",
 };
 
 /** Ano que já estava encerrado no app: só para consulta, também para a importação (`task_year_check`). */
@@ -279,6 +280,13 @@ export function planTaskEvents(file: ReadFile, ctx: Ctx): PlannedFile {
     const finalParts = parts ?? current?.parts ?? [];
     const finalAlternatives = alternatives ?? current?.alternatives ?? [];
     if (finalParts.length && finalAlternatives.length) errors.push("evento com partes não tem datas alternativas");
+    const continues = str(v, "continues") ?? current?.continues ?? null;
+    if (
+      continues &&
+      !file.rows.some((other) => str(other.values, "id") === continues) &&
+      !state.events.some((item) => item.id === continues)
+    )
+      errors.push("o evento que continua não existe");
     if (errors.length || !year || !title) {
       plan.rows.push(errorRow(row, label, errors));
       continue;
@@ -320,6 +328,7 @@ export function planTaskEvents(file: ReadFile, ctx: Ctx): PlannedFile {
       outcome: str(v, "outcome") ?? current?.outcome ?? "",
       color: str(v, "color") ?? current?.color ?? "",
       holiday: bool(v, "holiday") ?? current?.holiday ?? suggestedHoliday,
+      continues,
     };
     if (!merged.startsOn) {
       plan.rows.push(errorRow(row, label, ["informe o início"]));
@@ -339,6 +348,7 @@ export function planTaskEvents(file: ReadFile, ctx: Ctx): PlannedFile {
           outcome: current.outcome ?? "",
           color: current.color ?? "",
           holiday: current.holiday ?? false,
+          continues: current.continues ?? null,
         }
       : null;
     const changes = diff(before, merged, EVENT_LABELS);
@@ -390,6 +400,7 @@ export function planTaskEvents(file: ReadFile, ctx: Ctx): PlannedFile {
           ? { color: str(v, "color") }
           : {}),
         ...(merged.holiday !== (current?.holiday ?? false) ? { holiday: merged.holiday } : {}),
+        ...(continues ? { continues } : {}),
       });
   }
   return plan;
@@ -431,6 +442,7 @@ const TASK_LABELS: Record<string, string> = {
   outcome: "situação",
   outcomeNote: "observação da situação",
   outcomeOn: "situação em",
+  continues: "continua a ação",
 };
 
 /**
@@ -668,6 +680,13 @@ export function planTasks(file: ReadFile, ctx: Ctx): PlannedFile {
       errors.push("a observação e o dia da situação precisam da situação (cancelada)");
     if (outcome && finalKind === "evento" && (event || current?.eventId))
       errors.push("a ação de um evento segue o evento: use a situação em acoes-eventos.csv");
+    const continues = str(v, "continues") ?? current?.continues ?? null;
+    if (
+      continues &&
+      !file.rows.some((other) => str(other.values, "id") === continues) &&
+      !state.tasks.some((item) => item.id === continues)
+    )
+      errors.push("a ação que continua não existe");
     if (errors.length || !year || !title || !finalKind || !cadence || !refs || !months) {
       plan.rows.push(errorRow(row, label, errors));
       continue;
@@ -702,6 +721,7 @@ export function planTasks(file: ReadFile, ctx: Ctx): PlannedFile {
       outcome,
       outcomeNote: pick(str(v, "outcomeNote"), current?.outcomeNote),
       outcomeOn: pick(str(v, "outcomeOn"), current?.outcomeOn),
+      continues,
     };
     const before = current
       ? {
@@ -731,6 +751,7 @@ export function planTasks(file: ReadFile, ctx: Ctx): PlannedFile {
           outcome: current.outcome ?? null,
           outcomeNote: current.outcomeNote ?? null,
           outcomeOn: current.outcomeOn ?? null,
+          continues: current.continues ?? null,
         }
       : null;
     const changes = diff(before, merged, TASK_LABELS);
@@ -777,6 +798,7 @@ export function planTasks(file: ReadFile, ctx: Ctx): PlannedFile {
         ...(bool(v, "datePending") !== undefined ? { date_pending: merged.datePending } : {}),
         ...(merged.color !== (current?.color ?? "") ? { color: merged.color } : {}),
         ...(outcome ? { outcome, outcome_note: merged.outcomeNote, outcome_on: merged.outcomeOn } : {}),
+        ...(continues ? { continues } : {}),
       });
   }
   return plan;

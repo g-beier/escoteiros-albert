@@ -321,7 +321,12 @@ export async function tasksState(db: Db, groupId: string): Promise<StateTasks> {
       select source_key, source, refs, pending from public.task_responsible_aliases where group_id = ${groupId}
       order by source`,
     ),
-    rows<{ extra: StateTasksExtra; events: Record<string, Json>; pending: Record<string, string[]> }>(
+    rows<{
+      extra: StateTasksExtra;
+      events: Record<string, Json>;
+      pending: Record<string, string[]>;
+      continues: Record<string, string>;
+    }>(
       db,
       (sql) => sql`
       select jsonb_build_object(
@@ -363,9 +368,10 @@ export async function tasksState(db: Db, groupId: string): Promise<StateTasks> {
           order by starts_on, position) from public.task_event_parts where event_id = e.id), '[]'),
         'alternatives', coalesce((select jsonb_agg(jsonb_build_object('startsOn', starts_on, 'endsOn', ends_on) order by starts_on)
           from public.task_event_alternatives where event_id = e.id), '[]'),
-        'pendingFields', coalesce(to_jsonb(e.pending_fields), '[]'), 'outcome', e.outcome, 'color', e.color, 'holiday', e.holiday))
+        'pendingFields', coalesce(to_jsonb(e.pending_fields), '[]'), 'outcome', e.outcome, 'color', e.color, 'holiday', e.holiday, 'continues', e.continues_id))
         from public.task_events e where e.group_id = ${groupId}), '{}') as events,
-      coalesce((select jsonb_object_agg(t.id, coalesce(t.pending_fields, '{}')) from public.tasks t where t.group_id = ${groupId}), '{}') as pending`,
+      coalesce((select jsonb_object_agg(t.id, coalesce(t.pending_fields, '{}')) from public.tasks t where t.group_id = ${groupId}), '{}') as pending,
+      coalesce((select jsonb_object_agg(t.id, t.continues_id) from public.tasks t where t.group_id = ${groupId} and t.continues_id is not null), '{}') as continues`,
     ),
   ]);
   const eventExtra = (extras[0]?.events ?? {}) as Record<string, Partial<StateTaskEvent>>;
@@ -430,6 +436,7 @@ export async function tasksState(db: Db, groupId: string): Promise<StateTasks> {
       outcome: t.outcome,
       outcomeNote: t.outcomeNote,
       outcomeOn: t.outcomeOn,
+      continues: extras[0]?.continues[t.id] ?? null,
     })),
     aliases: aliases.map((a) => ({
       key: a.source_key,

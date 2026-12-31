@@ -6680,6 +6680,7 @@ declare
   created integer := 0;
   updated integer := 0;
   organizers integer := 0;
+  links jsonb := '{}';
 begin
   if not public.can_import_tasks(p_group_id) then raise exception 'so_editores_das_acoes_importam_eventos'; end if;
   for r in select value from jsonb_array_elements(p_rows) loop
@@ -6725,10 +6726,14 @@ begin
         perform public.task_plan_super_saturday_set(v_plan, (r->>'starts_on')::date, (r->>'super_saturday')::boolean);
       end if;
       if v_event is null then created := created + 1; else updated := updated + 1; end if;
+      if r ? 'continues' then links := links || jsonb_build_object(v_saved::text, r->>'continues'); end if;
     exception when others then
       raise exception '%', public.err('acoes_eventos_csv_linha', jsonb_build_array(r->>'line', sqlerrm));
     end;
   end loop;
+  -- por último: o evento do ano anterior pode vir depois no arquivo
+  update public.task_events e set continues_id = o.id from jsonb_each_text(links) l join public.task_events o
+    on o.id = nullif(l.value, '')::uuid and o.group_id = p_group_id where e.id = l.key::uuid;
   return jsonb_build_object('eventos novos', created, 'eventos atualizados', updated, 'órgãos', organizers);
 end;
 $$;
@@ -7041,6 +7046,7 @@ declare
   v_pending text[];
   created integer := 0;
   updated integer := 0;
+  links jsonb := '{}';
 begin
   if not public.can_import_tasks(p_group_id) then raise exception 'so_editores_das_acoes_importam_acoes'; end if;
   for r in select value from jsonb_array_elements(p_rows) loop
@@ -7095,10 +7101,14 @@ begin
       end if;
       perform public.import_set_id('tasks', null);
       if v_task is null then created := created + 1; else updated := updated + 1; end if;
+      if r ? 'continues' then links := links || jsonb_build_object(v_saved::text, r->>'continues'); end if;
     exception when others then
       raise exception '%', public.err('acoes_csv_linha', jsonb_build_array(r->>'line', sqlerrm));
     end;
   end loop;
+  -- por último: a ação do ano anterior pode vir depois no arquivo
+  update public.tasks t set continues_id = o.id from jsonb_each_text(links) l join public.tasks o
+    on o.id = nullif(l.value, '')::uuid and o.group_id = p_group_id where t.id = l.key::uuid;
   return jsonb_build_object('ações novas', created, 'ações atualizadas', updated);
 end;
 $$;
@@ -12821,6 +12831,8 @@ CREATE TABLE public.task_events (
     import_code text,
     color text,
     holiday boolean DEFAULT false NOT NULL,
+    -- o mesmo evento no ano anterior (task_year_carry)
+    continues_id uuid,
     CONSTRAINT task_events_color CHECK ((color = ANY (ARRAY['azul'::text, 'lilas'::text, 'areia'::text, 'laranja'::text, 'amarelo'::text, 'verde'::text, 'grena'::text, 'vermelho'::text]))),
     CONSTRAINT task_events_dates CHECK (((ends_on IS NULL) OR (ends_on >= starts_on))),
     CONSTRAINT task_events_import_code CHECK (((char_length(import_code) >= 1) AND (char_length(import_code) <= 40))),
@@ -13053,6 +13065,8 @@ CREATE TABLE public.tasks (
     outcome text CONSTRAINT tasks_outcome CHECK ((outcome = 'cancelada'::text)),
     outcome_note text CONSTRAINT tasks_outcome_note CHECK ((char_length(outcome_note) <= 300)),
     outcome_on date,
+    -- a mesma ação no ano anterior (task_year_carry)
+    continues_id uuid,
     color text CONSTRAINT tasks_color CHECK ((color = ANY (ARRAY['azul'::text, 'lilas'::text, 'areia'::text, 'laranja'::text, 'amarelo'::text, 'verde'::text, 'grena'::text, 'vermelho'::text, 'cinza'::text]))),
     CONSTRAINT tasks_date_text CHECK ((char_length(date_text) <= 120)),
     CONSTRAINT tasks_dates CHECK (((due_on IS NULL) OR (starts_on IS NULL) OR (due_on >= starts_on))),
@@ -18520,6 +18534,7 @@ CREATE UNIQUE INDEX task_events_import_code_idx ON public.task_events USING btre
 --
 
 CREATE INDEX task_events_plan_idx ON public.task_events USING btree (plan_id, starts_on);
+CREATE INDEX task_events_continues_idx ON public.task_events USING btree (continues_id);
 
 
 --
@@ -18618,6 +18633,7 @@ CREATE UNIQUE INDEX tasks_import_code_idx ON public.tasks USING btree (plan_id, 
 --
 
 CREATE INDEX tasks_plan_idx ON public.tasks USING btree (plan_id, kind, "position");
+CREATE INDEX tasks_continues_idx ON public.tasks USING btree (continues_id);
 
 
 --
@@ -20688,6 +20704,8 @@ ALTER TABLE ONLY public.task_events
 
 ALTER TABLE ONLY public.task_events
     ADD CONSTRAINT task_events_plan_id_fkey FOREIGN KEY (plan_id) REFERENCES public.task_plans(id) ON DELETE CASCADE;
+ALTER TABLE ONLY public.task_events
+    ADD CONSTRAINT task_events_continues_id_fkey FOREIGN KEY (continues_id) REFERENCES public.task_events(id) ON DELETE SET NULL;
 
 
 --
@@ -20960,6 +20978,8 @@ ALTER TABLE ONLY public.tasks
 
 ALTER TABLE ONLY public.tasks
     ADD CONSTRAINT tasks_plan_id_fkey FOREIGN KEY (plan_id) REFERENCES public.task_plans(id) ON DELETE CASCADE;
+ALTER TABLE ONLY public.tasks
+    ADD CONSTRAINT tasks_continues_id_fkey FOREIGN KEY (continues_id) REFERENCES public.tasks(id) ON DELETE SET NULL;
 
 
 --
@@ -30086,17 +30106,87 @@ GRANT ALL ON FUNCTION public.task_outcome_set(p_task_id uuid, p_outcome text, p_
 
 -- Duplicar um evento ---------------------------------------------------------------------------------------------------
 
--- Cópias de um evento no mesmo ano, uma por data de p_copies ([{starts_on, date_pending}]), numa transação só. Vão o
--- órgão, o local, o horário, as seções, a cor, as partes e o acompanhamento, com a mesma antecedência em meses. Não vão
--- as marcas, o tema, as inscrições, o link, a observação, as datas alternativas nem a situação. Quem cria eventos no ano duplica
--- (task_event_save confere).
+-- Uma cópia do evento em p_plan_id, começando em p_day (interna: quem chama confere o dia). Vão o órgão, o local, o
+-- horário, as seções, a cor, o feriado, as partes e o acompanhamento, com a mesma antecedência em meses. Não vão as marcas,
+-- o tema, as inscrições, o link, a observação, os comentários, as datas alternativas nem a situação. Num ano novo
+-- (p_carry), quem saiu do grupo deixa de ser responsável. Quem cria eventos no ano copia (task_event_save confere).
+CREATE FUNCTION public.task_event_copy(p_event_id uuid, p_plan_id uuid, p_day date, p_date_pending boolean, p_carry boolean) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  e public.task_events; t public.tasks; shift int; lead int; saved uuid; followed uuid; refs jsonb; people uuid[]; starts date;
+begin
+  select * into e from public.task_events where id = p_event_id;
+  select * into t from public.tasks where event_id = e.id and kind = 'evento';
+  shift := p_day - e.starts_on;
+  saved := public.task_event_save(e.group_id, null, p_plan_id, e.organizer_id, e.title, e.short, p_day, e.ends_on + shift,
+    e.time_text, e.location, null, null, null, null,
+    array(select section_id from public.task_event_sections where event_id = e.id));
+  perform public.task_pending_set('evento', saved, array(select f from unnest(e.pending_fields) f where f in ('horario', 'local'))
+    || case when p_date_pending then array['data'] else '{}'::text[] end);
+  perform public.task_event_color_set(saved, e.color);
+  if e.holiday then perform public.task_event_holiday_set(saved, true); end if;
+  if exists (select 1 from public.task_event_parts where event_id = e.id) then
+    perform public.task_event_parts_set(saved, (select jsonb_agg(jsonb_build_object('mode', mode,
+      'starts_on', starts_on + shift, 'ends_on', ends_on + shift, 'location', location) order by starts_on, position)
+      from public.task_event_parts where event_id = e.id));
+  end if;
+  if p_carry then update public.task_events set continues_id = e.id where id = saved; end if;
+  if t.id is null then return saved; end if;
+  lead := (extract(year from age(date_trunc('month', e.starts_on), date_trunc('month', t.starts_on))) * 12
+    + extract(month from age(date_trunc('month', e.starts_on), date_trunc('month', t.starts_on))))::int;
+  starts := (date_trunc('month', p_day) - make_interval(months => greatest(coalesce(lead, 0), 0)))::date;
+  if p_carry then starts := greatest(starts, (select date_trunc('month', starts_on)::date from public.task_plans where id = p_plan_id)); end if;
+  refs := public.task_responsibles_copy(t.id, p_carry);
+  people := public.task_people_copy(t.id, p_carry);
+  followed := public.task_save(e.group_id, null, p_plan_id, 'evento', t.cadence, t.title, t.short, saved, starts, null, null, t.months,
+    array(select section_id from public.task_sections where task_id = t.id), t.remind_days, null, refs, public.task_origins_copy(t.id),
+    case when t.unit = 'pessoa' and cardinality(people) = 0 then 'grupo' else t.unit end, t.group_line, people, 'dia', '[]',
+    case when 'responsavel' = any(t.pending_fields) or refs = '[]' then array['responsavel'] else '{}'::text[] end);
+  if p_carry then update public.tasks set continues_id = t.id where id = followed; end if;
+  return saved;
+end;
+$$;
+REVOKE ALL ON FUNCTION public.task_event_copy(p_event_id uuid, p_plan_id uuid, p_day date, p_date_pending boolean, p_carry boolean) FROM PUBLIC;
+
+-- Partes de uma cópia, no formato de task_save (internas). p_active: só os adultos que continuam no grupo.
+CREATE FUNCTION public.task_responsibles_copy(p_task_id uuid, p_active boolean) RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  select coalesce(jsonb_agg(jsonb_build_object('associate_id', r.associate_id, 'area_id', r.area_id, 'service', r.service)
+    order by r.position), '[]') from public.task_responsibles r left join public.associates a on a.id = r.associate_id
+  where r.task_id = p_task_id and (not p_active or a.id is null or (a.active and a.branch = 'adulto' and a.deletion_due_on is null));
+$$;
+REVOKE ALL ON FUNCTION public.task_responsibles_copy(p_task_id uuid, p_active boolean) FROM PUBLIC;
+
+CREATE FUNCTION public.task_people_copy(p_task_id uuid, p_active boolean) RETURNS uuid[]
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  select array(select p.associate_id from public.task_people p join public.associates a on a.id = p.associate_id
+    where p.task_id = p_task_id and (not p_active or (a.active and a.deletion_due_on is null)) order by p.position);
+$$;
+REVOKE ALL ON FUNCTION public.task_people_copy(p_task_id uuid, p_active boolean) FROM PUBLIC;
+
+CREATE FUNCTION public.task_origins_copy(p_task_id uuid) RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  select coalesce(jsonb_agg(case when indicator_code is not null then jsonb_build_object('kind', 'indicador', 'code', indicator_code)
+    else jsonb_build_object('kind', 'outra', 'name', label) end order by position), '[]')
+  from public.task_origins where task_id = p_task_id;
+$$;
+REVOKE ALL ON FUNCTION public.task_origins_copy(p_task_id uuid) FROM PUBLIC;
+
+-- Cópias de um evento no mesmo ano, uma por data de p_copies ([{starts_on, date_pending}]), numa transação só.
 CREATE FUNCTION public.task_event_duplicate(p_event_id uuid, p_copies jsonb) RETURNS uuid[]
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
     AS $$
 declare
-  e public.task_events; t public.tasks; plan public.task_plans; item jsonb; day date; shift int; lead int;
-  saved uuid; created uuid[] := '{}'; pending text[];
+  e public.task_events; plan public.task_plans; item jsonb; day date; created uuid[] := '{}';
 begin
   select * into e from public.task_events where id = p_event_id;
   if e.id is null or not public.has_permission(e.group_id, 'acoes:criar') then raise exception 'evento_nao_encontrado_ou_sem_permissao'; end if;
@@ -30106,9 +30196,6 @@ begin
     raise exception 'informe_a_data_de_cada_copia';
   end if;
   if jsonb_array_length(p_copies) > 24 then raise exception 'no_maximo_24_copias'; end if;
-  select * into t from public.tasks where event_id = e.id and kind = 'evento';
-  lead := (extract(year from age(date_trunc('month', e.starts_on), date_trunc('month', t.starts_on))) * 12
-    + extract(month from age(date_trunc('month', e.starts_on), date_trunc('month', t.starts_on))))::int;
   for item in select value from jsonb_array_elements(p_copies) loop
     day := nullif(item->>'starts_on', '')::date;
     if day is null then raise exception 'informe_a_data_de_cada_copia'; end if;
@@ -30120,36 +30207,7 @@ begin
       and lower(x.title) = lower(e.title)) then
       raise exception '%', public.err('ja_existe_este_evento_na_data', jsonb_build_array(to_char(day, 'DD/MM/YYYY')));
     end if;
-    shift := day - e.starts_on;
-    saved := public.task_event_save(e.group_id, null, e.plan_id, e.organizer_id, e.title, e.short, day, e.ends_on + shift,
-      e.time_text, e.location, null, null, null, null,
-      array(select section_id from public.task_event_sections where event_id = e.id));
-    pending := array(select f from unnest(e.pending_fields) f where f in ('horario', 'local'))
-      || case when coalesce((item->>'date_pending')::boolean, false) then array['data'] else '{}'::text[] end;
-    perform public.task_pending_set('evento', saved, pending);
-    perform public.task_event_color_set(saved, e.color);
-    if exists (select 1 from public.task_event_parts where event_id = e.id) then
-      perform public.task_event_parts_set(saved, (select jsonb_agg(jsonb_build_object('mode', mode,
-        'starts_on', starts_on + shift, 'ends_on', ends_on + shift, 'location', location) order by starts_on, position)
-        from public.task_event_parts where event_id = e.id));
-    end if;
-    if t.id is not null then
-      perform public.task_save(e.group_id, null, e.plan_id, 'evento', t.cadence, t.title, t.short, saved,
-        (date_trunc('month', day) - make_interval(months => greatest(coalesce(lead, 0), 0)))::date, null, null, t.months,
-        array(select section_id from public.task_sections where task_id = t.id), t.remind_days, null,
-        (select coalesce(jsonb_agg(jsonb_build_object('associate_id', associate_id, 'area_id', area_id, 'service', service)
-          order by position), '[]') from public.task_responsibles where task_id = t.id),
-        (select coalesce(jsonb_agg(case when indicator_code is not null
-          then jsonb_build_object('kind', 'indicador', 'code', indicator_code)
-          else jsonb_build_object('kind', 'outra', 'name', label) end order by position), '[]')
-          from public.task_origins where task_id = t.id),
-        t.unit, t.group_line, array(select associate_id from public.task_people where task_id = t.id order by position),
-        'dia', '[]',
-        case when 'responsavel' = any(t.pending_fields)
-          or not exists (select 1 from public.task_responsibles where task_id = t.id)
-          then array['responsavel'] else '{}'::text[] end);
-    end if;
-    created := created || saved;
+    created := created || public.task_event_copy(e.id, e.plan_id, day, coalesce((item->>'date_pending')::boolean, false), false);
   end loop;
   return created;
 end;
@@ -30430,3 +30488,102 @@ begin
 end;
 $$;
 REVOKE ALL ON FUNCTION public.import_task_comments(p_group_id uuid, p_rows jsonb) FROM PUBLIC;
+
+-- Balanço e ano seguinte -----------------------------------------------------------------------------------------------
+
+-- Traz ações e eventos de um ano anterior para p_plan_id, cada um sabendo de onde veio (continues_id). Os eventos chegam com
+-- a data escolhida na tela (p_events: [{event_id, starts_on, date_pending}]) e trazem a ação deles; as datas das ações andam os
+-- anos de diferença. O que já veio não vem de novo; o que já existe no ano com o mesmo nome (e, no evento, a mesma data) só é
+-- ligado. Quem cria no ano traz (task_save e task_event_save conferem). Devolve quantos criou.
+CREATE FUNCTION public.task_year_carry(p_plan_id uuid, p_task_ids uuid[], p_events jsonb) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  plan public.task_plans; e public.task_events; t public.tasks; item jsonb; day date; years int; same uuid; saved uuid;
+  refs jsonb; people uuid[]; created int := 0;
+begin
+  select * into plan from public.task_plans where id = p_plan_id for update;
+  if plan.id is null or not public.has_permission(plan.group_id, 'acoes:criar') then raise exception 'plano_nao_encontrado'; end if;
+  perform public.task_year_check(plan.id, '{acoes:editar-acoes,acoes:editar-eventos}');
+  for item in select value from jsonb_array_elements(coalesce(p_events, '[]')) loop
+    select x.* into e from public.task_events x where x.id = (item->>'event_id')::uuid and x.group_id = plan.group_id;
+    if e.id is null then raise exception 'evento_nao_encontrado_3'; end if;
+    if (select year from public.task_plans where id = e.plan_id) >= plan.year then raise exception 'so_se_traz_de_um_ano_anterior'; end if;
+    continue when exists (select 1 from public.task_events where plan_id = plan.id and continues_id = e.id);
+    day := nullif(item->>'starts_on', '')::date;
+    if day is null then raise exception 'informe_a_data_de_cada_copia'; end if;
+    if day < plan.starts_on or day > make_date(plan.year, 12, 31) then
+      raise exception '%', public.err('a_data_do_evento_fica_fora_do_ano', jsonb_build_array(e.title, plan.year));
+    end if;
+    select id into same from public.task_events where plan_id = plan.id and starts_on = day and lower(title) = lower(e.title);
+    if same is null then
+      perform public.task_event_copy(e.id, plan.id, day, coalesce((item->>'date_pending')::boolean, false), true);
+      created := created + 1;
+    else
+      update public.task_events set continues_id = e.id where id = same and continues_id is null;
+    end if;
+  end loop;
+  for t in select x.* from public.tasks x where x.id = any(p_task_ids) order by x.position, x.created_at loop
+    if t.group_id <> plan.group_id then raise exception 'acao_nao_encontrada'; end if;
+    if t.kind = 'evento' then raise exception 'a_acao_do_evento_segue_o_evento'; end if;
+    years := plan.year - (select year from public.task_plans where id = t.plan_id);
+    if years <= 0 then raise exception 'so_se_traz_de_um_ano_anterior'; end if;
+    continue when exists (select 1 from public.tasks where plan_id = plan.id and continues_id = t.id);
+    select id into same from public.tasks where plan_id = plan.id and kind = t.kind and continues_id is null
+      and lower(title) = lower(t.title) order by position limit 1;
+    if same is not null then
+      update public.tasks set continues_id = t.id where id = same;
+      continue;
+    end if;
+    refs := public.task_responsibles_copy(t.id, true);
+    people := public.task_people_copy(t.id, true);
+    saved := public.task_save(plan.group_id, null, plan.id, t.kind, t.cadence, t.title, t.short,
+      (select id from public.task_events where plan_id = plan.id and continues_id = t.event_id limit 1),
+      case when t.starts_on is not null then greatest((t.starts_on + make_interval(years => years))::date, plan.starts_on) end,
+      (t.due_on + make_interval(years => years))::date,
+      -- "30.01" era do outro ano; "todo mês" continua valendo
+      case when t.kind in ('continua', 'sem_data') and t.date_text !~ '[0-9]{4}' then t.date_text end,
+      t.months, array(select section_id from public.task_sections where task_id = t.id), t.remind_days, t.notes, refs,
+      public.task_origins_copy(t.id), case when t.unit = 'pessoa' and cardinality(people) = 0 then 'grupo' else t.unit end,
+      t.group_line, people, t.due_kind,
+      (select coalesce(jsonb_agg(jsonb_build_object('label', label,
+        'starts_on', greatest((starts_on + make_interval(years => years))::date, plan.starts_on),
+        'ends_on', greatest((ends_on + make_interval(years => years))::date, plan.starts_on)) order by position), '[]')
+        from public.task_stages where task_id = t.id),
+      case when 'responsavel' = any(t.pending_fields) or refs = '[]' then array['responsavel'] else '{}'::text[] end);
+    if t.color is not null then perform public.task_color_set(saved, t.color); end if;
+    update public.tasks set continues_id = t.id where id = saved;
+    created := created + 1;
+  end loop;
+  return created;
+end;
+$$;
+REVOKE ALL ON FUNCTION public.task_year_carry(p_plan_id uuid, p_task_ids uuid[], p_events jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.task_year_carry(p_plan_id uuid, p_task_ids uuid[], p_events jsonb) TO authenticated;
+
+-- Dar por não feita: NÃO nas caixas que ficaram sem marca (p_cells: [{task_id, period, stage_id, section_id, associate_id}]).
+-- Nunca muda uma caixa já marcada; a observação dela continua. A marca prevista que não se confirmou também vira NÃO.
+CREATE FUNCTION public.task_checks_settle(p_plan_id uuid, p_cells jsonb) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare c jsonb; mark public.task_checks; done int := 0;
+begin
+  for c in select value from jsonb_array_elements(coalesce(p_cells, '[]')) loop
+    if not exists (select 1 from public.tasks where id = (c->>'task_id')::uuid and plan_id = p_plan_id) then
+      raise exception 'acao_nao_encontrada';
+    end if;
+    select x.* into mark from public.task_checks x where x.task_id = (c->>'task_id')::uuid
+      and x.period is not distinct from (c->>'period')::date and x.stage_id is not distinct from (c->>'stage_id')::uuid
+      and x.section_id is not distinct from (c->>'section_id')::uuid and x.associate_id is not distinct from (c->>'associate_id')::uuid;
+    continue when mark.id is not null and not mark.planned and (mark.value is not null or mark.done_on is not null);
+    perform public.task_check_set((c->>'task_id')::uuid, (c->>'period')::date, (c->>'section_id')::uuid, 'nao', null, mark.note,
+      (c->>'associate_id')::uuid, (c->>'stage_id')::uuid);
+    done := done + 1;
+  end loop;
+  return done;
+end;
+$$;
+REVOKE ALL ON FUNCTION public.task_checks_settle(p_plan_id uuid, p_cells jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.task_checks_settle(p_plan_id uuid, p_cells jsonb) TO authenticated;

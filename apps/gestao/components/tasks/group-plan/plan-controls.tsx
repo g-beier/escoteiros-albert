@@ -23,6 +23,7 @@ export function PlanControls({
   canPlan,
   canEdit,
   canApprove,
+  canCarry,
 }: {
   plans: GroupPlan[];
   plan: GroupPlan;
@@ -30,6 +31,8 @@ export function PlanControls({
   canPlan: boolean;
   canEdit: boolean;
   canApprove: boolean;
+  /** Cria ações ou eventos neste ano. */
+  canCarry: boolean;
 }) {
   const router = useRouter();
   const [run, running] = useCatalogCommand();
@@ -42,6 +45,7 @@ export function PlanControls({
         run(() => setPlanStatus(plan.id, to), { title, description, confirmLabel: label, destructive: false }),
     };
   const year = plan.startYear;
+  const before = plans.find((item) => item.startYear < year);
   const groups: RowActionGroups = [
     [
       canEdit && {
@@ -53,6 +57,11 @@ export function PlanControls({
               : `/acoes/plano-de-grupo/novo?ano=${year}`,
           ),
       },
+      canCarry &&
+        before && {
+          label: `Trazer de ${before.startYear}…`,
+          onSelect: () => router.push(`/acoes/plano-de-grupo/trazer?plano=${year}`),
+        },
       canPlan && { label: "Novo plano…", onSelect: () => router.push("/acoes/plano-de-grupo/novo") },
     ],
     [
@@ -69,13 +78,12 @@ export function PlanControls({
           .filter(Boolean)
           .join(" "),
       ),
-      move(
-        "aprovado",
-        "encerrado",
-        "Encerrar o ano",
-        `Encerrar o ano de ${year}?`,
-        "Nada mais muda nele, nem as marcas. Quem revisa as Ações pode desfazer.",
-      ),
+      // antes, decidir o que ficou em aberto
+      canApprove &&
+        plan.status === "aprovado" && {
+          label: "Encerrar o ano…",
+          onSelect: () => router.push(`/acoes/plano-de-grupo/encerrar?plano=${year}`),
+        },
       move(
         "aprovado",
         "rascunho",

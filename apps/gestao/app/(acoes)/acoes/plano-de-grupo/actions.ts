@@ -5,6 +5,8 @@ import type { ActionResult } from "@geas/ui/lib/use-action-toast";
 import type { Issue } from "@geas/ui/lib/live-validation";
 import { InputError, runAction } from "@/lib/action";
 import * as groupPlan from "@/lib/server/tasks/group-plan";
+import * as catalog from "@/lib/server/tasks/catalog";
+import * as yearEnd from "@/lib/server/tasks/year-end";
 import { permissionOrError } from "@/lib/server/session";
 import {
   INDICATOR_MAX,
@@ -19,6 +21,7 @@ import {
   type GoalOutcome,
 } from "@/lib/tasks/group-plan";
 import { isPlanStatus, type PlanStatus } from "@/lib/tasks/model";
+import { carriedDate } from "@/lib/tasks/year-end";
 import { id, notes, optionalId, text } from "../form-data";
 
 // Plano de Grupo (Doc 02). As regras (quem muda em cada situação, limite de indicadores, prazo da meta) ficam nas funções
@@ -116,11 +119,91 @@ const STATUS_DONE: Record<PlanStatus, string> = {
 export async function setPlanStatus(planId: string, status: PlanStatus): Promise<ActionResult> {
   return runAction(
     () => permissionOrError("acoes:revisar-acoes"),
-    async ({ db }) => {
+    async ({ db, groupId }) => {
       if (!isPlanStatus(status)) throw new InputError("Situação inválida.");
+      if (status === "encerrado") {
+        const open = await yearEnd.openTasks(db, groupId, await yearOf(db, groupId, planId));
+        if (open.length)
+          throw new InputError(
+            open.length === 1
+              ? "Falta decidir 1 ação em aberto antes de encerrar o ano."
+              : `Falta decidir ${open.length} ações em aberto antes de encerrar o ano.`,
+          );
+      }
       await groupPlan.setPlanStatus(db, planId, status);
       revalidate();
       return STATUS_DONE[status];
+    },
+  );
+}
+
+// Fim do ano e ano seguinte ----------------------------------------------------------------------------------------------
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const plural = (count: number, one: string, many: string) => (count === 1 ? one : `${count} ${many}`);
+
+async function yearOf(db: Parameters<typeof catalog.plans>[0], groupId: string, planId: string) {
+  const plan = (await catalog.plans(db, groupId)).find((item) => item.id === planId);
+  if (!plan) throw new InputError("Ano não encontrado. Recarregue a página.");
+  return plan;
+}
+
+export type YearDecision = "levar" | "nao_feita" | "cancelar";
+
+/** Decide ações em aberto do ano, várias de uma vez. As que alguém já resolveu enquanto isso ficam como estão. */
+export async function decideTasks(planId: string, taskIds: string[], decision: YearDecision): Promise<ActionResult> {
+  return runAction(
+    () => permissionOrError("acoes:ver"),
+    async ({ db, groupId }) => {
+      const chosen = new Set(taskIds);
+      const plan = await yearOf(db, groupId, planId);
+      const open = (await yearEnd.openTasks(db, groupId, plan)).filter(({ task }) => chosen.has(task.id));
+      if (!open.length) throw new InputError("Escolha pelo menos uma ação em aberto.");
+      const tasks = open.map(({ task }) => task);
+      const cells = open.flatMap((item) => item.cells);
+      let done: string;
+      if (decision === "cancelar") {
+        await yearEnd.cancelAll(db, tasks);
+        done = plural(tasks.length, "Ação cancelada.", "ações canceladas.");
+      } else if (decision === "nao_feita") {
+        await yearEnd.settle(db, plan.id, cells);
+        done = plural(tasks.length, "Ação dada por não feita.", "ações dadas por não feitas.");
+      } else if (decision === "levar") {
+        const next = (await catalog.plans(db, groupId)).find((item) => item.year === plan.year + 1);
+        if (!next) throw new InputError(`Crie o ano de ${plan.year + 1} antes de levar ações para ele.`);
+        const followed = tasks.filter((task) => task.kind === "evento" && task.eventId && task.eventStartsOn);
+        const events = followed.map((task) => ({
+          eventId: task.eventId!,
+          ...carriedDate({ startsOn: task.eventStartsOn!, commemorative: false }, plan.year, next.year),
+        }));
+        const others = tasks.filter((task) => !followed.includes(task)).map((task) => task.id);
+        await yearEnd.carryAndSettle(db, plan.id, next.id, others, events, cells);
+        done = plural(tasks.length, `Ação levada para ${next.year}.`, `ações levadas para ${next.year}.`);
+      } else throw new InputError("Decisão inválida.");
+      revalidate();
+      return done;
+    },
+  );
+}
+
+/** Traz do ano anterior o que foi escolhido na tela, com a data de cada evento. */
+export async function carryYear(
+  planId: string,
+  taskIds: string[],
+  events: yearEnd.CarriedEvent[],
+): Promise<ActionResult> {
+  return runAction(
+    () => permissionOrError("acoes:criar"),
+    async ({ db }) => {
+      if (![planId, ...taskIds, ...events.map((event) => event.eventId)].every((value) => UUID.test(value)))
+        throw new InputError("Escolha inválida. Recarregue a página.");
+      if (!taskIds.length && !events.length) throw new InputError("Escolha o que trazer.");
+      if (!events.every((event) => ISO_DATE.test(event.startsOn)))
+        throw new InputError("Informe a data de cada evento escolhido.");
+      const created = await yearEnd.carry(db, planId, taskIds, events);
+      revalidate();
+      return created ? plural(created, "1 item trazido.", "itens trazidos.") : "Tudo isso já estava no ano.";
     },
   );
 }

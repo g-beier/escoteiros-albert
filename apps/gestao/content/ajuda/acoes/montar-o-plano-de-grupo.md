@@ -51,7 +51,7 @@ Um plano aprovado pode mudar. Indicadores, diagnóstico e metas só são alterad
 
 Ações e eventos do ano aprovado só são criados e alterados por quem tem **Mudar qualquer ação** ou **Mudar qualquer evento**. Quem não tem fala com a coordenação das Ações. Todos os responsáveis continuam marcando.
 
-No fim do ano, **Encerrar o ano…** deixa tudo só para consulta. O mesmo menu desfaz o encerramento ou reabre o ano como rascunho.
+No fim do ano, [veja o balanço e encerre](encerrar-o-ano.md). O mesmo menu desfaz o encerramento ou reabre o ano como rascunho.
 
 ## Ver o que mudou
 

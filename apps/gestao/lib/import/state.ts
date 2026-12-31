@@ -242,6 +242,8 @@ export type StateTaskEvent = {
   color?: string | null;
   /** Data especial marcada como feriado. */
   holiday?: boolean;
+  /** O mesmo evento no ano anterior. */
+  continues?: string | null;
 };
 export type StateTask = {
   id: string;
@@ -283,6 +285,8 @@ export type StateTask = {
   outcome?: string | null;
   outcomeNote?: string | null;
   outcomeOn?: string | null;
+  /** A mesma ação no ano anterior. */
+  continues?: string | null;
 };
 /** Complementos das Ações para exportar tudo e reimportar (plano, órgãos, áreas, espaços, marcas, presença). */
 export type StateTasksExtra = {

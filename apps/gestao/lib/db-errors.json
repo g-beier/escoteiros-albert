@@ -331,6 +331,8 @@
   "informe_a_data_de_cada_copia": "Informe a data de cada cópia",
   "no_maximo_24_copias": "No máximo 24 cópias de uma vez",
   "a_copia_fica_fora_do_ano": "A data da cópia fica fora do ano de {1}",
+  "a_data_do_evento_fica_fora_do_ano": "A data de “{1}” fica fora do ano de {2}",
+  "so_se_traz_de_um_ano_anterior": "Só se trazem ações e eventos de um ano anterior",
   "ja_existe_este_evento_na_data": "Já existe este evento em {1}: nenhuma cópia foi criada",
   "evento_nao_encontrado_ou_sem_permissao": "Evento não encontrado ou sem permissão",
   "exclusao_diaria_falhou": "A exclusão diária de associados em quarentena falhou: {1}",

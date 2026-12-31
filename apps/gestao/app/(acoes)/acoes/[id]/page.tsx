@@ -12,6 +12,7 @@ import { pageSession } from "@/lib/server/session";
 import { motivesOf } from "@/lib/server/tasks/card";
 import { tasksContext } from "@/lib/server/tasks/context";
 import * as tasksData from "@/lib/server/tasks/tasks";
+import { neighbours } from "@/lib/server/tasks/year-end";
 import { monthOf } from "@/lib/tasks/dates";
 import { eventDatesLabel, eventThemeLabel } from "@/lib/tasks/labels";
 import { TASK_CADENCE_LABELS, TASK_KIND_LABELS } from "@/lib/tasks/model";
@@ -32,9 +33,10 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   const ctx = await tasksContext(member, String(task.planYear));
   const plan = ctx.plan;
   if (!plan) notFound();
-  const [checks, motives] = await Promise.all([
+  const [checks, motives, years] = await Promise.all([
     tasksData.checks(member.db, member.groupId, { taskIds: [task.id] }),
     motivesOf(member, task),
+    neighbours(member.db, task.id),
   ]);
   const index = indexChecks(checks);
   const current = monthOf(ctx.today);
@@ -94,6 +96,22 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
                   >
                     {[event.title, eventThemeLabel(event.theme, event.pendingFields)].filter(Boolean).join(" · ")} (
                     {eventDatesLabel(event, plan.year)})
+                  </Link>
+                </>
+              )}
+              {years.before && (
+                <>
+                  {" · "}
+                  <Link href={`/acoes/${years.before.id}`} className="font-medium text-primary hover:underline">
+                    veio de {years.before.year}
+                  </Link>
+                </>
+              )}
+              {years.after && (
+                <>
+                  {" · "}
+                  <Link href={`/acoes/${years.after.id}`} className="font-medium text-primary hover:underline">
+                    continua em {years.after.year}
                   </Link>
                 </>
               )}

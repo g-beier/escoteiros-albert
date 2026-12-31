@@ -8,7 +8,7 @@
 - [x] **Etapa 2:** origens, indicadores à vista e cancelar
 - [x] **Etapa 3:** duplicar evento
 - [x] **Etapa 4:** comentários e sininho
-- [ ] **Etapa 5:** balanço e montagem do ano seguinte (antes do Indaba de novembro de 2027)
+- [x] **Etapa 5:** balanço, encerramento e montagem do ano seguinte
 
 Cada etapa inclui a exportação e a importação dos seus dados e a revisão das permissões. A ordem começa pela base, porque
 as outras usam a situação do ano e das ações.
@@ -96,6 +96,16 @@ No plano de 2027 são 232 ações: 127 vêm de indicador, 63 do calendário, 21 
 - **Balanço** por indicador: ações feitas, não feitas e canceladas; o que foi ajustado (a comparação de versões filtrada); diagnóstico anterior ao lado do novo.
 - **Encerrar** abre a lista do que está aberto: levar para o próximo ano, cancelar ou dar por não feita. Encerra só com tudo decidido.
 - **Montar o ano seguinte:** além das metas em aberto (já existe), escolher rotinas, ações não feitas ou canceladas e eventos de todo ano, estes com a data a definir. Cada cópia guarda de qual ação veio.
+
+**Como ficou**
+
+- **Balanço** é a terceira aba do Plano de Grupo; **Encerrar o ano…** e **Trazer de AAAA…** ficam no menu ⋯.
+- "Dar por não feita" não é uma situação nova: grava NÃO nas caixas vazias (`task_checks_settle`), sem tocar no que já foi
+  marcado. Assim há um lugar só para saber o que aconteceu.
+- Em aberto = alguma caixa do ano sem resposta, também nos meses que ainda não chegaram (`lib/tasks/year-end.ts`). A
+  Server Action recusa encerrar enquanto houver alguma.
+- Trazer (`task_year_carry`) guarda em `continues_id` de qual ação ou evento a cópia veio, e não repete o que já veio.
+  O que já existe no ano novo com o mesmo nome só é ligado.
 
 ## Exportação e importação (parte da entrega de cada etapa)
 

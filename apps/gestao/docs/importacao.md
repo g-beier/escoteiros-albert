@@ -1063,13 +1063,14 @@ ano;número;nome;data;conteúdo
 | `resultado` |  | `realizado`, `cancelado` | Evento do grupo que já passou: realizado ou cancelado. |  |
 | `cor` |  | `amarelo`, `verde`, `grena`, `vermelho`, `azul`, `lilas`, `areia`, `laranja` | Cor no Calendário: amarelo, verde, grena, vermelho, azul, lilas, areia ou laranja. Vazio = não muda; sem cor escolhida, vale a do responsável pela ação do evento. |  |
 | `feriado` |  | sim/não | Data especial que é feriado: o sábado próximo fica em cinza no Calendário. Vazio = não muda; num evento novo das Datas especiais, vale `sim` nos feriados nacionais, do RS e de Porto Alegre. |  |
+| `continua o evento` |  | id do app | Id do mesmo evento no ano anterior. |  |
 
 Exemplo:
 
 ```csv
-id;ano;órgão;evento;nome curto;início;fim;horário;local;tema;seções;supersábado;inscrições até;link;observação;código;partes;datas alternativas;a definir;resultado;cor;feriado
-;2027;GEAS;Acampamento Geral de Grupo;AGG;01/05/2027;02/05/2027;;Sítio;;;sim;;;;;;;;;;
-;2027;Cursos;Curso Preliminar (EaD);CP EaD;25/03/2027;30/04/2027;;;;;não;08/02/2027;;;;;;;;;
+id;ano;órgão;evento;nome curto;início;fim;horário;local;tema;seções;supersábado;inscrições até;link;observação;código;partes;datas alternativas;a definir;resultado;cor;feriado;continua o evento
+;2027;GEAS;Acampamento Geral de Grupo;AGG;01/05/2027;02/05/2027;;Sítio;;;sim;;;;;;;;;;;
+;2027;Cursos;Curso Preliminar (EaD);CP EaD;25/03/2027;30/04/2027;;;;;não;08/02/2027;;;;;;;;;;
 ```
 
 ### `acoes.csv`: Ações: ações do Programa de Grupo
@@ -1109,15 +1110,16 @@ id;ano;órgão;evento;nome curto;início;fim;horário;local;tema;seções;supers
 | `situação` (ou `situacao`) |  | `cancelada` | cancelada. Vazio = não muda. A de um evento segue o evento (acoes-eventos.csv). |  |
 | `observação da situação` (ou `observacao da situacao`, `motivo`) |  | texto (até 300) | Por que foi cancelada. |  |
 | `situação em` (ou `situacao em`) |  | data dd/mm/aaaa | Dia em que foi cancelada. Vazio = hoje. |  |
+| `continua a ação` |  | id do app | Id da mesma ação no ano anterior. |  |
 
 Exemplo:
 
 ```csv
-id;ano;tipo;ação;nome curto;evento;responsáveis;acompanhamento;início;data;data em texto;data como na planilha;meses;seções;origem;avisar;observação;por;linha do grupo;etapas;pessoas;prazo;data do evento;código;data a definir;cor;situação;observação da situação;situação em
-;2027;evento;Acampamento Geral de Grupo;;AGG;"Presidente; DME; Chefias";;01/02/2027;;;;;;calendário;;;;;;;;;;;;;;
-;2027;contínua;Organização digital dos comprovantes;;;DF;;;;Sempre;;"1;2;3;4;5;6;7;8;9;10;11;12";;118-120;;;;;;;;;;;;;;
-;2027;sem data fixa;Avaliação da Pastelada;;;Diretoria;;;10/05/2027;Até 10.5;;;;124;;;;;;;até;;;;;;;
-;2027;ação do mês;Revisão do plano;;;Diretoria;;;01/09/2027;;;;;;;;;;;;no mês;;;;;;;
+id;ano;tipo;ação;nome curto;evento;responsáveis;acompanhamento;início;data;data em texto;data como na planilha;meses;seções;origem;avisar;observação;por;linha do grupo;etapas;pessoas;prazo;data do evento;código;data a definir;cor;situação;observação da situação;situação em;continua a ação
+;2027;evento;Acampamento Geral de Grupo;;AGG;"Presidente; DME; Chefias";;01/02/2027;;;;;;calendário;;;;;;;;;;;;;;;
+;2027;contínua;Organização digital dos comprovantes;;;DF;;;;Sempre;;"1;2;3;4;5;6;7;8;9;10;11;12";;118-120;;;;;;;;;;;;;;;
+;2027;sem data fixa;Avaliação da Pastelada;;;Diretoria;;;10/05/2027;Até 10.5;;;;124;;;;;;;até;;;;;;;;
+;2027;ação do mês;Revisão do plano;;;Diretoria;;;01/09/2027;;;;;;;;;;;;no mês;;;;;;;;
 ```
 
 ### `acoes-acompanhamento.csv`: Ações: acompanhamento (as marcas da grade de cada ação)

@@ -3683,6 +3683,13 @@ export const FILES: readonly FileSpec[] = [
         help: "Data especial que é feriado: o sábado próximo fica em cinza no Calendário. Vazio = não muda; num evento novo das Datas especiais, vale `sim` nos feriados nacionais, do RS e de Porto Alegre.",
         example: "",
       },
+      {
+        key: "continues",
+        header: "continua o evento",
+        type: { kind: "id" },
+        help: "Id do mesmo evento no ano anterior.",
+        example: "",
+      },
     ],
     example: {
       header: [
@@ -3708,6 +3715,7 @@ export const FILES: readonly FileSpec[] = [
         "resultado",
         "cor",
         "feriado",
+        "continua o evento",
       ],
       rows: [
         [
@@ -3733,6 +3741,7 @@ export const FILES: readonly FileSpec[] = [
           "",
           "",
           "",
+          "",
         ],
         [
           "",
@@ -3748,6 +3757,7 @@ export const FILES: readonly FileSpec[] = [
           "",
           "não",
           "08/02/2027",
+          "",
           "",
           "",
           "",
@@ -4039,6 +4049,13 @@ export const FILES: readonly FileSpec[] = [
         help: "Dia em que foi cancelada. Vazio = hoje.",
         example: "",
       },
+      {
+        key: "continues",
+        header: "continua a ação",
+        type: { kind: "id" },
+        help: "Id da mesma ação no ano anterior.",
+        example: "",
+      },
     ],
     example: {
       header: [
@@ -4071,6 +4088,7 @@ export const FILES: readonly FileSpec[] = [
         "situação",
         "observação da situação",
         "situação em",
+        "continua a ação",
       ],
       rows: [
         [
@@ -4089,6 +4107,7 @@ export const FILES: readonly FileSpec[] = [
           "",
           "",
           "calendário",
+          "",
           "",
           "",
           "",
@@ -4134,6 +4153,7 @@ export const FILES: readonly FileSpec[] = [
           "",
           "",
           "",
+          "",
         ],
         [
           "",
@@ -4165,6 +4185,7 @@ export const FILES: readonly FileSpec[] = [
           "",
           "",
           "",
+          "",
         ],
         [
           "",
@@ -4189,6 +4210,7 @@ export const FILES: readonly FileSpec[] = [
           "",
           "",
           "no mês",
+          "",
           "",
           "",
           "",

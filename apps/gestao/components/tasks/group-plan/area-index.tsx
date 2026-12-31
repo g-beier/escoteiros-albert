@@ -2,21 +2,18 @@
 
 import { useEffect, useState } from "react";
 import {
-  IconCircleCheckFilled,
-  IconCircleDashed,
-  IconContrastFilled,
   IconHeartHandshake,
   IconSitemap,
   IconTent,
   IconTrendingUp,
   IconUsersGroup,
-  IconCircleXFilled,
   IconCoins,
   type Icon,
 } from "@tabler/icons-react";
 import { cn } from "@geas/ui/lib/utils";
+import { ANSWER_LOOK } from "@/components/tasks/group-plan/answer-look";
 import { CodeLabel } from "@/components/tasks/group-plan/code-label";
-import { answerLabel, type Answer, type IndicatorArea, type PlanIndicator } from "@/lib/tasks/group-plan";
+import { answerLabel, type IndicatorArea, type PlanIndicator } from "@/lib/tasks/group-plan";
 
 /** A área se reconhece pelo ícone, pelo nome e pelo lugar; cor fica só para a resposta. */
 export const AREA_ICON: Record<IndicatorArea, Icon> = {
@@ -26,30 +23,6 @@ export const AREA_ICON: Record<IndicatorArea, Icon> = {
   Gestão: IconSitemap,
   Finanças: IconCoins,
   Crescimento: IconTrendingUp,
-};
-
-/** Aparência de cada resposta, no cartão e no índice: fundo claro e o tom escuro só no texto, como nas badges. */
-export const ANSWER_LOOK: Record<Answer | "vazia", { icon: Icon; panel: string; text: string }> = {
-  sim: {
-    icon: IconCircleCheckFilled,
-    panel: "bg-success-soft",
-    text: "text-success",
-  },
-  parcial: {
-    icon: IconContrastFilled,
-    panel: "bg-caution-soft",
-    text: "text-caution",
-  },
-  nao: {
-    icon: IconCircleXFilled,
-    panel: "bg-destructive-soft",
-    text: "text-destructive",
-  },
-  vazia: {
-    icon: IconCircleDashed,
-    panel: "bg-muted",
-    text: "text-muted-foreground",
-  },
 };
 
 /** Código do cartão que passa pela linha a 20% do alto da janela; entre dois cartões, fica o último. */

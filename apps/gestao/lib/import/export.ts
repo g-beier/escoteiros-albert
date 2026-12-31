@@ -844,6 +844,7 @@ export function taskEventsCsv(tasks: StateTasks, sections: ExportSection[]): str
       e.outcome ? showChoice(EVENT_OUTCOME_CHOICES, e.outcome) : "",
       e.color ?? "",
       yesNo(e.holiday ?? false),
+      e.continues ?? "",
     ]),
   );
 }
@@ -903,6 +904,7 @@ export function tasksCsv(tasks: StateTasks, sections: ExportSection[]): string {
         t.outcome ? showChoice(TASK_OUTCOME_CHOICES, t.outcome) : "",
         t.outcomeNote ?? "",
         showDate(t.outcomeOn),
+        t.continues ?? "",
       ];
     }),
   );

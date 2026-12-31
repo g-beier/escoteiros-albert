@@ -1,7 +1,7 @@
 "use client";
 
 import { Statement } from "@/components/tasks/group-plan/statement";
-import { ANSWER_LOOK } from "@/components/tasks/group-plan/area-index";
+import { ANSWER_LOOK } from "@/components/tasks/group-plan/answer-look";
 import { cn } from "@geas/ui/lib/utils";
 import { answerLabel, indicatorLabel, type TaskMotive } from "@/lib/tasks/group-plan";
 

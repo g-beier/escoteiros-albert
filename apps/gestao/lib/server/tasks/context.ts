@@ -3,6 +3,8 @@ import type { Member } from "@/lib/server/session";
 import * as catalog from "@/lib/server/tasks/catalog";
 import * as events from "@/lib/server/tasks/events";
 import * as groupPlan from "@/lib/server/tasks/group-plan";
+import { formAccess } from "@/lib/tasks/access";
+import type { TaskPlan } from "@/lib/tasks/model";
 import { questionResolver } from "@/lib/tasks/group-plan";
 import { scouterBranches, serviceResolver } from "@/lib/tasks/labels";
 
@@ -63,6 +65,20 @@ export async function tasksContext(member: Member, year?: string | null) {
 }
 
 export type TasksContext = Awaited<ReturnType<typeof tasksContext>>;
+
+/** O que os formulários e a janela de acompanhamento precisam, no ano do plano. */
+export const formContext = (ctx: TasksContext, plan: TaskPlan, member: Member) => ({
+  plan,
+  areas: ctx.areas,
+  adults: ctx.adults,
+  sections: ctx.sections,
+  events: ctx.events,
+  organizers: ctx.organizers,
+  today: ctx.today,
+  superSaturdays: ctx.superSaturdays,
+  origins: ctx.origins,
+  ...formAccess(member, plan.status),
+});
 
 /** `?ano=` para links que mantêm o plano escolhido (vazio quando é o plano padrão). */
 export const yearQuery = (requested: string | undefined | null) =>
