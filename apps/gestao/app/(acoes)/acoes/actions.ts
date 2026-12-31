@@ -215,7 +215,7 @@ function readStages(json: string): TaskStage[] {
 export async function saveTask(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   return runAction(
     () => permissionOrError("acoes:criar"),
-    async ({ db, groupId }) => {
+    async ({ db, groupId, can }) => {
       const task = readTask(formData);
       const taskId = await tasks.save(db, groupId, task);
       // só a ação do mês manda o campo; sem ele, a cor fica como está
@@ -223,6 +223,8 @@ export async function saveTask(_previous: ActionResult, formData: FormData): Pro
         const color = text(formData, "color");
         await tasks.setColor(db, taskId, isFillColor(color) ? color : null);
       }
+      if (task.id && can("acoes:revisar-acoes") && text(formData, "reviewed") === "on")
+        await tasks.review(db, groupId, { tasks: [taskId], events: [], checks: [] });
       revalidate();
       return task.id ? "Ação salva." : "Ação cadastrada.";
     },

@@ -18,6 +18,7 @@ import {
   MultiPicker,
   PendingToggle,
   responsibleOptions,
+  ReviewedToggle,
 } from "@/components/tasks/fields";
 import { OriginField } from "@/components/tasks/origin-field";
 import type { TaskFormContext } from "@/components/tasks/task-dialog";
@@ -73,15 +74,7 @@ export function EventDialog({
       hidden={{}}
       validate={eventIssues}
       marksRequired
-      footerStart={
-        event?.toReview &&
-        context.canReview && (
-          <label className="flex items-center gap-2 text-sm">
-            <Checkbox name="reviewed" defaultChecked />
-            Marcar como revisado
-          </label>
-        )
-      }
+      footerStart={context.canReview && (event?.toReview || task?.toReview) && <ReviewedToggle />}
     >
       <EventFields
         context={context}

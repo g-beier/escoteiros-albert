@@ -20,6 +20,7 @@ import {
   MultiPicker,
   PendingToggle,
   responsibleOptions,
+  ReviewedToggle,
 } from "@/components/tasks/fields";
 import type { formAccess } from "@/lib/tasks/access";
 import { addMonths, monthName, monthOf } from "@/lib/tasks/dates";
@@ -452,6 +453,7 @@ export function TaskDialog({
       hidden={{}}
       validate={taskIssues}
       marksRequired
+      footerStart={context.canReview && task.toReview && <ReviewedToggle />}
     >
       {kinds.length > 1 && (
         <KindChoice value={kind} onValueChange={setKind} kinds={kinds} idPrefix={`task-${task.id}`} />

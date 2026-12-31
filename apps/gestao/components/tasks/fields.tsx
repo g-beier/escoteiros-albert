@@ -445,3 +445,13 @@ export function CheckList({
     </fieldset>
   );
 }
+
+/** No rodapé do formulário do que está para revisar, para quem revisa: já ligada, salvar aceita. */
+export const ReviewedToggle = () => (
+  <span className="flex items-center gap-1.5">
+    <Checkbox id="reviewed" name="reviewed" defaultChecked />
+    <Label htmlFor="reviewed" className="font-normal">
+      Marcar como revisado
+    </Label>
+  </span>
+);
