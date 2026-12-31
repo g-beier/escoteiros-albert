@@ -161,7 +161,7 @@ No navegador (desktop e celular):
 - Início e rolagem da tabela de lançamentos.
 - `/financeiro/mensalidades/controle`: valores individuais, não pago, entradas/saídas/retornos.
 - Celular: cartões de `/financeiro/lancamentos/movimentacoes` e `/detalhamento` (seleção, rodapé fixo); desktop com mais de 300 lançamentos carregados (virtualização, teclado).
-- Comprovantes: HEIC real e arquivo perto de 10 MB (fluxo básico coberto pelo e2e).
+- Comprovantes: HEIC real e arquivo perto de 3 MB (fluxo básico coberto pelo e2e).
 - `/financeiro/lancamentos/movimentacoes`: "Limpar filtros" seguido de busca antes da navegação terminar pode trazer de volta o filtro antigo.
 - Importação: bloco de saldo inicial na conferência e aba "Perfis de leitura" (`/financeiro/configuracoes/perfis`).
 - `/login` e `/usuarios` com a aparência de antes.
@@ -186,7 +186,7 @@ O agrupamento por origem em `/acoes/lista` faz parte desta frente. O escopo est�
 
 ### Regras para os agentes
 
-- Cada frente em worktree própria, um commit por item, `npm run lint`, `npm run typecheck` e `npm test` verdes; SQL testado com `db/tests/`.
-- Worktree criada a partir de `main`; numeração de migrations reservada por frente para evitar colisão.
+- Trabalhar na pasta principal, uma branch por frente criada da `origin/main`, um commit por item, `npm run lint`, `npm run typecheck` e `npm test` verdes; SQL testado com `db/tests/`.
+- Mudança de banco: `db/init/schema.sql` e um arquivo idempotente em `db/changes/`.
 - Seguir `CLAUDE.md` (PageHeader, rótulos visíveis, escrita só por funções SQL auditadas, `lib/server/session.ts`) e `AGENTS.md` (Next.js desta versão).
 - Atualizar este BACKLOG e os `docs/` ao concluir.

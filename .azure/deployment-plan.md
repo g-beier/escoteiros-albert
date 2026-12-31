@@ -1,6 +1,6 @@
 # Azure Deployment Plan
 
-> **Status em 2026-12-28:** Gestão no ar no Azure, com domínio próprio, na versão de 28/12 (`24160b04`: permissões por pessoa, reserva de espaços e novo Calendário), ainda com dados fictícios. As etapas 4 e 5 registram as verificações operacionais e o corte de dados.
+> **Status em 2026-12-28:** Gestão no ar no Azure, com domínio próprio, na versão de 28/12 (`24160b04`: permissões por pessoa, reserva de espaços e novo Calendário), já com os **dados reais** do grupo (confirmado em 2026-12-31). As etapas 4 e 5 registram o que ainda falta verificar.
 
 Generated: 2026-11-21, revisado com estimativa de uso. Elaborado **sem login no Azure**, a pedido do usuário.
 Escopo inicial (2026-11-22): ajustes no projeto de desenvolvimento, com os dados de produção previstos para 2027. Atualização de 2026-12-15: etapas 1 a 3 feitas (revisão 4, opção C, com login);
@@ -321,7 +321,7 @@ Voltar atrás depois do passo 4 pede as duas coisas: republicar o commit anterio
 
 ### Etapa 5: corte (~1 dia)
 - [x] Domínio `app.escoteirosalbert.com.br` (2026-12-16): CNAME + TXT `asuid.app`, hostname e certificado gerenciado do App Service (bind SNI pela API REST: `az webapp config ssl bind` quebra com `host_names` nulo), `APP_URL_CUSTOM` + `azd provision` (APP_URL e CORS do Blob), `github-setup.sh`; redirect do cliente OAuth trocado para o domínio novo
-- [ ] Banco vazio (apagar fictícios com confirmação), primeiro administrador, cadastros de 2027
+- [x] Dados reais em produção (confirmado pelo usuário em 2026-12-31)
 - [ ] Conferir saldos de abertura em 01/01/2027; lembrete de renovação do crédito
 - [ ] Revisar custo após 30 dias
 

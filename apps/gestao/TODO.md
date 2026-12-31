@@ -1,9 +1,12 @@
 # TO DO
 
-**Prioridades em 2026-12-18:** Ações (Indicadores, Origem e Plano de Grupo) e conferência anual do
-Inventário. O Gestão já está no ar no Azure e o Financeiro está funcionando bem. O corte para os dados reais
-(etapa 5) e as verificações operacionais que faltam (etapa 4) ficam no
-[plano do Azure](../../.azure/deployment-plan.md#7-execution-checklist).
+**Agora (2026-12-31):** testar em uso a branch `feat/attachment-kinds` e entregá-la. A produção já tem os **dados reais**:
+antes do deploy, ensaiar os 15 arquivos de `db/changes/` de 29 e 30/12 num banco descartável com o schema da `main`,
+combinar a janela e anotar a hora do ponto de restauração.
+
+**Depois, sem data:** todas as frentes abaixo. As verificações operacionais que faltam estão no
+[plano do Azure](../../.azure/deployment-plan.md#7-execution-checklist); as do Financeiro e a exportação contábil, no
+[BACKLOG](BACKLOG.md); as outras do Inventário, no [backlog do Inventário](docs/inventario/BACKLOG.md).
 
 ## Doc 02 – Plano de Grupo (módulo Ações)
 
@@ -62,10 +65,8 @@ cada um com o seu assistente quando o procedimento gravar algo no app (texto pur
 Já em uso: regras e vocabulário em
 [Frequência e previsão de presença](docs/associados/modelo.md#frequência-e-previsão-de-presença). Falta:
 
-1. **Exportar tudo:** respostas da previsão, vínculos com eventos do Ações e lançamentos sem data (hoje ficam fora do
-   CSV; `lib/import/coverage.ts`).
-2. **Previsão no Registro rápido:** fila sem sinal (`/rapido/presenca` só responde com conexão).
-3. **Frequência dos adultos no Registro rápido**, por lançamento. A dos jovens já existe, com fila sem sinal.
-4. Cor do ramo de cada célula conforme a vida escoteira (não prioritário).
+1. **Previsão no Registro rápido:** fila sem sinal (`/rapido/presenca` só responde com conexão).
+2. **Frequência dos adultos no Registro rápido**, por lançamento. A dos jovens já existe, com fila sem sinal.
+3. Cor do ramo de cada célula conforme a vida escoteira (não prioritário).
 
 Fora: Regra 173 (≤ 70% em 12 meses). Nada é calculado nem sugerido para a vida escoteira.

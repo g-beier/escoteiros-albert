@@ -166,7 +166,7 @@ Nenhuma permissão nova. Muda o que valem com o ano aprovado:
 ## Entrega e riscos
 
 - Uma etapa por vez, com commits próprios e teste em uso antes da seguinte.
-- **A etapa 1 é a mais arriscada:** troca a tabela do Plano. Backup do banco local antes, e migração testada numa cópia. O app antigo não funciona com o banco novo, então em produção o deploy e a mudança precisam de uma janela combinada. Hoje lá só há dados fictícios.
+- **A etapa 1 é a mais arriscada:** troca a tabela do Plano. Backup do banco local antes, e migração testada numa cópia. O app antigo não funciona com o banco novo, então em produção o deploy e a mudança precisam de uma janela combinada. Lá já estão os dados reais do grupo: ensaiar os arquivos de `db/changes/` antes e anotar a hora do ponto de restauração.
 - O CSV exportado antes da etapa 1 precisa continuar entrando depois dela: guardar um ZIP antigo fictício como teste.
 
 ## Verificação
