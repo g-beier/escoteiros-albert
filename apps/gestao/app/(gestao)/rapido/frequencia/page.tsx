@@ -10,6 +10,8 @@ import * as attendance from "@/lib/server/associates/attendance";
 import * as sectionsData from "@/lib/server/associates/sections";
 import { pageSession } from "@/lib/server/session";
 
+export const metadata = { title: "Frequência" };
+
 const shift = (day: string, weeks: number) => {
   const d = new Date(`${day}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + weeks * 7);

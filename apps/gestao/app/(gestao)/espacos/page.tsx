@@ -19,6 +19,8 @@ import {
   saturdaysFrom,
 } from "@/lib/tasks/bookings";
 
+export const metadata = { title: "Reserva de espaços" };
+
 /** Reserva dos espaços da sede, aberta a todo membro: um sábado por vez (`?dia=`) ou os próximos (`?ver=programacao`). */
 export default async function SpacesPage({ searchParams }: { searchParams: Promise<{ dia?: string; ver?: string }> }) {
   const [{ user, member }, search] = await Promise.all([pageSession(), searchParams]);
@@ -66,6 +68,7 @@ export default async function SpacesPage({ searchParams }: { searchParams: Promi
         ) : data.spaces.length === 0 ? (
           <SectionCard>
             <EmptyState
+              art="start"
               title="Nenhum espaço cadastrado."
               description={
                 member.can("espacos:configurar")

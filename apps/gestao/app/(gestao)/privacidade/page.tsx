@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Link } from "@geas/ui/components/link";
 
 export const metadata: Metadata = {
-  title: "Privacidade · GEAS Gestão",
+  title: "Privacidade",
   description: "Como o Gestão do Grupo Escoteiro Albert Schweitzer trata os dados de quem usa o app",
 };
 

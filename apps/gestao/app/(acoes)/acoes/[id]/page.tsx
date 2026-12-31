@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import { cache } from "react";
 import { notFound } from "next/navigation";
 import { PageBody, PageHeader } from "@geas/ui";
 import { Link } from "@geas/ui/components/link";
@@ -8,7 +10,7 @@ import { DeleteTaskButton } from "@/components/tasks/delete-task-button";
 import { Conversation } from "@/components/tasks/conversation";
 import { MonthBoard } from "@/components/tasks/month-board";
 import { TaskMotives } from "@/components/tasks/task-motives";
-import { pageSession } from "@/lib/server/session";
+import { getSession, pageSession } from "@/lib/server/session";
 import { motivesOf } from "@/lib/server/tasks/card";
 import { tasksContext } from "@/lib/server/tasks/context";
 import * as tasksData from "@/lib/server/tasks/tasks";
@@ -22,13 +24,23 @@ import { canEditTask, cardAccess, formAccess } from "@/lib/tasks/access";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** Uma leitura por requisição, para o título e a página. */
+const loadTask = cache(tasksData.get);
+
+/** Aba do navegador com o nome do registro: várias abertas ficam identificáveis. */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const [{ id }, { member }] = await Promise.all([params, getSession()]);
+  const task = member && UUID.test(id) ? await loadTask(member.db, member.groupId, id) : null;
+  return { title: task?.title ?? "Ação" };
+}
+
 /** Uma ação com todo o acompanhamento do ano (todos os meses, seções ou a marca única). */
 export default async function TaskPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!UUID.test(id)) notFound();
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
-  const task = await tasksData.get(member.db, member.groupId, id);
+  const task = await loadTask(member.db, member.groupId, id);
   if (!task) notFound();
   const ctx = await tasksContext(member, String(task.planYear));
   const plan = ctx.plan;

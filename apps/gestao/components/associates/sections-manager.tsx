@@ -84,7 +84,7 @@ export function SectionsManager({
         )}
       </SectionHeader>
       {branches.length === 0 ? (
-        <EmptyState title="Nenhuma seção cadastrada ainda." />
+        <EmptyState art="start" title="Nenhuma seção cadastrada ainda." />
       ) : (
         <div className="overflow-x-auto">
           <Table className="min-w-[560px]">
@@ -346,7 +346,7 @@ function DeleteSectionDialog({
       description={
         needsTarget
           ? `A seção tem vínculos. Eles passam para a seção escolhida, do ramo ${branchLabels[section.branch]}.`
-          : "A seção não tem nenhum vínculo e será apagada."
+          : "A seção não tem nenhum vínculo e será excluída."
       }
       action={deleteSection}
       submitLabel="Excluir seção"

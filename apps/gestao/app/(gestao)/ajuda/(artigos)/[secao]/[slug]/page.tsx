@@ -19,7 +19,7 @@ type Props = { params: Promise<{ secao: string; slug: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { secao, slug } = await params;
   const pop = await getHelpArticle(secao, slug);
-  return { title: `${pop ? [pop.code, pop.title].filter(Boolean).join(" – ") : "Artigo"} · GEAS Gestão` };
+  return { title: `${pop ? [pop.code, pop.title].filter(Boolean).join(" – ") : "Artigo"}` };
 }
 
 /** Artigo da Ajuda com um índice lateral e, nos POPs, a ficha do procedimento. */
@@ -132,7 +132,7 @@ function PopFacts({ pop }: { pop: PopMeta }) {
         <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
           {facts.map(([label, value]) => (
             <div key={label} className="min-w-0">
-              <dt className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{label}</dt>
+              <dt className="text-2xs font-semibold tracking-wide text-muted-foreground uppercase">{label}</dt>
               <dd className="m-0 mt-0.5 text-sm text-pretty">{value}</dd>
             </div>
           ))}

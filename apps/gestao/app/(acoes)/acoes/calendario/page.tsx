@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { cookies } from "next/headers";
 import { IconPrinter } from "@tabler/icons-react";
 import { EmptyState } from "@geas/ui/components/empty-state";
-import { PageBody, PageHeader, SectionTabs } from "@geas/ui";
+import { PageBody, PageHeader } from "@geas/ui";
 import { buttonVariants } from "@geas/ui/components/button";
 import { Link } from "@geas/ui/components/link";
 import { SetupNeeded } from "@/components/shell/setup-needed";
@@ -10,7 +10,7 @@ import { AppHeader } from "@/components/tasks/app-header";
 import { NewTaskButton } from "@/components/tasks/new-task-button";
 import { NoPlan } from "@/components/tasks/no-plan";
 import { FilterBar } from "@geas/ui/components/filter-bar";
-import { QueryToggle } from "@/components/shell/query-filters";
+import { QueryChoice, QueryToggle } from "@/components/shell/query-filters";
 import { PlanSelect } from "@/components/tasks/plan-select";
 import { PreparationToggle } from "@/components/tasks/preparation-toggle";
 import { TimelineAgenda } from "@/components/tasks/timeline-agenda";
@@ -43,6 +43,8 @@ import { indexChecks, taskState } from "@/lib/tasks/periods";
 import { canEditEvent, formAccess, lockedYearNote } from "@/lib/tasks/access";
 import { CALENDAR_FOLDED, CALENDAR_PREPARATION, viewList } from "@/lib/view-cookies";
 
+export const metadata = { title: "Calendário" };
+
 type Period = "ano" | "1s" | "2s";
 
 /** Calendário do Programa de Grupo (aba Datas): sábados × órgãos, eventos e preparações. */
@@ -70,16 +72,6 @@ export default async function TimelinePage({
     <PageHeader
       title={ctx.plan ? `Calendário – ${ctx.plan.title}` : "Calendário"}
       crumbs={[{ label: "Ações", href: "/acoes" }, { label: "Calendário" }]}
-      tabs={
-        <SectionTabs
-          label="Período"
-          tabs={[
-            { href: query({ periodo: undefined }), label: "Ano", active: period === "ano" },
-            { href: query({ periodo: "1s" }), label: "1º semestre", active: period === "1s" },
-            { href: query({ periodo: "2s" }), label: "2º semestre", active: period === "2s" },
-          ]}
-        />
-      }
       actions={
         ctx.plan ? (
           <>
@@ -103,7 +95,7 @@ export default async function TimelinePage({
         .filter(Boolean)
         .join(" ")}
     >
-      {/* a legenda e os controles numa linha só */}
+      {/* o recorte do ano, a legenda e os controles numa linha só */}
       <FilterBar
         end={
           <>
@@ -113,6 +105,17 @@ export default async function TimelinePage({
           </>
         }
       >
+        {ctx.plan && (
+          <QueryChoice
+            param="periodo"
+            label="Período"
+            options={[
+              { value: "ano", label: "Ano" },
+              { value: "1s", label: "1º semestre" },
+              { value: "2s", label: "2º semestre" },
+            ]}
+          />
+        )}
         {ctx.plan && <TimelineLegend preparation={!hidePreparation} className="max-md:hidden" />}
       </FilterBar>
     </PageHeader>
@@ -212,7 +215,7 @@ export default async function TimelinePage({
             </div>
             {rows.length === 0 && notes.size === 0 ? (
               <div className="surface">
-                <EmptyState title="Nenhum evento ou ação no período." />
+                <EmptyState art="start" title="Nenhum evento ou ação no período." />
               </div>
             ) : (
               <TrackingDialog context={context} userId={member.user.id}>

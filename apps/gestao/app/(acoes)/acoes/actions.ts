@@ -292,7 +292,7 @@ export async function setCheck(
       sectionId: optionalId(formData, "sectionId"),
       associateId: optionalId(formData, "associateId"),
     };
-    const done = { success: value || doneOn || note ? "Marcado." : "Marca apagada.", tone: "neutral" as const };
+    const done = { success: value || doneOn || note ? "Marcado." : "Marca limpa.", tone: "neutral" as const };
     const base = text(formData, "base");
     if (base && text(formData, "force") !== "1") {
       const current = await tasks.currentCheck(db, key);
@@ -700,7 +700,7 @@ export async function deleteOrganizer(_previous: ActionResult, formData: FormDat
     async ({ db }) => {
       await catalog.deleteOrganizer(db, id(formData, "organizerId"));
       revalidate();
-      return "Órgão apagado.";
+      return "Órgão excluído.";
     },
   );
 }
@@ -751,7 +751,7 @@ export async function deleteArea(_previous: ActionResult, formData: FormData): P
     async ({ db }) => {
       await catalog.deleteArea(db, id(formData, "areaId"));
       revalidate();
-      return "Área apagada.";
+      return "Área excluída.";
     },
   );
 }
@@ -782,7 +782,7 @@ export async function deleteSpace(_previous: ActionResult, formData: FormData): 
     async ({ db }) => {
       await catalog.deleteSpace(db, id(formData, "spaceId"));
       revalidate();
-      return "Espaço apagado.";
+      return "Espaço excluído.";
     },
   );
 }

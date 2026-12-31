@@ -127,7 +127,7 @@ export function AssociateRelatives({
                       {upperCaseName(link.relative_name)}
                     </span>
                     {(link.relative_associate_id || link.sibling_count > 0) && (
-                      <span className="block text-[11px] text-muted-foreground">
+                      <span className="block text-2xs text-muted-foreground">
                         {link.relative_associate_id && (
                           <Link
                             href={`/associados/${link.relative_associate_id}`}

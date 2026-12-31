@@ -1,16 +1,32 @@
 ---
 import { ANALYTICS } from 'astrowind:config';
 
-const { id, partytown = true } = ANALYTICS?.vendors?.googleAnalytics ?? {};
-const type = partytown ? 'text/partytown' : 'text/javascript';
-const gaConfig = `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${id}');`;
+/**
+ * Google Analytics só depois do aceite no aviso de cookies (components/widgets/Cookies.astro). Aqui nada é pedido ao
+ * Google: fica só o carregador, que o aviso chama. Anúncios nunca são liberados.
+ */
+const { id } = ANALYTICS?.vendors?.googleAnalytics ?? {};
 ---
 
-{
-  id && (
-    <>
-      <script is:inline type={type} async src={`https://www.googletagmanager.com/gtag/js?id=${id}`} />
-      <script is:inline type={type} set:html={gaConfig} />
-    </>
-  )
-}
+<script is:inline define:vars={{ id: id ?? null }}>
+  window.geasLoadAnalytics = () => {
+    if (!id || window.geasAnalyticsLoaded) return;
+    window.geasAnalyticsLoaded = true;
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = function () {
+      window.dataLayer.push(arguments); // eslint-disable-line prefer-rest-params -- o gtag exige o objeto `arguments`
+    };
+    window.gtag('consent', 'default', {
+      ad_storage: 'denied',
+      ad_user_data: 'denied',
+      ad_personalization: 'denied',
+      analytics_storage: 'granted',
+    });
+    window.gtag('js', new Date());
+    window.gtag('config', id);
+    const script = document.createElement('script');
+    script.async = true;
+    script.src = `https://www.googletagmanager.com/gtag/js?id=${id}`;
+    document.head.append(script);
+  };
+</script>

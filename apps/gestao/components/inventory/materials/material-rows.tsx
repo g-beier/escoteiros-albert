@@ -206,9 +206,13 @@ const CELLS: Record<ColumnId, (line: StockLine, material: ListedMaterial) => Rea
       {line.previous?.[1] ?? "—"}
     </td>
   ),
-  validade: (line) => <td key="validade">{expiryText(line)}</td>,
+  validade: (line) => (
+    <td key="validade" data-v="">
+      {expiryText(line)}
+    </td>
+  ),
   unitario: (line) => (
-    <td key="unitario" data-a="r">
+    <td key="unitario" data-a="r" data-u="">
       {unitValue(line)}
     </td>
   ),

@@ -1,4 +1,5 @@
 import { permittedSettings } from "@/lib/finance/access";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { pageMember } from "@/lib/server/session";
 import { AppHeader } from "@/components/finance/app-header";
@@ -37,6 +38,21 @@ const TABS = {
   comprovantes: "Grupos de rubricas para notas fiscais e assinatura dos recibos de doação.",
 } as const;
 type Tab = keyof typeof TABS;
+
+const TAB_TITLES: Record<Tab, string> = {
+  contas: "contas",
+  rubricas: "rubricas",
+  formas: "formas de pagamento",
+  perfis: "perfis de leitura",
+  mensalidades: "mensalidades",
+  site: "site",
+  comprovantes: "comprovantes",
+};
+
+export async function generateMetadata({ params }: { params: Promise<{ aba: string }> }): Promise<Metadata> {
+  const { aba } = await params;
+  return { title: aba in TABS ? `Configurações: ${TAB_TITLES[aba as Tab]}` : "Configurações" };
+}
 
 /** Configurações › Contas, Rubricas, Formas de pagamento, Perfis de leitura e Mensalidades (`/financeiro/configuracoes/<aba>`). */
 export default async function SettingsPage({ params }: { params: Promise<{ aba: string }> }) {

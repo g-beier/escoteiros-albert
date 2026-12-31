@@ -76,7 +76,7 @@ export function LifeTimeline({
               <h3 className="m-0 flex items-baseline gap-3">
                 <span className="num text-2xl leading-tight font-bold">{year.year}</span>
                 {year.branch && (
-                  <span className="text-[11px] font-bold tracking-wider text-muted-foreground uppercase">
+                  <span className="text-2xs font-bold tracking-wider text-muted-foreground uppercase">
                     {lifeBranchShort(year.branch)}
                   </span>
                 )}

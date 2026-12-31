@@ -153,7 +153,7 @@ export function CategoriesManager({ categories, canEdit }: { categories: SavedCa
             {rows.filter((row) => row.node.active).length} ativas de {rows.length}
           </SectionCount>
           {canEdit && expenses && (
-            <Button variant="outline" onClick={() => add(expenses.node.key)}>
+            <Button onClick={() => add(expenses.node.key)}>
               <IconPlus data-icon="inline-start" /> Nova rubrica
             </Button>
           )}
@@ -379,9 +379,9 @@ function CategoryTableRow({
               className={cn(
                 "num text-xs font-semibold",
                 row.kind === "receita"
-                  ? "text-success"
+                  ? "text-income"
                   : row.kind === "despesa"
-                    ? "text-destructive"
+                    ? "text-expense"
                     : "text-muted-foreground",
               )}
             >

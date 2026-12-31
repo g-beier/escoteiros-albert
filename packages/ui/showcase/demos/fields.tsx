@@ -4,12 +4,16 @@ import { ActionForm } from "@geas/ui/components/action-form";
 import { Button } from "@geas/ui/components/button";
 import { Checkbox } from "@geas/ui/components/checkbox";
 import { ColorSwatches } from "@geas/ui/components/color-swatches";
+import { DateInput, DateRangeInput } from "@geas/ui/components/date-input";
 import { Field, FieldContent, FieldDescription, FieldError, FieldLabel, FieldTitle } from "@geas/ui/components/field";
 import { FilePicker } from "@geas/ui/components/file-picker";
 import { HelpHint } from "@geas/ui/components/help-hint";
 import { Input } from "@geas/ui/components/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@geas/ui/components/input-group";
+import { FormFooter } from "@geas/ui/components/form-footer";
 import { Label } from "@geas/ui/components/label";
+import { MonthInput, MonthRangeInput, MonthsToggle } from "@geas/ui/components/month-input";
+import { MonthPicker } from "@geas/ui/components/month-picker";
 import { MoneyInput } from "@geas/ui/components/money-input";
 import { CreatableCombobox, OptionCombobox, OptionSelect } from "@geas/ui/components/option-controls";
 import { RadioGroup, RadioGroupItem } from "@geas/ui/components/radio-group";
@@ -43,11 +47,11 @@ function TextFields() {
         </span>
         <MoneyInput id="v-valor" defaultValue="35,00" />
       </div>
-      <Field data-invalid>
-        <FieldLabel htmlFor="v-data">Data</FieldLabel>
-        <Input id="v-data" defaultValue="31/02/2027" aria-invalid aria-describedby="v-data-erro" />
-        <FieldError id="v-data-erro">Essa data não existe.</FieldError>
-      </Field>
+      <div className="grid gap-1.5">
+        <Label htmlFor="v-data">Data</Label>
+        <DateInput id="v-data" defaultValue="2027-02-28" aria-invalid aria-describedby="v-data-erro" />
+        <FieldError id="v-data-erro">A data está fora do período permitido.</FieldError>
+      </div>
       <div className="grid gap-1.5">
         <Label htmlFor="v-grupo">Com ícone dentro</Label>
         <InputGroup>
@@ -60,6 +64,67 @@ function TextFields() {
       <div className="grid gap-1.5 sm:col-span-2">
         <Label htmlFor="v-obs">Observação</Label>
         <Textarea id="v-obs" rows={2} />
+      </div>
+    </div>
+  );
+}
+
+function Dates() {
+  const [range, setRange] = useState({ from: "2027-03-06", to: "2027-04-10" });
+  return (
+    <div className="grid items-start gap-3 sm:grid-cols-2">
+      <div className="grid gap-1.5">
+        <Label htmlFor="v-dia">Data</Label>
+        <DateInput id="v-dia" name="day" />
+      </div>
+      <div className="grid gap-1.5">
+        <Label htmlFor="v-limite">Só em março de 2027</Label>
+        <DateInput id="v-limite" defaultValue="2027-03-13" min="2027-03-01" max="2027-03-31" required />
+      </div>
+      <div className="grid gap-1.5">
+        <span className="text-xs/none font-medium">Período</span>
+        <DateRangeInput value={range} onValueChange={setRange} />
+        <p className="m-0 text-xs text-muted-foreground">
+          De: {range.from || "vazio"} · Até: {range.to || "vazio"}
+        </p>
+      </div>
+      <div className="grid gap-1.5">
+        <span className="text-xs/none font-medium">Sem edição</span>
+        <DateRangeInput defaultValue={{ from: "2027-03-06", to: "2027-04-10" }} disabled />
+      </div>
+    </div>
+  );
+}
+
+function Months() {
+  const [range, setRange] = useState({ from: "2027-03", to: "2027-05" });
+  return (
+    <div className="grid items-start gap-3 sm:grid-cols-2">
+      <div className="grid gap-1.5">
+        <Label htmlFor="v-mes">Mês</Label>
+        <MonthInput id="v-mes" name="month" min="2026-11" max="2027-12" />
+      </div>
+      <div className="grid gap-1.5">
+        <Label htmlFor="v-mes-vazio">Mês (pode ficar vazio)</Label>
+        <MonthInput id="v-mes-vazio" defaultValue="2027-04" emptyLabel="Automático (março)" />
+      </div>
+      <div className="grid gap-1.5">
+        <Label htmlFor="v-meses">De um mês a outro</Label>
+        <MonthRangeInput id="v-meses" value={range} onValueChange={setRange} />
+      </div>
+      <div className="grid justify-items-start gap-1.5">
+        <span className="text-xs/none font-medium">No cabeçalho (links)</span>
+        <MonthPicker
+          month="2027-03"
+          href={(month) => `#mes-${month}`}
+          period={{ from: "2027-03-01", to: "2027-03-31", onApply: () => {} }}
+        />
+      </div>
+      <div className="grid gap-1.5 sm:col-span-2">
+        <span id="v-acompanhados" className="text-xs/none font-medium">
+          Meses acompanhados
+        </span>
+        <MonthsToggle aria-labelledby="v-acompanhados" name="months" defaultValue={["3", "4", "5"]} />
       </div>
     </div>
   );
@@ -183,15 +248,33 @@ function ServerForm() {
   );
 }
 
+const Footer = () => (
+  <FormFooter
+    start={
+      <Button variant="destructive" size="lg">
+        Excluir material…
+      </Button>
+    }
+  >
+    <Button variant="outline" size="lg">
+      Cancelar
+    </Button>
+    <Button size="lg">Salvar material</Button>
+  </FormFooter>
+);
+
 export const FIELDS: Demo[] = [
   {
     title: "Texto e valor",
     of: ["input", "label", "field", "money-input", "input-group", "textarea", "help-hint"],
     Example: TextFields,
   },
+  { title: "Data e período", of: ["date-input", "calendar"], Example: Dates },
+  { title: "Mês", of: ["month-input", "month-picker"], Example: Months },
   { title: "Escolher da lista", of: ["option-controls", "select", "combobox"], Example: Choices },
   { title: "Marcar", of: ["checkbox", "radio-group"], Example: Checks },
   { title: "Cor", of: ["color-swatches"], Example: Colors },
   { title: "Arquivo", of: ["file-picker"], Example: FileField },
   { title: "Formulário", of: ["action-form"], Example: ServerForm },
+  { title: "Pé do formulário", of: ["form-footer"], Example: Footer },
 ];

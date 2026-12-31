@@ -211,7 +211,7 @@ export function ResponsibleGroupView({
     <section className="@container overflow-clip surface" aria-label={label ?? `Responsável: ${responsible}`}>
       <div
         className={cn(
-          "flex h-9 border-b bg-card",
+          "flex h-9 border-b bg-muted",
           sticky && "sticky top-3 z-20 shadow-[0_-1px_0_var(--border)]",
           COLUMNS,
         )}

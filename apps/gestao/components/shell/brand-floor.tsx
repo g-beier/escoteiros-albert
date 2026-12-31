@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { cn } from "@geas/ui/lib/utils";
-import { Piece, U, type Cell, type Color } from "./brand-pieces";
+import { Piece, U, type Cell, type Color } from "@geas/ui/components/brand-pieces";
 
 /**
  * O pé do login: as peças do manual empilhadas no chão, mais altas nos cantos e soltas no meio. Decorativo. Ocupa no

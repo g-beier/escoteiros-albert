@@ -17,7 +17,7 @@ import { personColors } from "@/lib/associates/reports";
 import * as functionsData from "@/lib/server/associates/functions";
 import { pageSession } from "@/lib/server/session";
 
-export const metadata = { title: "Devedores · GEAS Financeiro" };
+export const metadata = { title: "Devedores" };
 
 export default async function DebtsPage({ searchParams }: { searchParams: Promise<{ registro?: string }> }) {
   const { registro } = await searchParams;

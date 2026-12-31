@@ -7,6 +7,8 @@ import { SetupNeeded } from "@/components/shell/setup-needed";
 import { pageSession } from "@/lib/server/session";
 import { associatesPublication } from "@/lib/server/site";
 
+export const metadata = { title: "Configurações: site" };
+
 /** Configurações › Site: contagem de associados na página Transparência. */
 export default async function SiteSettingsPage() {
   const { user, member } = await pageSession();

@@ -7,6 +7,8 @@ import { SetupNeeded } from "@/components/shell/setup-needed";
 import * as controls from "@/lib/server/associates/controls";
 import { pageSession } from "@/lib/server/session";
 
+export const metadata = { title: "Configurações: itens" };
+
 export default async function ControlItemsPage() {
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;

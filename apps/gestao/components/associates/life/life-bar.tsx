@@ -88,7 +88,7 @@ export function LifeBar({
           title={`Hoje, ${dateBR(today as string)}`}
         >
           {size === "md" && (
-            <span className="absolute bottom-full left-1/2 mb-0.5 -translate-x-1/2 text-[10px] leading-none font-semibold text-foreground">
+            <span className="absolute bottom-full left-1/2 mb-0.5 -translate-x-1/2 text-2xs leading-none font-semibold text-foreground">
               hoje
             </span>
           )}
@@ -109,7 +109,7 @@ export function LifeBar({
             {size === "md" && (
               <span
                 className={cn(
-                  "absolute top-full left-1/2 mt-0.5 -translate-x-1/2 num text-[10px] leading-none",
+                  "absolute top-full left-1/2 mt-0.5 -translate-x-1/2 num text-2xs leading-none",
                   future
                     ? "font-normal text-muted-foreground/70"
                     : s.status === "pendente"
@@ -130,7 +130,7 @@ export function LifeBar({
 /** Legenda das cores (ramos que aparecem). */
 export function LifeLegend({ branches }: { branches: LifePeriod["branch"][] }) {
   return (
-    <ul className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-[11px] text-muted-foreground">
+    <ul className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-2xs text-muted-foreground">
       {[...new Set(branches)].map((b) => (
         <li key={b} className="inline-flex items-center gap-1.5">
           <span

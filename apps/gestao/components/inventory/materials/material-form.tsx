@@ -14,6 +14,7 @@ import {
 } from "@geas/ui/components/field";
 import { Input } from "@geas/ui/components/input";
 import { MoneyInput } from "@geas/ui/components/money-input";
+import { FormFooter } from "@geas/ui/components/form-footer";
 import { Label, RequiredNote } from "@geas/ui/components/label";
 import { OptionSelect, type Option } from "@geas/ui/components/option-controls";
 import { RadioGroup, RadioGroupItem } from "@geas/ui/components/radio-group";
@@ -287,21 +288,21 @@ export function MaterialForm({
         </section>
       )}
 
-      <div className="flex justify-end gap-2">
+      <FormFooter>
         {onCancel && (
-          <Button type="button" variant="outline" onClick={onCancel} disabled={pending}>
+          <Button type="button" variant="outline" size="lg" onClick={onCancel} disabled={pending}>
             Cancelar
           </Button>
         )}
         {cancelHref && !pending && (
-          <Link href={cancelHref} replace className={buttonVariants({ variant: "outline" })}>
+          <Link href={cancelHref} replace className={buttonVariants({ variant: "outline", size: "lg" })}>
             Cancelar
           </Link>
         )}
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" size="lg" disabled={pending}>
           {pending ? "Salvando…" : material ? "Salvar material" : "Cadastrar material"}
         </Button>
-      </div>
+      </FormFooter>
     </ActionForm>
   );
 }

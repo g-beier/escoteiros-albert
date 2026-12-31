@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import { cache } from "react";
 import { notFound, redirect } from "next/navigation";
 import { PageBody, PageHeader } from "@geas/ui";
 import { SectionCard, SectionHeader } from "@geas/ui/components/section-card";
@@ -8,7 +10,17 @@ import { LastListLink } from "@/components/shell/last-list";
 import { SetupNeeded } from "@/components/shell/setup-needed";
 import * as families from "@/lib/server/inventory/families";
 import * as materials from "@/lib/server/inventory/materials";
-import { pageSession } from "@/lib/server/session";
+import { getSession, pageSession } from "@/lib/server/session";
+
+/** Uma leitura por requisição, para o título e a página. */
+const loadForEdit = cache(materials.getForEdit);
+
+/** Aba do navegador com o nome do registro: várias abertas ficam identificáveis. */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const [{ id }, { member }] = await Promise.all([params, getSession()]);
+  const found = member && /^[0-9a-f-]{36}$/i.test(id) ? await loadForEdit(member.db, member.groupId, id) : null;
+  return { title: `Editar ${found?.material.name ?? "material"}` };
+}
 
 export default async function EditMaterial({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -17,7 +29,7 @@ export default async function EditMaterial({ params }: { params: Promise<{ id: s
   if (!member) return <SetupNeeded email={user.email} />;
   if (!member.can("inventario:editar-materiais")) redirect(detailHref);
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const found = await materials.getForEdit(member.db, member.groupId, id);
+  const found = await loadForEdit(member.db, member.groupId, id);
   if (!found) notFound();
   const { material, hasStock } = found;
   const familyOptions = await families.listOptions(member.db, member.groupId, material.family_id);

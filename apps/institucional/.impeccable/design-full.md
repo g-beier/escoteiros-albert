@@ -22,7 +22,7 @@ colors:
   text-heading: "hsl(240, 3%, 17%)"
   text-page: "hsl(240, 2%, 25%)"
   muted: "hsl(252, 3%, 31%)"
-  link: "hsl(15, 85%, 57%)"
+  link: "hsl(15, 87%, 35%)"
 typography:
   display:
     fontFamily: "Agency, Poppins, ui-sans-serif, system-ui, sans-serif"
@@ -156,8 +156,8 @@ Paleta quente do manual, escalonada de 50 a 950 em HSL; o HSL de `global.css` é
 - **Verde MIV** (`green-miv`, green-400): peças do mosaico; traço e barras de receitas na Transparência.
 
 ### Tertiary
-- **Laranja MIV** (`orange-miv`, orange-400): peças do mosaico; traço e barras de despesas na Transparência; hover dos itens do menu (`text-link`).
-- **Laranja Acessível** (`orange-accessible`, orange-600): valores negativos (sempre com o sinal "−"), resultado negativo.
+- **Laranja MIV** (`orange-miv`, orange-400): peças do mosaico; traço e barras de despesas na Transparência.
+- **Laranja Acessível** (`orange-accessible`, orange-600): valores negativos (sempre com o sinal "−"), resultado negativo; hover dos links do menu e do rodapé (`text-link`).
 - **Amarelo MIV** (`yellow-miv`, yellow-400): peças do mosaico; seleção de texto (`yellow/30`).
 - **Amarelo de Hover** (`yellow-hover-bg` yellow-50, `yellow-hover-border` yellow-300): fundo e borda de botões secundários e pílulas no hover.
 - **Anel de Foco** (`focus-ring`, yellow-500): foco dos botões, com afastamento branco.
@@ -175,7 +175,7 @@ Paleta quente do manual, escalonada de 50 a 950 em HSL; o HSL de `global.css` é
 
 **The Quatro Cores Rule.** Cor de marca só vem das escalas de `global.css`; nada de paleta padrão do Tailwind, hex solto ou preto puro em sombra (use `color-mix` com um cinza da escala).
 
-**The Verde-Entra Laranja-Sai Rule.** Em dinheiro, receita é verde e despesa é laranja; negativo é laranja acessível com o sinal "−", para a cor nunca ser a única pista.
+**The Verde-Entra Laranja-Sai Rule.** Em dinheiro, receita é verde e despesa é laranja; negativo é laranja acessível com o sinal "−", para a cor nunca ser a única pista. O Gestão segue a mesma regra (`income`/`expense` em `packages/ui/src/theme.css`).
 
 ## Typography
 
@@ -183,6 +183,8 @@ Paleta quente do manual, escalonada de 50 a 950 em HSL; o HSL de `global.css` é
 **Body Font:** Poppins (`--font-sans`), Google Fonts.
 
 **Character:** Agency, condensada e firme, tem ar de placa e de distintivo; Poppins, geométrica e redonda, deixa o texto amigável.
+
+**Site × Gestão:** as letras são diferentes de propósito. O site é leitura e convite, com Agency de placa e Poppins no texto; o Gestão é trabalho com tabelas, com Outfit em tudo. O que liga os dois é o logo, a escala de cores e as peças do MIV. Não misture as famílias: Outfit não entra no site, nem Agency ou Poppins no Gestão.
 
 ### Hierarchy
 - **Display** (Agency 700, 2.25rem → 3rem → 3.75rem em `sm`/`md`, line-height 0.95, tracking -0.025em): H1 das páginas (`PageHead`, lista do blog). O hero da home vai a 4.5rem; o título do post para em 3rem.

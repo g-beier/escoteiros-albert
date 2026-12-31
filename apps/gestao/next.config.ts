@@ -31,7 +31,7 @@ const nextConfig: NextConfig = {
     // a busca do Início acha os artigos pelo título e pelo resumo
     "/busca": HELP_CONTENT,
   },
-  allowedDevOrigins: ["192.168.10.127", "127.0.0.1", "11.11.11.183"],
+  allowedDevOrigins: ["192.168.15.9", "127.0.0.1", "11.11.11.183"],
   // vários layouts raiz (um por módulo): o 404 de URL sem rota vem de app/global-not-found.tsx
   // importação por CSV (/importar): os arquivos vão inteiros para a Server Action, que lê e grava no servidor
   experimental: { globalNotFound: true, serverActions: { bodySizeLimit: "32mb" } },

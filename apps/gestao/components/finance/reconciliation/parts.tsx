@@ -1,4 +1,5 @@
 import { cn } from "@geas/ui/lib/utils";
+import { amountTone } from "@/components/finance/amount-tone";
 import { money } from "@/lib/format";
 
 export type PaymentMethodOption = { id: string; name: string; active: boolean };
@@ -9,13 +10,7 @@ export const plural = (n: number, one: string, many: string) => `${n.toLocaleStr
 
 export function Amount({ cents, className }: { cents: number; className?: string }) {
   return (
-    <span
-      className={cn(
-        "shrink-0 text-right num font-semibold whitespace-nowrap",
-        cents < 0 ? "text-destructive" : "text-success",
-        className,
-      )}
-    >
+    <span className={cn("shrink-0 text-right num font-semibold whitespace-nowrap", amountTone(cents), className)}>
       {brl(cents)}
     </span>
   );

@@ -8,6 +8,8 @@ import * as registry from "@/lib/server/finance/registry";
 import { canReadFinanceHistory } from "@/lib/finance/access";
 import { pageMember } from "@/lib/server/session";
 
+export const metadata = { title: "Configurações: histórico" };
+
 /** Histórico de alterações do Financeiro (067): cada evento conforme o que a pessoa vê; sem ver quem deve, o nome sai oculto. */
 export default async function FinanceAuditPage({
   searchParams,

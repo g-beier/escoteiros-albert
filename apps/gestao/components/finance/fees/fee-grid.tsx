@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { toast } from "sonner";
 import { IconCheck, IconChevronRight, IconDots, IconHelpCircle } from "@tabler/icons-react";
+import { Stat, StatStrip } from "@geas/ui/components/stat-card";
 import { FilterBar, FilterField, FilterToggle, SearchField } from "@geas/ui/components/filter-bar";
 import {
   addAssociateMovement,
@@ -223,6 +224,7 @@ export function FeeGrid({
   );
   const expectedTotal = [...balances.values()].reduce((sum, b) => sum + b.expected, 0);
   const openTotal = [...balances.values()].reduce((sum, b) => sum + b.open, 0);
+  const lateTotal = [...balances.values()].reduce((sum, b) => sum + b.late, 0);
   const hasPrices = Boolean(price) || Object.keys(individualPrices).length > 0;
   const extra = hasPrices ? 1 : 0;
   const groups = useMemo((): { key: string; label: string; rows: FeeRow[] }[] => {
@@ -244,12 +246,21 @@ export function FeeGrid({
         if (!groupBy) return group.rows.map((row) => ({ kind: "row", row }));
         const open = !collapsed.has(group.key);
         const late = group.rows.filter((r) => !r.exemption && r.overdue > 0).length;
-        const openCents =
+        const sumOf = (key: "open" | "late") =>
           groupBy === "responsavel" && hasPrices
-            ? group.rows.reduce((sum, r) => sum + (balances.get(r.associate.id)?.open ?? 0), 0)
-            : undefined;
+            ? group.rows.reduce((sum, r) => sum + (balances.get(r.associate.id)?.[key] ?? 0), 0)
+            : 0;
         return [
-          { kind: "group", key: group.key, label: group.label, count: group.rows.length, late, openCents, open },
+          {
+            kind: "group",
+            key: group.key,
+            label: group.label,
+            count: group.rows.length,
+            late,
+            openCents: sumOf("open"),
+            lateCents: sumOf("late"),
+            open,
+          },
           ...(open ? group.rows.map((row): Line => ({ kind: "row", row })) : []),
         ];
       }),
@@ -346,45 +357,41 @@ export function FeeGrid({
 
   return (
     <div className="grid gap-3 md:flex md:min-h-0 md:flex-1 md:flex-col">
-      <div className="flex flex-wrap items-stretch surface py-2">
-        <dl className="m-0 flex flex-1 flex-wrap items-stretch [&>div+div]:border-l">
-          <Figure
-            label={`Recebido em ${year}${filtered ? " (na seleção)" : ""}`}
-            value={money(amounts.total / 100)}
-            className="text-success"
-          />
-          <Figure label="Pagamentos" value={String(amounts.count)} />
-          {price && (
-            <Figure label={`Previsto (${money(price.monthlyCents / 100)}/mês)`} value={money(expectedTotal / 100)} />
-          )}
-          {price && (
-            <Figure
-              label="Em aberto"
-              value={money(openTotal / 100)}
-              className={openTotal > 0 ? "text-destructive" : undefined}
-            />
-          )}
-          {amounts.outsideGrid > 0 && <Figure label="Recebido em jan/fev" value={money(amounts.outsideGrid / 100)} />}
-        </dl>
-        {!price && (
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <button
-                  type="button"
-                  className="mx-4 ml-auto grid size-6 place-items-center self-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
-                  aria-label="Por que não há previsto e em aberto?"
-                />
-              }
-            >
-              <IconHelpCircle className="size-4" aria-hidden />
-            </TooltipTrigger>
-            <TooltipContent className="max-w-64">
-              Configure o valor de {year} em Configurações › Mensalidades para ver o previsto e o em aberto.
-            </TooltipContent>
-          </Tooltip>
+      <StatStrip
+        end={
+          !price && (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <button
+                    type="button"
+                    className="mx-4 ml-auto grid size-6 place-items-center self-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
+                    aria-label="Por que não há previsto e em aberto?"
+                  />
+                }
+              >
+                <IconHelpCircle className="size-4" aria-hidden />
+              </TooltipTrigger>
+              <TooltipContent className="max-w-64">
+                Configure o valor de {year} em Configurações › Mensalidades para ver o previsto e o em aberto.
+              </TooltipContent>
+            </Tooltip>
+          )
+        }
+      >
+        <Stat
+          label={`Recebido em ${year}${filtered ? " (na seleção)" : ""}`}
+          value={money(amounts.total / 100)}
+          tone="success"
+        />
+        <Stat label="Pagamentos" value={String(amounts.count)} />
+        {price && (
+          <Stat label={`Previsto (${money(price.monthlyCents / 100)}/mês)`} value={money(expectedTotal / 100)} />
         )}
-      </div>
+        {price && <Stat label="Em aberto" value={money(openTotal / 100)} />}
+        {price && lateTotal > 0 && <Stat label="Atrasado" value={money(lateTotal / 100)} tone="destructive" />}
+        {amounts.outsideGrid > 0 && <Stat label="Recebido em jan/fev" value={money(amounts.outsideGrid / 100)} />}
+      </StatStrip>
 
       <FilterBar
         end={
@@ -461,11 +468,16 @@ export function FeeGrid({
       {visible.length === 0 ? (
         <div className="surface">
           {rows.length && query ? (
-            <EmptyState title="Ninguém corresponde à busca." description="Tente outro nome ou apelido." />
+            <EmptyState
+              art="filtered"
+              title="Ninguém corresponde à busca."
+              description="Tente outro nome ou apelido."
+            />
           ) : rows.length ? (
-            <EmptyState title="Ninguém para mostrar com estes filtros." />
+            <EmptyState art="filtered" title="Ninguém para mostrar com estes filtros." />
           ) : (
             <EmptyState
+              art="start"
               title="Nenhum associado ativo."
               description="As mensalidades aparecem aqui para quem está ativo no módulo Associados."
               action={
@@ -500,7 +512,7 @@ export function FeeGrid({
             </colgroup>
             <thead ref={head} className="sticky top-0 z-10 bg-muted">
               <tr aria-rowindex={virtual ? 1 : undefined}>
-                <th scope="col" className="sticky left-0 z-10 bg-muted px-3 py-2 text-right font-semibold">
+                <th scope="col" className="sticky left-0 z-10 bg-muted px-3 py-2 text-left font-semibold">
                   Associado
                 </th>
                 {FEE_MONTHS.map((m) => (
@@ -569,13 +581,8 @@ export function FeeGrid({
                   {money(amounts.total / 100)}
                 </td>
                 {hasPrices && (
-                  <td
-                    className={cn(
-                      "px-2 py-1.5 text-right num font-semibold whitespace-nowrap",
-                      openTotal > 0 && "text-destructive",
-                    )}
-                  >
-                    {money(openTotal / 100)}
+                  <td className="px-2 py-1.5 text-right num font-semibold whitespace-nowrap">
+                    <OpenAmount open={openTotal} late={lateTotal} />
                   </td>
                 )}
                 {canEdit && <td />}
@@ -654,7 +661,16 @@ export function FeeGrid({
 
 type Line =
   | { kind: "row"; row: FeeRow }
-  | { kind: "group"; key: string; label: string; count: number; late: number; openCents?: number; open: boolean };
+  | {
+      kind: "group";
+      key: string;
+      label: string;
+      count: number;
+      late: number;
+      openCents: number;
+      lateCents: number;
+      open: boolean;
+    };
 
 /** Grupos por responsável financeiro (nome), depois adultos sem família no grupo e, por último, jovens sem responsável. */
 function payerGroups(rows: FeeRow[], payers: Record<string, FeePayer>) {
@@ -800,6 +816,20 @@ const Spacer = ({ height, columns }: { height: number; columns: number }) =>
     </tr>
   ) : null;
 
+/** Valor em aberto no ano: o que ainda vai vencer é texto comum; vermelho é só o que atrasou. */
+function OpenAmount({ open, late }: { open: number; late: number }) {
+  return (
+    <>
+      {money(open / 100)}
+      {late > 0 && (
+        <span className="block text-xs font-normal text-destructive">
+          {late === open ? "atrasado" : `${money(late / 100)} atrasado`}
+        </span>
+      )}
+    </>
+  );
+}
+
 type Positioned = { index: number; virtual: boolean; measure?: (node: HTMLTableRowElement | null) => void };
 
 /** Cabeçalho de seção (accordion) na visão agrupada. */
@@ -835,9 +865,14 @@ const GroupLine = memo(function GroupLine({
             ({line.count}
             {line.late > 0 && `, ${line.late} com atraso`})
           </span>
-          {line.openCents !== undefined && line.openCents > 0 && (
-            <span className="ml-auto pr-2 font-normal text-destructive">
+          {line.openCents > 0 && (
+            <span className="ml-auto pr-2 font-normal text-muted-foreground">
               em aberto <span className="num">{money(line.openCents / 100)}</span>
+              {line.lateCents > 0 && (
+                <span className="text-destructive">
+                  {" · "}atrasado <span className="num">{money(line.lateCents / 100)}</span>
+                </span>
+              )}
             </span>
           )}
         </button>
@@ -903,7 +938,7 @@ const FeeLine = memo(function FeeLine({
         scope="row"
         style={bar.style}
         className={cn(
-          "sticky left-0 bg-card px-3 py-1.5 text-right tracking-normal normal-case group-hover/row:bg-accent group-has-[[aria-expanded=true]]/row:bg-accent",
+          "sticky left-0 bg-card px-3 py-1.5 text-left tracking-normal normal-case group-hover/row:bg-accent group-has-[[aria-expanded=true]]/row:bg-accent",
           bar.className,
         )}
       >
@@ -963,9 +998,7 @@ const FeeLine = memo(function FeeLine({
         {receivedCents ? money(receivedCents / 100) : <span className="text-muted-foreground">—</span>}
       </td>
       {hasPrices && (
-        <td
-          className={cn("px-2 py-1 text-right num whitespace-nowrap", (balance?.open ?? 0) > 0 && "text-destructive")}
-        >
+        <td className="px-2 py-1 text-right num whitespace-nowrap">
           {exempt ? (
             "—"
           ) : balance?.integral ? (
@@ -973,7 +1006,7 @@ const FeeLine = memo(function FeeLine({
               integral
             </span>
           ) : (
-            money((balance?.open ?? 0) / 100)
+            <OpenAmount open={balance?.open ?? 0} late={balance?.late ?? 0} />
           )}
         </td>
       )}
@@ -1420,16 +1453,6 @@ function ExemptionDialog({
         </form>
       </DialogContent>
     </Dialog>
-  );
-}
-
-/** Número da faixa de totais: rótulo pequeno e valor em destaque, lado a lado com os outros. */
-function Figure({ label, value, className }: { label: string; value: string; className?: string }) {
-  return (
-    <div className="grid min-w-36 gap-0.5 px-5 py-1">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className={cn("m-0 num text-xl leading-tight font-bold", className)}>{value}</dd>
-    </div>
   );
 }
 

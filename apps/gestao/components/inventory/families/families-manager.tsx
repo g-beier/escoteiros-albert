@@ -45,7 +45,7 @@ export function FamiliesManager({ families, canManage }: { families: FamilyItem[
         )}
       </SectionHeader>
       {families.length === 0 ? (
-        <EmptyState title="Nenhuma família cadastrada ainda." />
+        <EmptyState art="start" title="Nenhuma família cadastrada ainda." />
       ) : (
         <div className="overflow-x-auto">
           <Table className="min-w-[560px]">

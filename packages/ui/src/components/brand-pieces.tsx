@@ -1,6 +1,6 @@
 /**
  * As formas do manual da marca (quadrado, triângulo e quarto de círculo) desenhadas em células encostadas, sem vão.
- * Usadas nas telas de status (`BrandMosaic`) e no login (`BrandFloor`). Cores MIV só como forma (Brand-as-Shape Rule).
+ * Usadas nos estados vazios (`EmptyState`), nas telas de status (`BrandMosaic`) e no login (`BrandFloor`). Cores MIV só como forma (Brand-as-Shape Rule).
  */
 export type Color = "purple" | "green" | "orange" | "yellow";
 const FILL: Record<Color, string> = {

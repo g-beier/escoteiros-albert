@@ -20,6 +20,8 @@ import { searchTerms } from "@/lib/inventory/search";
 import { eventMatches } from "@/lib/tasks/search";
 import { canCancelEvent, canEditEvent, canEditTask, formAccess, lockedYearNote } from "@/lib/tasks/access";
 
+export const metadata = { title: "Eventos" };
+
 /**
  * Eventos do Programa de Grupo numa lista só, por data: os do grupo e os de outros órgãos (Distrito, Região, Nacional,
  * cursos), com o órgão, o prazo de inscrição (quando houver) e a ação que acompanha cada um.

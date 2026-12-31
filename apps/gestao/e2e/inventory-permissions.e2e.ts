@@ -84,7 +84,7 @@ test("só movimentar: dá baixa, sem mudar o cadastro nem o preço", async ({ br
   await expect(page).toHaveURL(/\/inventario\/materiais$/);
   await page.goto("/rapido");
   await expect(page.getByText("Retirada ou consumo de material")).toBeVisible();
-  await expect(page.getByRole("link", { name: /Material novo/ })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Novo material/ })).toHaveCount(0);
 });
 
 test("só preços: põe a variação à venda, sem ordenar nem dar baixa", async ({ browser }) => {

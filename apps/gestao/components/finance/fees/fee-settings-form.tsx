@@ -9,6 +9,7 @@ import { Button } from "@geas/ui/components/button";
 import { Input } from "@geas/ui/components/input";
 import { MoneyInput } from "@geas/ui/components/money-input";
 import { Label } from "@geas/ui/components/label";
+import { FormFooter } from "@geas/ui/components/form-footer";
 import { ActionForm } from "@geas/ui/components/action-form";
 import { useActionToast } from "@geas/ui/lib/use-action-toast";
 import type { CategoryItem } from "@/lib/finance/categories";
@@ -322,14 +323,18 @@ export function BillingSettingsForm({
         <RegistrationSettingsFields draft={reg} onChange={setReg} categories={categories} />
       </fieldset>
 
-      <div className="flex flex-wrap items-center justify-end gap-3 border-t pt-3">
-        <span role="status" className="text-xs text-muted-foreground">
-          {dirty && !pending ? "Alterações não salvas" : ""}
-        </span>
-        <Button type="submit" disabled={!dirty || pending || !validDay}>
+      <FormFooter
+        className="border-t pt-3"
+        start={
+          <span role="status" className="text-xs text-muted-foreground">
+            {dirty && !pending ? "Alterações não salvas" : ""}
+          </span>
+        }
+      >
+        <Button type="submit" size="lg" disabled={!dirty || pending || !validDay}>
           {pending ? "Salvando…" : "Salvar alterações"}
         </Button>
-      </div>
+      </FormFooter>
     </ActionForm>
   );
 }

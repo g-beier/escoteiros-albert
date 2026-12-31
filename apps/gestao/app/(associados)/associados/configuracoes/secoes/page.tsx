@@ -7,6 +7,8 @@ import { SetupNeeded } from "@/components/shell/setup-needed";
 import * as sections from "@/lib/server/associates/sections";
 import { pageSession } from "@/lib/server/session";
 
+export const metadata = { title: "Configurações: seções" };
+
 export default async function SectionsPage() {
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;

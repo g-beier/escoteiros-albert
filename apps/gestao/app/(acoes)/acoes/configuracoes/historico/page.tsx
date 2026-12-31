@@ -7,6 +7,8 @@ import { SetupNeeded } from "@/components/shell/setup-needed";
 import { pageSession } from "@/lib/server/session";
 import { permittedSettings } from "@/lib/tasks/access";
 
+export const metadata = { title: "Configurações: histórico" };
+
 /** Histórico de alterações das Ações. */
 export default async function TasksAuditPage({
   searchParams,

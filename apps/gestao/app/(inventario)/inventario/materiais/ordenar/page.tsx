@@ -9,6 +9,8 @@ import * as locations from "@/lib/server/inventory/locations";
 import * as materialsData from "@/lib/server/inventory/materials";
 import { pageSession } from "@/lib/server/session";
 
+export const metadata = { title: "Ordenar materiais" };
+
 /**
  * Ordem dos materiais de uma divisão (só os que estão nela, não nas subdivisões), escolhida por quem configura: vale na
  * lista de Materiais (ordem padrão) e no PDF de conferência.

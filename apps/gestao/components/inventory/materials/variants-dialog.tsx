@@ -223,7 +223,7 @@ function VariantsDialog({
               <div className="max-h-[50dvh] overflow-y-auto rounded-md border">
                 <div
                   aria-hidden
-                  className="sticky top-0 z-10 hidden grid-cols-[minmax(0,1fr)_5rem_4.5rem_9rem] items-center gap-3 border-b bg-muted px-3 py-2 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase sm:grid"
+                  className="sticky top-0 z-10 hidden grid-cols-[minmax(0,1fr)_5rem_4.5rem_9rem] items-center gap-3 border-b bg-muted px-3 py-2 text-2xs font-semibold tracking-wide text-muted-foreground uppercase sm:grid"
                 >
                   <span>Variação</span>
                   <span className="text-right">Estoque</span>

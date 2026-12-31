@@ -28,7 +28,7 @@
 }
 /* Grade da Frequência (components/associates/attendance/attendance-grid.tsx): célula, coluna do sábado e símbolo. */
 @utility mark-cell {
-  @apply relative border-0 p-0 text-center text-[11px] font-semibold;
+  @apply relative border-0 p-0 text-center text-2xs font-semibold;
 }
 @utility mark-day {
   @apply h-7 w-10 max-w-10 min-w-10 scroll-mt-16 scroll-mr-36 scroll-ml-[calc(var(--name-w)+1rem)] shadow-[inset_1px_0_0_var(--grid),inset_0_-1px_0_var(--grid)] max-sm:scroll-mb-48;

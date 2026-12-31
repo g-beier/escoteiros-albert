@@ -1037,7 +1037,7 @@ ano;número;nome;data;conteúdo
 - **Uma linha por:** evento (do grupo ou de outro órgão).
 - **Identificação:** `id` do evento; sem ele, o `código`; sem ele, ano + nome do evento + início.
 - **Reimportar:** Cria os eventos que não existem e atualiza os que mudaram; nunca apaga.
-- Apagar um evento é só na tela (apaga também a ação dele).
+- Excluir um evento é só na tela (exclui também a ação dele).
 
 | Coluna | Obrigatória | Valores | O que é | Exemplo |
 |---|---|---|---|---|

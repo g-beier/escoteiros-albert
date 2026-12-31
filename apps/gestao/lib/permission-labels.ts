@@ -68,7 +68,7 @@ export const PERMISSION_GROUPS: { title: string; items: Partial<Record<Permissio
       "controle:ver": { label: "Ver o Controle de dados", help: "A situação dos itens de cada pessoa." },
       "controle:editar": {
         label: "Marcar o Controle de dados",
-        help: "Registrar e apagar a situação dos itens, inclusive os acessos removidos.",
+        help: "Registrar e excluir a situação dos itens, inclusive os acessos removidos.",
       },
       "controle:configurar": { label: "Configurar o Controle de dados", help: "Itens, validades e instruções." },
     },

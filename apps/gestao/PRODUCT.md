@@ -21,8 +21,8 @@ secretaria.
   despesa, um material retirado, um jovem novo) pelo Registro rápido. Veem no Início os avisos dos jovens da própria
   seção (aniversários, promessas, transições de ramo, estrelas).
 
-Cada módulo (Financeiro, Inventário, Associados) tem cinco níveis de acesso iguais: Sem acesso, Consulta, Colaborador,
-Editor e Administrador. O que um Colaborador registra fica "para revisar" até um Editor revisar.
+Não há níveis de acesso: cada pessoa tem a sua lista de permissões (`docs/permissoes.md`), que um modelo pode preencher.
+O que é registrado por quem não tem a permissão de revisar fica "para revisar".
 
 ## Product Purpose
 
@@ -56,13 +56,13 @@ cobre aquilo. Se cobrir, o Gestão só aponta para onde o dado está.
 - Rituais do grupo: conferência anual do inventário em papel, com folha impressa; controle de mensalidades;
   prestação de contas; entrega de estrelas e cerimônias de passagem.
 - A carga inicial vem dos CSVs convertidos das planilhas do grupo (`docs/importacao.md`).
-- Login com Google para qualquer e-mail cadastrado por um administrador do módulo.
+- Login com Google para qualquer e-mail cadastrado por quem gerencia os usuários.
 - Idioma: português do Brasil, com formatos brasileiros (R$ 1.234,56; dd/mm/aaaa).
 
 ## Capabilities and Constraints
 
-- Módulos: Financeiro, Inventário e Associados, mais Início, Registro rápido, Importação e Usuários. O módulo Ações
-  está em rascunho e não é prioridade.
+- Módulos: Financeiro, Inventário, Associados e Ações, mais Início, Registro rápido, Espaços, Previsão de presença,
+  Ajuda, Importação e Usuários.
 - No ar no Azure desde dez. 2026, em `app.escoteirosalbert.com.br`, com os dados reais do grupo.
 - Todo dado do grupo é privado. Nenhuma página ou dado do grupo vai para cache compartilhado ou HTTP; o único cache
   no dispositivo são as telas de registro rápido.

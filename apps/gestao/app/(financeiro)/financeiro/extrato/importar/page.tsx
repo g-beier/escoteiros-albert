@@ -16,7 +16,7 @@ import {
 import { pageSession } from "@/lib/server/session";
 import { cn } from "@geas/ui/lib/utils";
 
-export const metadata = { title: "Importar extrato · GEAS Financeiro" };
+export const metadata = { title: "Importar extrato" };
 
 export default async function ImportPage({
   searchParams,

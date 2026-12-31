@@ -10,6 +10,8 @@ import { list as listRelatives } from "@/lib/server/associates/relatives";
 import * as sections from "@/lib/server/associates/sections";
 import { pageSession, permissionHolderNames } from "@/lib/server/session";
 
+export const metadata = { title: "Inscrição de jovem" };
+
 /** Assistente do POP 01 – nova inscrição de jovem (ao lado do "Novo associado", que segue para adultos e correções). */
 export default async function NewEnrollmentPage() {
   const { user, member } = await pageSession();

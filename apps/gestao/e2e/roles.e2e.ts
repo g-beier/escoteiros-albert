@@ -134,18 +134,18 @@ test("chefe vê só o Inventário e os avisos da própria seção", async ({ bro
 
 test("escotista com acesso ao Associados vê primeiro os avisos da própria seção", async ({ browser }) => {
   const page = await pageAs(browser, reader);
-  const tabs = page.getByRole("navigation", { name: "Escopo dos avisos" });
+  const tabs = page.getByRole("group", { name: "Escopo dos avisos" });
   const dates = page.getByRole("region", { name: "Aniversários e promessas" });
 
   await test.step("padrão: só a seção, com link para o cadastro", async () => {
-    await expect(tabs.getByRole("link", { name: "Meus avisos" })).toHaveAttribute("aria-current", "page");
+    await expect(tabs.getByRole("button", { name: "Meus avisos" })).toHaveAttribute("aria-pressed", "true");
     await expect(dates).toContainText(youthName);
     await expect(dates).not.toContainText(other, { ignoreCase: true });
     await expect(dates.getByRole("link", { name: new RegExp(youthName) })).toBeVisible();
   });
 
   await test.step("Grupo todo mostra as outras seções", async () => {
-    await tabs.getByRole("link", { name: "Grupo todo" }).click();
+    await tabs.getByRole("button", { name: "Grupo todo" }).click();
     await expect(page).toHaveURL(/avisos=grupo/);
     await expect(dates).toContainText(youthName);
     await expect(dates).toContainText(otherName);

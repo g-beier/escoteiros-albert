@@ -195,7 +195,7 @@ export function LeaveWizard({
                   placeholder="Ex.: mudou de cidade"
                   aria-describedby="leave-reason-count"
                 />
-                <p id="leave-reason-count" className="m-0 justify-self-end num text-[11px] text-muted-foreground">
+                <p id="leave-reason-count" className="m-0 justify-self-end num text-2xs text-muted-foreground">
                   {reason.length}/{REASON_MAX}
                 </p>
               </div>

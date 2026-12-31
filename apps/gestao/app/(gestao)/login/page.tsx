@@ -11,7 +11,7 @@ import { BrandFloor } from "@/components/shell/brand-floor";
 import { loginErrorText } from "@/lib/login-errors";
 import { currentUser, e2eLoginEnabled, safeNext } from "@/lib/server/auth";
 
-export const metadata: Metadata = { title: "Entrar · GEAS Gestão" };
+export const metadata: Metadata = { title: "Entrar" };
 
 /** Uma ação só: entrar com a conta Google. As peças da marca ficam no pé; nada compete com o botão. */
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ erro?: string; next?: string }> }) {

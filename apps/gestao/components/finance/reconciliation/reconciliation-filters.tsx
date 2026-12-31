@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { OptionSelect, type Option } from "@geas/ui/components/option-controls";
 import { FilterBar, FilterField } from "@geas/ui/components/filter-bar";
-import { MonthPicker } from "@/components/shell/month-picker";
+import { MonthPicker } from "@geas/ui/components/month-picker";
 import { useToday } from "@/components/shell/use-today";
 import { useLineView } from "./use-line-view";
 import { isWholeMonth, reconciliationHref, shiftMonth } from "@/lib/finance/reconciliation";
@@ -30,10 +30,10 @@ export function ReconciliationPeriod({
   const whole = isWholeMonth({ from, to });
   return (
     <MonthPicker
-      month={whole ? from : null}
+      month={whole ? from.slice(0, 7) : null}
       max={today}
       href={(month) => {
-        const period = shiftMonth({ from: month }, 0);
+        const period = shiftMonth({ from: `${month}-01` }, 0);
         return reconciliationHref({ conta: accountId, de: period.from, ate: period.to, mostrar });
       }}
       period={{

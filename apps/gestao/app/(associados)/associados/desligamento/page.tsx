@@ -13,6 +13,8 @@ import { todayISO } from "@/lib/associates/model";
 import { leaveContext, leavePendencies, pendingRemovalIds } from "@/lib/server/associates/leaving";
 import { pageSession, permissionHolderNames } from "@/lib/server/session";
 
+export const metadata = { title: "Desligamento" };
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
@@ -87,6 +89,7 @@ export default async function LeavePage({
           />
         ) : (
           <EmptyState
+            art="start"
             title={params.pendentes ? "Nenhum acesso a remover" : "Ninguém para desligar"}
             description={
               params.pendentes

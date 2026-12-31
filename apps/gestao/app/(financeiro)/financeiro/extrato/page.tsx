@@ -35,7 +35,7 @@ import type { CategoryItem } from "@/lib/finance/categories";
 import { PLACEHOLDER_ACCOUNT_NAME } from "@/lib/finance/accounts";
 import { todayISO } from "@/lib/associates/model";
 
-export const metadata = { title: "Extrato · GEAS Financeiro" };
+export const metadata = { title: "Extrato" };
 
 type RawParams = Record<string, string | string[] | undefined>;
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value)?.trim() || undefined;

@@ -360,7 +360,7 @@ export function MultiPicker({
                 >
                   <span className="truncate">{o.chip ?? o.label}</span>
                   {stacked && o.chipDetail && (
-                    <span className="mr-auto shrink-0 num text-[11px] font-normal text-muted-foreground">
+                    <span className="mr-auto shrink-0 num text-2xs font-normal text-muted-foreground">
                       {o.chipDetail}
                     </span>
                   )}
@@ -378,7 +378,7 @@ export function MultiPicker({
                 {twoLines ? (
                   <span className="grid min-w-0 gap-0.5 py-0.5 leading-tight">
                     <span>{item.label}</span>
-                    {item.detail && <span className="text-[11px] text-muted-foreground">{item.detail}</span>}
+                    {item.detail && <span className="text-2xs text-muted-foreground">{item.detail}</span>}
                   </span>
                 ) : (
                   <>

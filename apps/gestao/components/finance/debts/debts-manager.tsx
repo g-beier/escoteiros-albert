@@ -52,7 +52,7 @@ import { MoneyInput } from "@geas/ui/components/money-input";
 import { Label } from "@geas/ui/components/label";
 import { OptionCombobox, type Option } from "@geas/ui/components/option-controls";
 import { SectionCard, SectionCount, SectionHeader } from "@geas/ui/components/section-card";
-import { StatCard } from "@geas/ui/components/stat-card";
+import { Stat, StatStrip } from "@geas/ui/components/stat-card";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
 import { Textarea } from "@geas/ui/components/textarea";
 import { Badge } from "@geas/ui/components/badge";
@@ -149,18 +149,18 @@ export function DebtsManager({
 
   return (
     <>
-      <div className="grid items-start gap-3 sm:grid-cols-3">
-        <StatCard
+      <StatStrip>
+        <Stat
           label="Em aberto"
           value={money(totals.openCents / 100)}
           tone={totals.openCents > 0 ? "destructive" : "neutral"}
         />
-        <StatCard
+        <Stat
           label="Devedores"
           value={`${debtors} (${totals.openCount} ${totals.openCount === 1 ? "dívida" : "dívidas"})`}
         />
-        <StatCard label="Já pago" value={money(totals.paidCents / 100)} tone="success" />
-      </div>
+        <Stat label="Já pago" value={money(totals.paidCents / 100)} tone="success" />
+      </StatStrip>
 
       <SectionCard aria-labelledby="debts-title">
         <SectionHeader
@@ -195,7 +195,7 @@ export function DebtsManager({
           )}
         </SectionHeader>
         {groups.length === 0 ? (
-          <EmptyState title={debts.length ? "Nenhuma dívida em aberto." : "Nenhuma dívida anotada."} />
+          <EmptyState art="start" title={debts.length ? "Nenhuma dívida em aberto." : "Nenhuma dívida anotada."} />
         ) : (
           <div className="overflow-x-auto">
             <Table className="min-w-190">

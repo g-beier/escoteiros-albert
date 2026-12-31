@@ -62,7 +62,7 @@ export function StepTrack({
       data-slot="step-track"
       value={value}
       onValueChange={(next) => onValueChange(next as string)}
-      className={cn("relative grid min-w-0 text-center text-xs leading-tight max-sm:text-[11px]", className)}
+      className={cn("relative grid min-w-0 text-center text-xs leading-tight max-sm:text-2xs", className)}
       style={
         {
           gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))`,

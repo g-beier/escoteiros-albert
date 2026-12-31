@@ -34,6 +34,8 @@ import * as taskCatalog from "@/lib/server/tasks/catalog";
 import { creatableKinds } from "@/lib/tasks/access";
 import { FORECAST_GROUPING } from "@/lib/view-cookies";
 
+export const metadata = { title: "Formação: previsão" };
+
 type Search = {
   ano?: string;
   q?: string;
@@ -182,6 +184,7 @@ export default async function TrainingForecastPage({ searchParams }: { searchPar
             />
           ) : (
             <EmptyState
+              art={rows.length ? "filtered" : "start"}
               title={
                 rows.length
                   ? "Nada com estes filtros."

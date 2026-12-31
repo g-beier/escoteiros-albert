@@ -30,6 +30,8 @@ import { reviewQueue } from "@/lib/tasks/review";
 import { planEndMonth, indexChecks, taskDate, taskState, TASK_STATE_LABELS, type TaskState } from "@/lib/tasks/periods";
 import { cardAccess, formAccess, lockedYearNote } from "@/lib/tasks/access";
 
+export const metadata = { title: "Ações" };
+
 type View = "mes" | "tipo" | "responsavel";
 const VIEWS: { view: View; label: string }[] = [
   { view: "mes", label: "Mês" },
@@ -39,22 +41,21 @@ const VIEWS: { view: View; label: string }[] = [
 type Presentation = "tabela" | "acompanhamento";
 const PRESENTATIONS: { value: Presentation; label: string }[] = [
   { value: "tabela", label: "Tabela" },
-  { value: "acompanhamento", label: "Acompanhamento" },
+  { value: "acompanhamento", label: "Grade do ano" },
 ];
 const KIND_OPTIONS = TASK_KINDS.map((kind) => ({ value: kind, label: TASK_KIND_LABELS[kind] }));
 const isKind = (value: string | undefined): value is TaskKind => TASK_KINDS.some((kind) => kind === value);
-const STATE_BADGE: Record<TaskState, "destructive" | "caution" | "success" | "muted"> = {
+const STATE_BADGE: Record<Exclude<TaskState, "em_dia">, "destructive" | "caution" | "success" | "muted"> = {
   atrasada: "destructive",
   sem_marca: "caution",
   feita: "success",
-  em_dia: "muted",
   cancelada: "muted",
 };
 
 /**
  * Todas as ações do plano, agrupadas por mês da data, por tipo ou por responsável; busca por palavras. Duas vistas
- * (abas ao lado do título): Tabela (uma linha por ação) e Acompanhamento (o cartão de cada ação com a grade do ano,
- * para marcar). O tipo é um filtro da barra. `aba=continua|sem_data` (links antigos) = Acompanhamento com esse tipo.
+ * (abas ao lado do título): Tabela (uma linha por ação) e Grade do ano (o cartão de cada ação com a grade do ano,
+ * para marcar). O tipo é um filtro da barra. `aba=continua|sem_data` (links antigos) = Grade do ano com esse tipo.
  */
 export default async function TasksListPage({
   searchParams,
@@ -256,11 +257,13 @@ export default async function TasksListPage({
           <div className="surface">
             {search.q?.trim() || mine || situation || toDefine || kind ? (
               <EmptyState
+                art="filtered"
                 title="Nenhuma ação com esses filtros."
                 description="Ajuste ou limpe os filtros para ampliar a busca."
               />
             ) : (
               <EmptyState
+                art="start"
                 title="Nenhuma ação cadastrada neste plano."
                 description={context.creates.length ? "Use “Novo” no alto da página para cadastrar." : undefined}
               />
@@ -350,7 +353,11 @@ export default async function TasksListPage({
                               </TableCell>
                               <TableCell className="text-xs whitespace-normal">{originsLabel(t.origins)}</TableCell>
                               <TableCell>
-                                <Badge variant={STATE_BADGE[state]}>{TASK_STATE_LABELS[state]}</Badge>
+                                {state === "em_dia" ? (
+                                  <span className="text-xs text-muted-foreground">{TASK_STATE_LABELS[state]}</span>
+                                ) : (
+                                  <Badge variant={STATE_BADGE[state]}>{TASK_STATE_LABELS[state]}</Badge>
+                                )}
                               </TableCell>
                               <TableCell className="px-0 text-right">
                                 {Boolean(t.comments) && (
