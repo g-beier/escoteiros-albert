@@ -1,5 +1,5 @@
 begin;
-select plan(24);
+select plan(27);
 \ir _fixture.psql
 
 select tests.login('00000000-0000-0000-0000-00000000f0a2') \gset
@@ -103,6 +103,11 @@ select public.import_batch(:'gid_a', jsonb_build_array(jsonb_build_object(
 select is((select status::text || ':' || status_date::text from public.control_statuses
   where associate_id = :'assoc_a' and item_id = :'stage_item'),
   'ok:2026-03-10', 'importar OK mantém a data de início do estágio');
+
+-- início de estágio marcado para depois
+select lives_ok(format($$select public.control_status_set(%L, %L, 'pendente', current_date + 40, null, null)$$, :'assoc_a', :'stage_item'), 'estágio pendente aceita início futuro');
+select throws_ok(format($$select public.control_status_set(%L, %L, 'ok', current_date + 40, null, null)$$, :'assoc_a', :'stage_item'), 'a_data_da_situacao_nao_pode_ser_futura', 'concluído, não');
+select throws_ok(format($$select public.control_status_set(%L, %L, 'pendente', current_date + 40, null, null)$$, :'assoc_a', :'status_item'), 'a_data_da_situacao_nao_pode_ser_futura', 'nem os outros itens');
 
 select * from finish();
 rollback;

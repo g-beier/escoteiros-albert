@@ -15,7 +15,7 @@ O Gestão guarda só a **situação** do item. O documento e os dados pessoais c
 2. Clique na faixa de uma diretoria para recolher as colunas que não interessam.
 3. Clique no aviso de **pendências** para ver só quem tem algo sem registro ou a remover.
 
-A célula cinza quer dizer que o item não se aplica àquela pessoa.
+A célula cinza quer dizer que o item não se aplica àquela pessoa. O asterisco (*) marca a célula com observação: pare o mouse nela para ler.
 
 ![Grade do Controle de dados, com uma linha por jovem e as colunas separadas por diretoria.](imagens/controle-grade.webp "1. Aviso de pendências. 2. Faixa da diretoria, que recolhe as colunas. 3. Ficha médica com a validade vencida.")
 
@@ -23,7 +23,7 @@ A célula cinza quer dizer que o item não se aplica àquela pessoa.
 
 1. Clique na célula.
 2. Escolha a **Situação**, como **OK**, **Pendente** ou **A verificar**.
-3. Conforme o item, preencha a data ou o ano. Quando o item vence, a tela calcula a validade.
+3. Conforme o item, preencha a data ou o ano. Quando o item vence, a tela calcula a validade. O **Início do estágio** pode ser uma data futura, como a volta das atividades em fevereiro, enquanto estiver **Pendente**.
 4. Se precisar, escreva uma **Observação (opcional)** e clique em **Salvar situação**.
 
 Quando a validade passa, o item aparece como **Desatualizado**. **Excluir situação** deixa a célula sem registro.

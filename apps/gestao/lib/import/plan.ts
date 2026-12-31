@@ -3,7 +3,6 @@ import { FILL_COLORS, isFillColor } from "@geas/ui/lib/fill-colors";
 import {
   planGroupIndicators,
   planGroupPlanGoals,
-  planGroupPlanResults,
   planGroupPlanVersions,
   planGroupPlans,
 } from "@/lib/import/plan-group-plan";
@@ -1108,7 +1107,9 @@ function planControls(file: ReadFile, ctx: PlanContext, batchErrors: string[]): 
         continue;
       }
       const cell: ControlCell = parsed.value;
-      if (cell.statusDate && cell.statusDate > ctx.options.today) {
+      // início de estágio pendente pode estar marcado para depois, como na tela
+      const scheduled = item.valueKind === "data_etapa" && cell.status === "pendente";
+      if (cell.statusDate && cell.statusDate > ctx.options.today && !scheduled) {
         errors.push(`${item.name}: data no futuro`);
         continue;
       }
@@ -2086,7 +2087,6 @@ const PLANNERS: Partial<Record<FileKind, Planner>> = {
   indicadores: planGroupIndicators,
   "plano-de-grupo": planGroupPlans,
   "plano-metas": planGroupPlanGoals,
-  "plano-resultados": planGroupPlanResults,
   "plano-versoes": planGroupPlanVersions,
   "acoes-eventos": (file, ctx) => planTaskEvents(file, tasksContext(ctx)),
   acoes: (file, ctx) => planTasks(file, tasksContext(ctx)),

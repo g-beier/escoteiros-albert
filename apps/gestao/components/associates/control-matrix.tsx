@@ -378,6 +378,11 @@ export function ControlMatrix({
                               <span aria-hidden>{text}</span>
                               <span className="sr-only">{value ? ` (${status})` : status}</span>
                             </span>
+                            {cell.row?.note && (
+                              <span aria-hidden data-note="">
+                                *
+                              </span>
+                            )}
                           </span>
                         )}
                       </td>
@@ -401,7 +406,7 @@ export function ControlMatrix({
   );
 }
 
-/** Legenda da matriz: cinza (fora do público), N/A (marcado à mão) e "—" (sem registro). */
+/** Legenda da matriz: cinza (fora do público), N/A (marcado à mão), "—" (sem registro) e "*" (observação). */
 export function ControlLegend() {
   return (
     <p className="m-0 flex flex-wrap items-center gap-x-1.5 gap-y-1 border-t px-4 py-2 text-2xs text-muted-foreground">
@@ -409,6 +414,7 @@ export function ControlLegend() {
       aplica a este tipo de pessoa
       <span aria-hidden>·</span> <ControlBadge status="nao_se_aplica" short /> marcado como não se aplica
       <span aria-hidden>·</span> <ControlBadge status="sem_registro" short /> sem registro (pendência)
+      <span aria-hidden>·</span> <span className="text-xs">*</span> com observação
     </p>
   );
 }

@@ -126,7 +126,7 @@ function StatusForm({
       label="Situação"
       hint={
         valueKind === "data_etapa"
-          ? "Pendente: em andamento. OK: estágio concluído."
+          ? "Pendente: em andamento ou com início marcado. OK: estágio concluído."
           : showsValue && !status
             ? "Em branco: OK ao informar o valor."
             : undefined
