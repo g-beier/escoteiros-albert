@@ -209,6 +209,9 @@ export async function holidays(db: Db, groupId: string, from: string, to: string
   return list.map((h) => ({ title: h.title, startsOn: h.starts_on, endsOn: h.ends_on }));
 }
 
+/** Sinaliza o evento para alguém revisar. */
+export const flagReview = (db: Db, eventId: string) => rpc(db, "task_event_flag_review", { p_event_id: eventId });
+
 /** Realização do evento depois da data (050): realizado, cancelado ou de volta a previsto. */
 export async function setOutcome(db: Db, eventId: string, outcome: EventOutcome | null) {
   await rpc(db, "task_event_outcome_set", { p_event_id: eventId, p_outcome: outcome });

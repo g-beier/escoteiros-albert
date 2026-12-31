@@ -74,6 +74,7 @@ test("encerrar o ano com tudo decidido e trazer para o seguinte", async ({ page 
     const date = page.getByLabel(`Data de ${party} em ${year + 1}`);
     await expect(date).toHaveValue(`${year + 1}-05-10`);
     await expect(page.getByRole("checkbox", { name: "Data a definir" })).toBeChecked();
+    await expect(page.getByRole("checkbox", { name: "Para revisar" })).toBeChecked();
     await date.fill(`${year + 1}-05-17`);
     await page.getByRole("button", { name: `Trazer para ${year + 1}` }).click();
     await expect(row(party!)).toContainText(`Já está em ${year + 1}`);
@@ -81,6 +82,20 @@ test("encerrar o ano com tudo decidido e trazer para o seguinte", async ({ page 
       psql(`select string_agg(title || ' ' || starts_on, '') from public.task_events
         where group_id = ${group} and continues_id is not null and starts_on > '${year + 1}-01-01'`),
     ).toBe(`${party} ${year + 1}-05-17`);
+
+    // o evento trazido entra para revisar; quem revisa aceita e pode sinalizar de novo, pelo menu
+    await page.goto(`/acoes/eventos?ano=${year + 1}`);
+    const event = page.getByRole("row", { name: new RegExp(party!) });
+    const flag = event.getByText("Para revisar", { exact: true });
+    const choose = async (item: string) => {
+      await event.getByRole("button", { name: `Mais ações de ${party}` }).click();
+      await page.getByRole("menuitem", { name: item, exact: true }).click();
+    };
+    await expect(flag).toBeVisible();
+    await choose("Marcar como revisado");
+    await expect(flag).toHaveCount(0);
+    await choose("Sinalizar para revisar");
+    await expect(flag).toBeVisible();
   } finally {
     psql(clean);
   }

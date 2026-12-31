@@ -10,7 +10,7 @@ import { openCells, type OpenCell } from "@/lib/tasks/year-end";
 // Fim do ano: balanço, o que falta decidir e o que passa para o ano seguinte.
 
 type Year = Pick<TaskPlan, "id" | "year" | "startsOn">;
-export type CarriedEvent = { eventId: string; startsOn: string; pending: boolean };
+export type CarriedEvent = { eventId: string; startsOn: string; pending: boolean; toReview: boolean };
 
 /** As ações do ano e as marcas, por chave. */
 export async function yearTasks(db: Db, groupId: string, planId: string) {
@@ -65,7 +65,12 @@ export async function neighbours(db: Db, taskId: string) {
 }
 
 const eventRows = (events: CarriedEvent[]) =>
-  events.map((event) => ({ event_id: event.eventId, starts_on: event.startsOn, date_pending: event.pending }));
+  events.map((event) => ({
+    event_id: event.eventId,
+    starts_on: event.startsOn,
+    date_pending: event.pending,
+    to_review: event.toReview,
+  }));
 const cellRows = (cells: OpenCell[]) =>
   cells.map((cell) => ({
     task_id: cell.taskId,

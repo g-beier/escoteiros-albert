@@ -828,6 +828,18 @@ export async function reviewItems(_previous: ActionResult, formData: FormData): 
   );
 }
 
+/** Sinaliza um evento para revisar; ele entra em Revisar e confirmar. */
+export async function flagEvent(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
+  return runAction(
+    () => permissionOrError("acoes:criar"),
+    async ({ db }) => {
+      await events.flagReview(db, id(formData, "eventId"));
+      revalidate();
+      return "Evento sinalizado para revisar.";
+    },
+  );
+}
+
 /** Realização de um evento do grupo depois da data: realizado, cancelado ou previsto de novo. */
 export async function setEventOutcome(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   return runAction(eventOutcomeOrError, async ({ db }) => {

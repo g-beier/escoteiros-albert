@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { TaskCheck } from "@/lib/tasks/model";
 import { indexChecks, type Task } from "@/lib/tasks/periods";
-import { carriedDate, openCells, progress, yearResult } from "@/lib/tasks/year-end";
+import { carriedDate, carriedToReview, openCells, progress, yearResult } from "@/lib/tasks/year-end";
 
 const plan = { startsOn: "2026-11-01", year: 2027 };
 const task = (t: Partial<Task>): Task => ({
@@ -110,5 +110,16 @@ describe("data do evento no ano seguinte", () => {
       startsOn: "2029-02-28",
       pending: true,
     });
+  });
+});
+
+describe("evento trazido para revisar", () => {
+  const review = (title: string, commemorative: boolean, pending = false) =>
+    carriedToReview({ title, commemorative }, pending);
+  it("os do grupo e de outros órgãos sempre; data especial só na dúvida", () => {
+    expect(review("Acampamento", false)).toBe(true);
+    expect(review("Natal", true)).toBe(false);
+    expect(review("58 Anos do GEAS", true)).toBe(true);
+    expect(review("Páscoa", true, true)).toBe(true);
   });
 });

@@ -180,6 +180,7 @@ export async function decideTasks(planId: string, taskIds: string[], decision: Y
             plan.year,
             next.year,
           ),
+          toReview: true,
         }));
         const others = tasks.filter((task) => !followed.includes(task)).map((task) => task.id);
         await yearEnd.carryAndSettle(db, plan.id, next.id, others, events, cells);

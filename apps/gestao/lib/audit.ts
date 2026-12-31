@@ -233,6 +233,7 @@ const ACTION_TITLES: Record<string, string> = {
   "tasks.reordered": "Reordenou",
   "tasks.reviewed": "Marcou revisados",
   "task_event.outcome": "Confirmou se aconteceu",
+  "task_event.flagged": "Sinalizou para revisar",
   "task_event.attendance": "Respondeu presença",
   "group_indicator.retired": "Aposentou",
   "group_indicator.reactivated": "Reativou",

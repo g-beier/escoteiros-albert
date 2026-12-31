@@ -11,7 +11,7 @@ import { DeleteEventDialog, type EventDeletionAction } from "@/components/tasks/
 import { RowActionsButton, RowContextMenu, type RowActionGroups } from "@/components/shell/row-actions";
 import { NewDialog } from "@/components/tasks/new-task-button";
 import { useDeleteTask } from "@/components/tasks/task-card";
-import { useEventCancel } from "@/components/tasks/task-moves";
+import { useEventCancel, useEventReview } from "@/components/tasks/task-moves";
 import { EventDialog } from "@/components/tasks/event-dialog";
 import { COMMENT_MARK_BUTTON, CommentMark } from "@/components/tasks/comment-mark";
 import { TrackingButton, useOpenTracking } from "@/components/tasks/tracking-dialog";
@@ -45,6 +45,8 @@ export function EventsTable({
   context,
   organizers,
   canCreate,
+  canFlag,
+  canReview,
   showRegistration,
   filtered,
 }: {
@@ -52,6 +54,9 @@ export function EventsTable({
   context: TaskFormContext;
   organizers: Organizer[];
   canCreate: boolean;
+  /** Sinalizar para revisar; marcar como revisado. */
+  canFlag: boolean;
+  canReview: boolean;
   showRegistration: boolean;
   filtered: boolean;
 }) {
@@ -60,6 +65,7 @@ export function EventsTable({
   const [creating, setCreating] = useState<string | null>(null);
   const { onDelete: removeTracking, removing } = useDeleteTask();
   const cancelling = useEventCancel();
+  const reviewing = useEventReview();
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [duplicating, setDuplicating] = useState<EventLine | null>(null);
   const { focusedId, clearFocus } = useFocusedEvent();
@@ -169,6 +175,18 @@ export function EventsTable({
                       label: "Duplicar evento…",
                       onSelect: () => setDuplicating(e),
                     },
+                    canFlag &&
+                      !e.toReview && {
+                        label: "Sinalizar para revisar",
+                        disabled: reviewing.pending,
+                        onSelect: () => reviewing.flag(e.id),
+                      },
+                    canReview &&
+                      e.toReview && {
+                        label: "Marcar como revisado",
+                        disabled: reviewing.pending,
+                        onSelect: () => reviewing.review(e.id),
+                      },
                     e.canCancel &&
                       !e.outcome && {
                         label: "Cancelar evento…",

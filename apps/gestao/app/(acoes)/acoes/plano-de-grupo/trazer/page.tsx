@@ -8,7 +8,7 @@ import { tasksContext } from "@/lib/server/tasks/context";
 import { broughtTo, yearTasks } from "@/lib/server/tasks/year-end";
 import { creatableKinds } from "@/lib/tasks/access";
 import { eventDatesLabel, responsiblesLabel, taskDateLabel } from "@/lib/tasks/labels";
-import { YEAR_RESULT_LABELS, carriedDate, yearResult } from "@/lib/tasks/year-end";
+import { YEAR_RESULT_LABELS, carriedDate, carriedToReview, yearResult } from "@/lib/tasks/year-end";
 
 const capital = (text: string) => text[0]!.toUpperCase() + text.slice(1);
 
@@ -34,6 +34,8 @@ export default async function CarryYearPage({ searchParams }: { searchParams: Pr
   const events = source.events.map((event) => {
     const special = commemorative.has(event.organizerId);
     const lead = leads.get(event.id);
+    const past = { title: event.title, startsOn: event.startsOn, commemorative: special };
+    const date = carriedDate(past, before.year, plan.year);
     return {
       group: special ? "Datas especiais" : event.external ? "Eventos de outros órgãos" : "Eventos do grupo",
       item: {
@@ -43,11 +45,7 @@ export default async function CarryYearPage({ searchParams }: { searchParams: Pr
         when: eventDatesLabel(event, before.year),
         result: event.outcome === "cancelado" ? "Cancelado" : null,
         brought: brought.has(event.id),
-        event: carriedDate(
-          { title: event.title, startsOn: event.startsOn, commemorative: special },
-          before.year,
-          plan.year,
-        ),
+        event: { ...date, toReview: carriedToReview(past, date.pending) },
       } satisfies CarryItem,
     };
   });
@@ -99,7 +97,7 @@ export default async function CarryYearPage({ searchParams }: { searchParams: Pr
             { label: "Plano de Grupo", href: `/acoes/plano-de-grupo?plano=${plan.year}` },
             { label: `Trazer de ${before.year}` },
           ]}
-          description={`Marque o que continua em ${plan.year}. Responsáveis e origem vêm junto, e os prazos passam para o ano novo. Ao marcar um evento, confira a data proposta. Marcas e comentários ficam em ${before.year}.`}
+          description={`Marque o que continua em ${plan.year}. Responsáveis e origem vêm junto, e os prazos passam para o ano novo. Ao marcar um evento, confira a data proposta e se ele fica para revisar. Marcas e comentários ficam em ${before.year}.`}
         />
         <YearCarry planId={plan.id} from={before.year} year={plan.year} startsOn={plan.startsOn} groups={groups} />
       </PageBody>

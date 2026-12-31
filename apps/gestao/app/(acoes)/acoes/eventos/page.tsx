@@ -187,6 +187,8 @@ export default async function EventsPage({
             context={context}
             organizers={ctx.organizers}
             canCreate={context.creates.includes("evento")}
+            canFlag={member.can("acoes:criar") && ctx.plan?.status !== "encerrado"}
+            canReview={member.can("acoes:revisar-acoes")}
             showRegistration={rows.some((e) => e.registrationUntil)}
             filtered={filtered}
           />

@@ -29,7 +29,7 @@ select public.group_plan_set_status(:'antes', 'aprovado') \gset
 
 -- trazer ---------------------------------------------------------------------------------------------------------------
 select is(public.task_year_carry(:'depois', array[:'mes', :'rotina', :'etapas']::uuid[],
-  jsonb_build_array(jsonb_build_object('event_id', :'evento', 'starts_on', '2028-06-10', 'date_pending', true))), 4, 'três ações e um evento');
+  jsonb_build_array(jsonb_build_object('event_id', :'evento', 'starts_on', '2028-06-10', 'date_pending', true, 'to_review', true))), 4, 'três ações e um evento');
 select is((select concat_ws('|', title, short, starts_on, ends_on, time_text, location, theme, notes, pending_fields::text) from public.task_events where continues_id = :'evento'),
   'Festa|FES|2028-06-10|2028-06-11|15h|Sede|{data}', 'o evento vem com a data escolhida, a definir, sem tema nem observação');
 select is((select concat_ws('|', t.title, t.kind, t.starts_on, e.continues_id = :'evento', (select string_agg(associate_id::text, ',') from public.task_responsibles where task_id = t.id) = :'fica')
@@ -44,6 +44,8 @@ select is((select string_agg(coalesce(o.label, o.indicator_code), '|' order by o
   '059|Calendário', 'com as origens');
 select is(public.task_year_carry(:'depois', array[:'mes', :'rotina']::uuid[],
   jsonb_build_array(jsonb_build_object('event_id', :'evento', 'starts_on', '2028-07-01'))), 0, 'o que já veio não vem de novo');
+
+select is((select review_status from public.task_events where continues_id = :'evento'), 'para_revisar', 'e fica para revisar, mesmo trazido por quem revisa');
 
 -- o que já existe com o mesmo nome só é ligado
 select public.task_save(:'gid_a', null, :'antes', 'mes', 'unica', 'Pintar o portão', null, null, null, '2027-08-31', null, null, null, null, null,
@@ -74,6 +76,7 @@ select pg_temp.only(:'gid_a', 'acoes:ver') \gset
 select tests.login('00000000-0000-0000-0000-00000000f0d1') \gset
 select throws_ok(format($q$select public.task_year_carry(%L, array[%L]::uuid[], '[]')$q$, :'depois', :'lona'), 'plano_nao_encontrado', 'quem só vê não traz');
 select throws_like(format($q$select public.task_checks_settle(%L, jsonb_build_array(jsonb_build_object('task_id', %L::uuid)))$q$, :'antes', :'lona'), 'so_quem_responde%', 'nem marca');
+select throws_ok(format($q$select public.task_event_flag_review(%L)$q$, :'evento'), 'evento_nao_encontrado_ou_sem_permissao', 'nem sinaliza');
 select throws_like(format($q$select public.task_event_copy(%L, %L, '2028-01-01', false, true)$q$, :'evento', :'depois'), 'permission denied%', 'a cópia é interna');
 select pg_temp.only(:'gid_a', 'acoes:ver', 'acoes:criar') \gset
 select is(public.task_year_carry(:'depois', array[:'lona']::uuid[], '[]'), 1, 'em rascunho, quem cria traz');
@@ -81,6 +84,21 @@ select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
 select public.group_plan_set_status(:'depois', 'aprovado') \gset
 select tests.login('00000000-0000-0000-0000-00000000f0d1') \gset
 select throws_like(format($q$select public.task_year_carry(%L, array[%L]::uuid[], '[]')$q$, :'depois', :'portao'), '%o_ano_aprovado_so_muda_pela_coordenacao%', 'aprovado, só a coordenação');
+
+select id as copia from public.task_events where continues_id = :'evento' \gset
+select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
+select public.tasks_review(:'gid_a', null, array[:'copia']::uuid[], null) \gset
+select is((select review_status from public.task_events where id = :'copia'), 'revisado', 'quem revisa aceita');
+select tests.login('00000000-0000-0000-0000-00000000f0d1') \gset
+select lives_ok(format($q$select public.task_event_flag_review(%L)$q$, :'copia'), 'quem cria sinaliza, também com o ano aprovado');
+select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
+select is((select review_status from public.task_events where id = :'copia'), 'para_revisar', 'e o evento volta para revisar');
+select is((select count(*)::int from public.audit_events where action = 'task_event.flagged' and entity_id = :'copia'), 1, 'com registro no histórico');
+-- as gravações anteriores são de antes: aqui tudo roda numa transação só, com o mesmo now()
+reset role;
+update public.audit_events set created_at = created_at - interval '1 hour' where entity_id = :'copia' and action <> 'task_event.flagged';
+select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
+select throws_ok(format($q$select public.task_edit_undo_review(%L, true, 'engano')$q$, :'copia'), 'sem_versao_anterior_confirmada_corrija_o_registro_pelo', 'desfazer não volta o que já tinha sido aceito');
 
 select * from finish();
 rollback;

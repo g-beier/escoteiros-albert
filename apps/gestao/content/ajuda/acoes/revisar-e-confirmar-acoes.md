@@ -21,7 +21,9 @@ Em **Marcas previstas**, clique em **Confirmar**, abra a célula da ação e res
 
 ## Revisar o que foi gravado
 
-Revisar é uma permissão. Em **Para revisar** ficam as ações, os eventos e as marcas gravados por quem não a tem, e também as marcas enviadas pela fila sem internet.
+Revisar é uma permissão. Em **Para revisar** ficam as ações, os eventos e as marcas gravados por quem não a tem, e também as marcas enviadas pela fila sem internet, os eventos [trazidos de outro ano](encerrar-o-ano.md#trazer-para-o-ano-seguinte) e os sinalizados.
+
+Para sinalizar um evento, abra o menu **⋯** dele em [**Eventos**](/acoes/eventos) e escolha **Sinalizar para revisar**. Se quiser explicar o motivo, escreva um comentário. Sinaliza quem tem a permissão **Criar**.
 
 1. Leia cada item. Clique em **Corrigir** para abri-lo e ajustar o que for preciso.
 2. Marque os que estão certos, ou use **Selecionar tudo**.

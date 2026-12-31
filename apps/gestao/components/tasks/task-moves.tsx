@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Textarea } from "@geas/ui/components/textarea";
-import { moveTask, setEventOutcome } from "@/app/(acoes)/acoes/actions";
+import { flagEvent, moveTask, reviewItems, setEventOutcome } from "@/app/(acoes)/acoes/actions";
 import { ActionDialog, ActionSuccessContext } from "@/components/shell/action-dialog";
 import { useCatalogCommand } from "@/components/shell/catalog-row";
 import type { RowActionGroups } from "@/components/shell/row-actions";
@@ -36,6 +36,16 @@ export function useEventCancel(onDone?: () => void) {
         destructive: false,
       }),
     restore: (eventId: string) => run(() => send(eventId, "")),
+  };
+}
+
+/** Sinalizar um evento para revisar e marcar como revisado, no menu do evento. */
+export function useEventReview() {
+  const [run, pending] = useCatalogCommand();
+  return {
+    pending,
+    flag: (eventId: string) => run(() => flagEvent({}, form({ eventId }))),
+    review: (eventId: string) => run(() => reviewItems({}, form({ event: eventId }))),
   };
 }
 

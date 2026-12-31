@@ -41,7 +41,8 @@ Sem nada em aberto, clique em **Encerrar o ano**. Ele fica só para consulta. Qu
 2. No menu **⋯**, escolha **Trazer de** e o ano anterior.
 3. Marque as ações e os eventos que continuam. **Marcar todas** (ou **todos**) vale para um grupo da lista. Em **Ações não concluídas** estão as não feitas, as feitas em parte, as em aberto e as canceladas.
 4. Confira a data de cada evento. Ela vem no mesmo dia da semana e na mesma semana do mês, como **Data a definir**. As **Datas especiais** já vêm certas: as fixas no mesmo dia, e Carnaval, Cinzas, Ramos, Sexta-Feira da Paixão, Páscoa, Corpus Christi, Dia das Mães e Dia dos Pais na data do ano novo.
-5. Clique em **Trazer para** o ano novo.
+5. Veja se o evento entra **Para revisar**. Os do grupo e os de outros órgãos já vêm marcados, para alguém conferir local e horário. Das **Datas especiais**, só as com a data a definir ou um número no nome, como “58 Anos do GEAS”.
+6. Clique em **Trazer para** o ano novo.
 
 Vêm os responsáveis e a origem. Quem saiu do grupo deixa de ser responsável. Marcas e comentários ficam no ano anterior. O que já foi trazido aparece como **Já está em** e não se repete.
 

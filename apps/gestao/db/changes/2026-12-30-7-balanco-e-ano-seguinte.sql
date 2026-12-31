@@ -142,7 +142,10 @@ begin
     end if;
     select id into same from public.task_events where plan_id = plan.id and starts_on = day and lower(title) = lower(e.title);
     if same is null then
-      perform public.task_event_copy(e.id, plan.id, day, coalesce((item->>'date_pending')::boolean, false), true);
+      saved := public.task_event_copy(e.id, plan.id, day, coalesce((item->>'date_pending')::boolean, false), true);
+      if (item->>'to_review')::boolean then
+        update public.task_events set review_status = 'para_revisar', reviewed_by = null, reviewed_at = null where id = saved;
+      end if;
       created := created + 1;
     else
       update public.task_events set continues_id = e.id where id = same and continues_id is null;
@@ -185,6 +188,25 @@ end;
 $$;
 REVOKE ALL ON FUNCTION public.task_year_carry(p_plan_id uuid, p_task_ids uuid[], p_events jsonb) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.task_year_carry(p_plan_id uuid, p_task_ids uuid[], p_events jsonb) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.task_event_flag_review(p_event_id uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+-- Sinalizar um evento para revisar: quem cria nas Ações, em qualquer evento, também com o ano aprovado (o evento não
+-- muda). `updated_at` novo: "Desfazer" na revisão não volta uma alteração que já tinha sido aceita.
+declare e public.task_events;
+begin
+  select * into e from public.task_events where id = p_event_id for update;
+  if e.id is null or not public.has_permission(e.group_id, 'acoes:criar') then raise exception 'evento_nao_encontrado_ou_sem_permissao'; end if;
+  perform public.task_year_check(e.plan_id);
+  if e.review_status = 'para_revisar' then return; end if;
+  update public.task_events set review_status = 'para_revisar', reviewed_by = null, reviewed_at = null, updated_at = now() where id = e.id;
+  perform public.tasks_audit(e.group_id, 'task_event.flagged', 'task_event', e.id, jsonb_build_object('title', e.title));
+end;
+$$;
+REVOKE ALL ON FUNCTION public.task_event_flag_review(p_event_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.task_event_flag_review(p_event_id uuid) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.task_checks_settle(p_plan_id uuid, p_cells jsonb) RETURNS integer
     LANGUAGE plpgsql SECURITY DEFINER

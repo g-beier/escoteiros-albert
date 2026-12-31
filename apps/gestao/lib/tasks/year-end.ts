@@ -125,3 +125,10 @@ export function carriedDate(
   const leap = startsOn.slice(5) === "02-29";
   return { startsOn: `${target}-${leap ? "02-28" : startsOn.slice(5)}`, pending: leap };
 }
+
+/**
+ * Evento trazido de outro ano fica para revisar? Os do grupo e os de outros órgãos, sempre: data, local e horário são do
+ * ano anterior. Data especial, só com a data a definir ou um número no nome ("58 Anos do GEAS"), que muda todo ano.
+ */
+export const carriedToReview = (event: { title: string; commemorative: boolean }, pending: boolean) =>
+  !event.commemorative || pending || /\d/.test(event.title);

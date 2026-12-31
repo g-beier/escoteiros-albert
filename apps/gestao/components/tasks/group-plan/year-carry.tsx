@@ -23,9 +23,10 @@ export type CarryItem = {
   result: string | null;
   /** Já está no ano novo. */
   brought: boolean;
-  /** Só nos eventos: a data proposta para o ano novo. */
-  event?: { startsOn: string; pending: boolean };
+  /** Só nos eventos: a data proposta para o ano novo, e se ele entra para revisar. */
+  event?: CarryEvent;
 };
+type CarryEvent = { startsOn: string; pending: boolean; toReview: boolean };
 /** `masculine`: "Marcar todos" (eventos); sem ele, "Marcar todas" (ações, datas). */
 export type CarryGroup = { title: string; description?: string; masculine?: boolean; items: CarryItem[] };
 
@@ -44,7 +45,7 @@ export function YearCarry({
   groups: CarryGroup[];
 }) {
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
-  const [dates, setDates] = useState<Record<string, { startsOn: string; pending: boolean }>>({});
+  const [dates, setDates] = useState<Record<string, CarryEvent>>({});
   const [q, setQ] = useState("");
   const [saving, start] = useTransition();
   const words = searchKey(q).split(/\s+/).filter(Boolean);
@@ -67,6 +68,8 @@ export function YearCarry({
       return next;
     });
   const dateOf = (item: CarryItem) => dates[item.id] ?? item.event!;
+  const change = (item: CarryItem, patch: Partial<CarryEvent>) =>
+    setDates((current) => ({ ...current, [item.id]: { ...(current[item.id] ?? item.event!), ...patch } }));
 
   const submit = () => {
     const items = groups.flatMap((group) => group.items).filter((item) => chosen.has(item.id));
@@ -156,19 +159,22 @@ export function YearCarry({
                             min={startsOn}
                             max={`${year}-12-31`}
                             value={dateOf(item).startsOn}
-                            onChange={(event) =>
-                              setDates({ ...dates, [item.id]: { startsOn: event.target.value, pending: false } })
-                            }
+                            onChange={(event) => change(item, { startsOn: event.target.value, pending: false })}
                           />
                         </label>
                         <label className="flex items-center gap-2 text-xs">
                           <Checkbox
                             checked={dateOf(item).pending}
-                            onCheckedChange={(next) =>
-                              setDates({ ...dates, [item.id]: { ...dateOf(item), pending: next === true } })
-                            }
+                            onCheckedChange={(next) => change(item, { pending: next === true })}
                           />
                           Data a definir
+                        </label>
+                        <label className="flex items-center gap-2 text-xs">
+                          <Checkbox
+                            checked={dateOf(item).toReview}
+                            onCheckedChange={(next) => change(item, { toReview: next === true })}
+                          />
+                          Para revisar
                         </label>
                       </div>
                     )}
