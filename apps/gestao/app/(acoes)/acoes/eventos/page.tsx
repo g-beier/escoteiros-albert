@@ -8,6 +8,7 @@ import { EventFilters } from "@/components/tasks/event-filters";
 import { EventsTable, type EventLine } from "@/components/tasks/events-table";
 import { NewTaskButton } from "@/components/tasks/new-task-button";
 import { NoPlan } from "@/components/tasks/no-plan";
+import { TrackingDialog } from "@/components/tasks/tracking-dialog";
 import { PlanSelect } from "@/components/tasks/plan-select";
 import { isIsoDate } from "@/lib/finance/export/period";
 import { pageSession } from "@/lib/server/session";
@@ -16,7 +17,7 @@ import * as tasksData from "@/lib/server/tasks/tasks";
 import { taskPendingFields, type EventRow, type TaskRow } from "@/lib/tasks/model";
 import { searchTerms } from "@/lib/inventory/search";
 import { eventMatches } from "@/lib/tasks/search";
-import { canEditEvent, canEditTask, formAccess, lockedYearNote } from "@/lib/tasks/access";
+import { canCancelEvent, canEditEvent, canEditTask, formAccess, lockedYearNote } from "@/lib/tasks/access";
 
 /**
  * Eventos do Programa de Grupo numa lista só, por data: os do grupo e os de outros órgãos (Distrito, Região, Nacional,
@@ -129,6 +130,7 @@ export default async function EventsPage({
           .map((t) => ({ id: t.id, title: t.title, canDelete: canDeleteAction(t) })),
         past: (e.endsOn ?? e.startsOn) < ctx.today && !commemorative.has(e.organizerId),
         canEdit: canEditEvent(member, { ...e, mine: linked.some((t) => t.mine) }),
+        canCancel: canCancelEvent(member, e.planStatus),
         canDeleteTracking: Boolean(task && canDeleteAction(task)),
       };
     });
@@ -141,6 +143,7 @@ export default async function EventsPage({
     organizers: ctx.organizers,
     today: ctx.today,
     superSaturdays: ctx.superSaturdays,
+    origins: ctx.origins,
     ...formAccess(member, ctx.plan.status),
   };
   return (
@@ -170,14 +173,16 @@ export default async function EventsPage({
             }
           />,
         )}
-        <EventsTable
-          events={rows}
-          context={context}
-          organizers={ctx.organizers}
-          canCreate={context.creates.includes("evento")}
-          showRegistration={rows.some((e) => e.registrationUntil)}
-          filtered={filtered}
-        />
+        <TrackingDialog context={context} userId={member.user.id}>
+          <EventsTable
+            events={rows}
+            context={context}
+            organizers={ctx.organizers}
+            canCreate={context.creates.includes("evento")}
+            showRegistration={rows.some((e) => e.registrationUntil)}
+            filtered={filtered}
+          />
+        </TrackingDialog>
       </PageBody>
     </div>
   );

@@ -161,6 +161,8 @@ type PickOption = {
   chip?: string;
   /** Depois do nome no chip, nunca cortado (as datas do curso; só com `stacked`). */
   chipDetail?: string;
+  /** "Criar…", oferecido pelo que foi digitado (`create`): passa sempre pelo filtro. */
+  create?: boolean;
   /** Também acha por isto, sem mostrar (o apelido do adulto). */
   keywords?: string;
 };
@@ -266,6 +268,8 @@ export function MultiPicker({
   placeholder = "Buscar…",
   stacked = false,
   required = false,
+  twoLines = stacked,
+  create,
   onChange,
 }: {
   id: string;
@@ -275,6 +279,10 @@ export function MultiPicker({
   placeholder?: string;
   stacked?: boolean;
   required?: boolean;
+  /** Na lista, o detalhe embaixo do rótulo (textos longos), em vez de ao lado. */
+  twoLines?: boolean;
+  /** Opção nova a partir do que foi digitado, no fim da lista; nulo = nada a criar. */
+  create?: (query: string) => PickOption | null;
   onChange?: (values: string[]) => void;
 }) {
   const anchor = useComboboxAnchor();
@@ -296,6 +304,12 @@ export function MultiPicker({
   const [selected, setSelected] = useState<PickOption[]>(() =>
     defaultValue.flatMap((v) => options.filter((o) => o.value === v)),
   );
+  const [query, setQuery] = useState("");
+  const created = create?.(query.trim().replace(/\s+/g, " "));
+  const items =
+    created && !selected.some((o) => searchKey(o.value) === searchKey(created.value))
+      ? [...options, { ...created, create: true }]
+      : options;
   const search = (
     <ComboboxChipsInput
       ref={input}
@@ -312,7 +326,8 @@ export function MultiPicker({
       ))}
       <Combobox
         multiple
-        items={options}
+        items={items}
+        onInputValueChange={create ? (value) => setQuery(value) : undefined}
         value={selected}
         // sem isto, marcar um item com a busca preenchida fecha a lista e apaga a busca
         onOpenChange={(open, details) => {
@@ -327,6 +342,7 @@ export function MultiPicker({
         itemToStringLabel={(item: PickOption) => item.label}
         // acha pelo rótulo, pelo detalhe (nome da área) e pelas palavras ocultas (apelido)
         filter={(item: PickOption, query: string) =>
+          item.create ||
           searchKey(`${item.label} ${item.detail ?? ""} ${item.keywords ?? ""}`).includes(searchKey(query.trim()))
         }
         isItemEqualToValue={(a: PickOption, b: PickOption) => a.value === b.value}
@@ -359,7 +375,7 @@ export function MultiPicker({
           <ComboboxList>
             {(item: PickOption) => (
               <ComboboxItem key={item.value} value={item}>
-                {stacked ? (
+                {twoLines ? (
                   <span className="grid min-w-0 gap-0.5 py-0.5 leading-tight">
                     <span>{item.label}</span>
                     {item.detail && <span className="text-[11px] text-muted-foreground">{item.detail}</span>}

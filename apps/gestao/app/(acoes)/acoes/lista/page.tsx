@@ -3,16 +3,17 @@ import { PageBody, PageHeader, SectionTabs } from "@geas/ui";
 import { IconAlertTriangle } from "@tabler/icons-react";
 import { AttentionLink } from "@geas/ui/components/attention-link";
 import { Badge } from "@geas/ui/components/badge";
-import { Link } from "@geas/ui/components/link";
 import { cn } from "@geas/ui/lib/utils";
 import { SectionCard, SectionHeader } from "@geas/ui/components/section-card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
 import { SetupNeeded } from "@/components/shell/setup-needed";
+import { RowActionsButton } from "@/components/shell/row-actions";
 import { AppHeader } from "@/components/tasks/app-header";
 import { MonthBoard } from "@/components/tasks/month-board";
 import { NewTaskButton } from "@/components/tasks/new-task-button";
 import { NoPlan } from "@/components/tasks/no-plan";
 import { TaskFilters } from "@/components/tasks/task-filters";
+import { TrackingButton, TrackingDialog } from "@/components/tasks/tracking-dialog";
 import { PlanSelect } from "@/components/tasks/plan-select";
 import { ReviewNotices } from "@/components/tasks/review-notices";
 import { pageSession } from "@/lib/server/session";
@@ -25,7 +26,7 @@ import { TASK_KINDS, TASK_KIND_LABELS, taskPendingFields, type TaskKind, type Ta
 import { monthCard } from "@/lib/tasks/monthly";
 import { reviewQueue } from "@/lib/tasks/review";
 import { planEndMonth, indexChecks, taskDate, taskState, TASK_STATE_LABELS, type TaskState } from "@/lib/tasks/periods";
-import { canEditTask, canMarkTask, formAccess, lockedYearNote } from "@/lib/tasks/access";
+import { cardAccess, formAccess, lockedYearNote } from "@/lib/tasks/access";
 
 type View = "mes" | "tipo" | "responsavel";
 const VIEWS: { view: View; label: string }[] = [
@@ -45,6 +46,7 @@ const STATE_BADGE: Record<TaskState, "destructive" | "caution" | "success" | "mu
   sem_marca: "caution",
   feita: "success",
   em_dia: "muted",
+  cancelada: "muted",
 };
 
 /**
@@ -173,6 +175,7 @@ export default async function TasksListPage({
     organizers: ctx.organizers,
     today: ctx.today,
     superSaturdays: ctx.superSaturdays,
+    origins: ctx.origins,
     ...formAccess(member, plan.status),
   };
 
@@ -232,8 +235,8 @@ export default async function TasksListPage({
       service: ctx.service,
       serviceLabel: false,
     }),
-    canMark: canMarkTask(member, task),
-    canEdit: canEditTask(member, task),
+    ...cardAccess(member, task),
+    questions: ctx.questions(task.origins, task.planYear),
   });
   // Acompanhamento: os mesmos grupos da tabela, um bloco de cartões por grupo
   const boardBlocks =
@@ -270,73 +273,88 @@ export default async function TasksListPage({
             canCreate={false}
           />
         ) : (
-          <div className="grid grid-cols-1 gap-4">
-            {ordered.map(([key, rows]) => (
-              <SectionCard key={key}>
-                <SectionHeader title={title(key)} />
-                {/* larguras fixas: as colunas ficam no mesmo lugar em todos os cartões (um por mês, tipo ou responsável) */}
-                <div className="overflow-x-auto">
-                  <Table className="min-w-4xl table-fixed">
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="w-28">Tipo</TableHead>
-                        <TableHead>Ação</TableHead>
-                        <TableHead className="w-52">Responsáveis</TableHead>
-                        <TableHead className="w-36">Data</TableHead>
-                        <TableHead className="w-32">Origem</TableHead>
-                        <TableHead className="w-28">Situação</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {rows.map((t) => {
-                        const state = taskState(t, index, plan, ctx.today);
-                        const pending = taskPendingFields(t);
-                        const eventContext = taskEventContext(t);
-                        return (
-                          <TableRow key={t.id}>
-                            <TableCell className="text-xs">{TASK_KIND_LABELS[t.kind]}</TableCell>
-                            <TableCell className="whitespace-normal">
-                              <Link href={`/acoes/${t.id}`} className="font-medium hover:underline">
-                                {t.title}
-                              </Link>
-                              {eventContext && <div className="text-xs text-muted-foreground">{eventContext}</div>}
-                            </TableCell>
-                            <TableCell className="whitespace-normal">
-                              <span
+          <TrackingDialog context={context} userId={member.user.id}>
+            <div className="grid grid-cols-1 gap-4">
+              {ordered.map(([key, rows]) => (
+                <SectionCard key={key}>
+                  <SectionHeader title={title(key)} />
+                  {/* larguras fixas: as colunas ficam no mesmo lugar em todos os cartões (um por mês, tipo ou responsável) */}
+                  <div className="overflow-x-auto">
+                    <Table className="min-w-4xl table-fixed">
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="w-28">Tipo</TableHead>
+                          <TableHead>Ação</TableHead>
+                          <TableHead className="w-52">Responsáveis</TableHead>
+                          <TableHead className="w-36">Data</TableHead>
+                          <TableHead className="w-32">Origem</TableHead>
+                          <TableHead className="w-32">Situação</TableHead>
+                          <TableHead className="w-10">
+                            <span className="sr-only">Opções</span>
+                          </TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {rows.map((t) => {
+                          const state = taskState(t, index, plan, ctx.today);
+                          const pending = taskPendingFields(t);
+                          const eventContext = taskEventContext(t);
+                          return (
+                            <TableRow key={t.id}>
+                              <TableCell className="text-xs">{TASK_KIND_LABELS[t.kind]}</TableCell>
+                              <TableCell className="whitespace-normal">
+                                <TrackingButton
+                                  taskId={t.id}
+                                  title="Acompanhar a ação"
+                                  className="cursor-pointer text-left font-medium underline-offset-2 hover:underline"
+                                >
+                                  {t.title}
+                                </TrackingButton>
+                                {eventContext && <div className="text-xs text-muted-foreground">{eventContext}</div>}
+                              </TableCell>
+                              <TableCell className="whitespace-normal">
+                                <span
+                                  className={cn(
+                                    "rounded-sm box-decoration-clone px-1.5 py-0.5 text-xs font-semibold",
+                                    pending.has("responsavel") && "text-destructive ring-1 ring-destructive",
+                                  )}
+                                  style={{ background: taskFill(t.responsibles, ctx.branchOf, ctx.scouterBranchOf) }}
+                                  title={pending.has("responsavel") ? "Responsável a definir" : undefined}
+                                >
+                                  {responsiblesLabel(t.responsibles)}
+                                  {pending.has("responsavel") && <span className="sr-only"> (a definir)</span>}
+                                </span>
+                              </TableCell>
+                              <TableCell
                                 className={cn(
-                                  "rounded-sm box-decoration-clone px-1.5 py-0.5 text-xs font-semibold",
-                                  pending.has("responsavel") && "text-destructive ring-1 ring-destructive",
+                                  "num whitespace-normal",
+                                  pending.has("data") && "font-semibold text-destructive",
                                 )}
-                                style={{ background: taskFill(t.responsibles, ctx.branchOf, ctx.scouterBranchOf) }}
-                                title={pending.has("responsavel") ? "Responsável a definir" : undefined}
+                                title={pending.has("data") ? "Data a definir" : undefined}
                               >
-                                {responsiblesLabel(t.responsibles)}
-                                {pending.has("responsavel") && <span className="sr-only"> (a definir)</span>}
-                              </span>
-                            </TableCell>
-                            <TableCell
-                              className={cn(
-                                "num whitespace-normal",
-                                pending.has("data") && "font-semibold text-destructive",
-                              )}
-                              title={pending.has("data") ? "Data a definir" : undefined}
-                            >
-                              {taskDateLabel(t, plan.year)}
-                              {pending.has("data") && <span className="sr-only"> (a definir)</span>}
-                            </TableCell>
-                            <TableCell className="text-xs whitespace-normal">{originsLabel(t.origins)}</TableCell>
-                            <TableCell>
-                              <Badge variant={STATE_BADGE[state]}>{TASK_STATE_LABELS[state]}</Badge>
-                            </TableCell>
-                          </TableRow>
-                        );
-                      })}
-                    </TableBody>
-                  </Table>
-                </div>
-              </SectionCard>
-            ))}
-          </div>
+                                {taskDateLabel(t, plan.year)}
+                                {pending.has("data") && <span className="sr-only"> (a definir)</span>}
+                              </TableCell>
+                              <TableCell className="text-xs whitespace-normal">{originsLabel(t.origins)}</TableCell>
+                              <TableCell>
+                                <Badge variant={STATE_BADGE[state]}>{TASK_STATE_LABELS[state]}</Badge>
+                              </TableCell>
+                              <TableCell className="px-1 text-right">
+                                <RowActionsButton
+                                  label={`Mais ações de ${t.title}`}
+                                  groups={[[{ label: "Abrir a ação", href: `/acoes/${t.id}` }]]}
+                                />
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </SectionCard>
+              ))}
+            </div>
+          </TrackingDialog>
         )}
       </PageBody>
     </div>

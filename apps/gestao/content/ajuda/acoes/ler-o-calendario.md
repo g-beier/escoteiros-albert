@@ -43,7 +43,7 @@ Clique no evento para abrir o cartão com a data, o local, os responsáveis e os
 
 ![Cartão do evento Acampamento de Outono, com data, local, tema, responsável, preparação e origem.](imagens/calendario-cartao.webp "O cartão de um evento.")
 
-No cartão, use **Acompanhar ação** para registrar o andamento, **Editar** para mudar os dados ou **Ver em Eventos** para encontrá-lo na lista.
+No cartão, use **Acompanhar ação** para registrar o andamento (se o evento tiver outras ações vinculadas, todas aparecem juntas), **Editar** para mudar os dados ou **Ver em Eventos** para encontrá-lo na lista.
 
 Pelo teclado, use **Tab** para passar de um órgão a outro e as setas para andar entre os eventos dele.
 

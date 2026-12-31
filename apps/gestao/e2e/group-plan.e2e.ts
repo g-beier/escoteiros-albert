@@ -112,7 +112,7 @@ test("acompanhar a ação numa janela, sem sair do plano", async ({ page }) => {
       select group_id, id, 'mes', 'unica', ${literal(title)}, 'mes', '${year}-03-31'
         from public.task_plans where group_id = ${group} and year = ${year}
       returning id, group_id)
-    insert into public.task_origins(task_id, group_id, kind, indicator_code) select id, group_id, 'indicador', '002' from t;`);
+    insert into public.task_origins(task_id, group_id, indicator_code) select id, group_id, '002' from t;`);
   try {
     const url = `/acoes/plano-de-grupo?plano=${year}`;
     await page.goto(url);
@@ -177,5 +177,116 @@ test("a trava do ano: quem só cria perde o Novo na aprovação e tudo no encerr
   } finally {
     psql(clean);
     await page.context().close();
+  }
+});
+
+test("mudar o mês e cancelar uma ação do ano aprovado: aparece na lista e em Alterações", async ({ page }) => {
+  const group = literal(
+    psql(`select m.group_id from public.memberships m join auth.users u on u.id = m.user_id
+      where u.email = ${literal(E2E_ADMIN_EMAIL)}`),
+  );
+  const year = 2094;
+  const title = uniqueName("Ação que muda de mês");
+  const clean = `delete from public.task_plans where group_id = ${group} and year = ${year};`;
+  psql(`${clean}
+    with p as (
+      insert into public.task_plans(group_id, year, title, starts_on)
+        values (${group}, ${year}, 'E2E plano', '${year}-01-01') returning id, group_id)
+    insert into public.group_plan_indicators(plan_id, group_id, code, area, text)
+      select p.id, p.group_id, i.code, i.area, i.text from p join public.group_indicators i on i.group_id = p.group_id and i.code = '002';
+    with t as (
+      insert into public.tasks(group_id, plan_id, kind, cadence, title, due_kind, due_on, pending_fields)
+      select group_id, id, 'mes', 'unica', ${literal(title)}, 'mes', '${year}-03-31', '{responsavel}'
+        from public.task_plans where group_id = ${group} and year = ${year}
+      returning id, group_id)
+    insert into public.task_origins(task_id, group_id, indicator_code) select id, group_id, '002' from t;`);
+  const dialog = page.getByRole("dialog", { name: title });
+  const menu = async (item: string) => {
+    await dialog
+      .getByRole("button", { name: `Mais ações de ${title}` })
+      .filter({ visible: true })
+      .click();
+    await page.getByRole("menuitem", { name: item }).click();
+  };
+  try {
+    await page.goto(`/acoes/plano-de-grupo?plano=${year}`);
+    const lacking = page.getByRole("button", { name: /^Sem (diagnóstico|metas|ações)/ });
+    await expect(lacking).toHaveCount(3);
+    await page.getByRole("button", { name: "Mais ações do plano" }).click();
+    await page.getByRole("menuitem", { name: "Aprovar o ano…" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Aprovar o ano" }).click();
+    await expect(page.getByText("Aprovado", { exact: true })).toBeVisible();
+    // o que falta só se filtra em rascunho
+    await expect(lacking).toHaveCount(0);
+
+    // da lista, a ação abre na janela, com a origem
+    await page.goto(`/acoes/lista?ano=${year}`);
+    await page.getByRole("button", { name: title, exact: true }).click();
+    await expect(
+      dialog.getByRole("region", { name: "Indicadores do Plano de Grupo" }).getByText("Nenhuma meta."),
+    ).toBeVisible();
+
+    // mudar de mês é editar o prazo
+    await menu("Editar…");
+    const edit = page.getByRole("dialog", { name: /^Editar/ });
+    await edit.getByRole("textbox", { name: "Mês" }).fill(`${year}-05`);
+    await edit.getByRole("button", { name: "Salvar alterações" }).click();
+    await expect(edit).toBeHidden();
+
+    await menu("Cancelar ação…");
+    const cancel = page.getByRole("dialog", { name: "Cancelar ação" });
+    await cancel.getByLabel(/^Observação/).fill("Sem quórum");
+    await cancel.getByRole("button", { name: "Cancelar ação" }).click();
+    await expect(dialog.getByText("Motivo: Sem quórum", { exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("row").filter({ hasText: title }).getByText("Cancelada")).toBeVisible();
+
+    await page.goto(`/acoes/plano-de-grupo/alteracoes?plano=${year}`);
+    await expect(page.locator("ins").filter({ hasText: "Cancelada: Sem quórum" })).toBeVisible();
+    await expect(page.locator("ins").filter({ hasText: /maio/i }).first()).toBeVisible();
+
+    await page.goto(`/acoes/lista?ano=${year}`);
+    await page.getByRole("button", { name: title, exact: true }).click();
+    await menu("Desfazer o cancelamento");
+    await expect(dialog.getByText("Sem quórum")).toHaveCount(0);
+  } finally {
+    psql(clean);
+  }
+});
+
+test("origem nova digitada numa ação vira sugestão na outra", async ({ page }) => {
+  const group = literal(
+    psql(`select m.group_id from public.memberships m join auth.users u on u.id = m.user_id
+      where u.email = ${literal(E2E_ADMIN_EMAIL)}`),
+  );
+  const year = 2095;
+  const typed = uniqueName("Assembleia").slice(0, 40);
+  const titles = [uniqueName("Ação com origem"), uniqueName("Outra ação")];
+  const clean = `delete from public.task_plans where group_id = ${group} and year = ${year};`;
+  psql(`${clean}
+    insert into public.task_plans(group_id, year, title, starts_on) values (${group}, ${year}, 'E2E plano', '${year}-01-01');
+    insert into public.tasks(group_id, plan_id, kind, cadence, title, due_kind, due_on, pending_fields)
+      select group_id, id, 'mes', 'unica', t, 'mes', '${year}-03-31', '{responsavel}'
+      from public.task_plans, unnest(array[${titles.map(literal).join(",")}]) t where group_id = ${group} and year = ${year};`);
+  const dialog = page.getByRole("dialog");
+  const field = dialog.getByRole("combobox", { name: "Origem" });
+  const edit = async (title: string, option: string) => {
+    await page
+      .getByRole("button", { name: `Mais ações de ${title}` })
+      .filter({ visible: true })
+      .click();
+    await page.getByRole("menuitem", { name: "Editar…" }).click();
+    await field.fill(typed);
+    await page.getByRole("option", { name: option, exact: true }).click();
+    await dialog.getByRole("button", { name: "Salvar alterações" }).click();
+    await expect(dialog).toBeHidden();
+  };
+  try {
+    await page.goto(`/acoes/lista?ano=${year}&aba=acompanhamento`);
+    await edit(titles[0]!, `Usar “${typed}”`);
+    await edit(titles[1]!, typed);
+    await expect(page.getByText(typed, { exact: true }).filter({ visible: true })).toHaveCount(2);
+  } finally {
+    psql(clean);
   }
 });

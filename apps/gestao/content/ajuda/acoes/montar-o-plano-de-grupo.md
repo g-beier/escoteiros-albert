@@ -37,9 +37,11 @@ O destaque fica entre asteriscos, e também dá para digitar assim:
 
 As ações que têm o indicador na **Origem** aparecem no cartão dele, com responsáveis e prazo. Clique em **Nova ação** para cadastrar uma já com a origem preenchida. Veja [Como cadastrar uma ação](cadastrar-uma-acao.md).
 
-Clique no nome de uma ação para ver e marcar o acompanhamento ali mesmo, sem sair do plano. A lista mostra quantas já foram feitas e destaca as **Atrasadas** e as com **Mês sem marca**.
+Clique no nome de uma ação para ver e marcar o acompanhamento ali mesmo, sem sair do plano. A lista mostra quantas já foram feitas e destaca as **Atrasadas** e as com **Mês sem marca**. As canceladas continuam na lista, sem entrar nessa conta.
 
-**Sem diagnóstico**, **Sem metas** e **Sem ações** mostram o que falta.
+A janela da ação também mostra a pergunta, o diagnóstico e as metas de cada indicador dela.
+
+Enquanto o plano está em rascunho, **Sem diagnóstico**, **Sem metas** e **Sem ações** mostram o que falta. Depois da aprovação, esses filtros somem.
 
 ## Aprovar e corrigir depois
 

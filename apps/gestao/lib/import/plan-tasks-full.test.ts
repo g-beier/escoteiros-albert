@@ -167,9 +167,12 @@ const tasks: StateTasks = {
       stages: [],
       people: [],
       dueKind: "mes",
-      origins: "",
+      origins: "Calendário; Assembleia",
       datePending: true,
       color: "lilas",
+      outcome: "cancelada",
+      outcomeNote: "Sem quórum",
+      outcomeOn: "2027-03-02",
     },
   ],
   aliases: [],
@@ -276,6 +279,13 @@ describe("exportar e reimportar as Ações inteiras", () => {
       date_pending: true,
       color: "lilas",
       responsibles: [{ new_area: "DME" }],
+      origins: [
+        { kind: "outra", name: "Calendário" },
+        { kind: "outra", name: "Assembleia" },
+      ],
+      outcome: "cancelada",
+      outcome_note: "Sem quórum",
+      outcome_on: "2027-03-02",
     });
     expect(byName["acoes-acompanhamento.csv"]!.payload[0]).toMatchObject({ taskId: TASK, value: "ok", note: "Feita" });
     expect(byName["acoes-reservas.csv"]!.payload[0]).toMatchObject({
@@ -289,5 +299,42 @@ describe("exportar e reimportar as Ações inteiras", () => {
       "Fora da sede",
       "Fora da sede",
     ]);
+  });
+
+  it("arquivo antigo: “outros” sai e “Doc01 C185” vira Doc01, com C185 na observação", () => {
+    const text = [
+      "ano;tipo;ação;responsáveis;data;prazo;origem;observação",
+      "2027;ação do mês;Antiga;DME;01/04/2027;no mês;calendário; outros;Já tinha".replace(
+        "calendário; outros",
+        '"calendário; outros"',
+      ),
+      "2027;ação do mês;Do documento;DME;01/04/2027;no mês;Doc01 C185;Já tinha",
+      "2027;ação do mês;Nova;DME;01/04/2027;no mês;059, 060, 061;",
+    ].join("\n");
+    const known = {
+      ...state,
+      tasks: { ...tasks, indicators: ["059", "060", "061"], mergedIndicators: { "061": "060" } },
+    };
+    const [file] = planBatch([readImportFile("acoes.csv", text).file!], known, options).files;
+    expect(file!.rows.map((row) => row.errors)).toEqual([[], [], []]);
+    expect(file!.payload.map((row) => row.origins)).toEqual([
+      [{ kind: "outra", name: "Calendário" }],
+      [{ kind: "outra", name: "Doc01" }],
+      [
+        { kind: "indicador", code: "059" },
+        { kind: "indicador", code: "060" },
+      ],
+    ]);
+    expect(file!.payload[1]!.notes).toBe("C185\nJá tinha");
+  });
+
+  it("recusa observação sem situação", () => {
+    const text = [
+      "ano;tipo;ação;responsáveis;meses;situação;observação da situação",
+      "2027;contínua;Outra;DME;1,2;;Motivo",
+      "2027;contínua;Certa;DME;1,2;cancelada;Motivo",
+    ].join("\n");
+    const [file] = planBatch([readImportFile("acoes.csv", text).file!], state, options).files;
+    expect(file!.rows.map((row) => row.errors.join())).toEqual([expect.stringContaining("precisam da situação"), ""]);
   });
 });

@@ -21,13 +21,21 @@ import { CheckGrid, isSingleBox } from "@/components/tasks/check-grid";
 import { EventDialog } from "@/components/tasks/event-dialog";
 import { TaskDialog, type TaskFormContext } from "@/components/tasks/task-dialog";
 import { responsibleGroups, type MonthCard, type PinnedGroup } from "@/lib/tasks/monthly";
-import type { TaskState } from "@/lib/tasks/periods";
+import type { Question } from "@/lib/tasks/group-plan";
+import { TASK_STATE_LABELS, type TaskState } from "@/lib/tasks/periods";
+import { useTaskMoves } from "@/components/tasks/task-moves";
 import { monthName } from "@/lib/tasks/dates";
 import { taskEventContext } from "@/lib/tasks/labels";
 import { TASK_KIND_LABELS, taskPendingFields, type TaskKind, type TaskRow } from "@/lib/tasks/model";
 
 /** Cartão de acompanhamento com o que quem está logado pode fazer nele. */
-export type TaskCard = MonthCard & { canMark: boolean; canEdit: boolean };
+export type TaskCard = MonthCard & {
+  canMark: boolean;
+  canEdit: boolean;
+  canCancelEvent: boolean;
+  /** Perguntas dos indicadores da origem, sob o título; ausente onde o bloco completo vem embaixo (`TaskMotives`). */
+  questions?: Question[];
+};
 
 const LABEL = "flex shrink-0 items-center bg-muted px-3 text-xs font-semibold text-muted-foreground uppercase";
 
@@ -47,14 +55,16 @@ const KIND_ICONS: Record<TaskKind, Icon> = {
   sem_data: IconCircleDashedCheck,
 };
 
+const STATE_VARIANT = {
+  atrasada: "destructive",
+  sem_marca: "caution",
+  feita: "success",
+  cancelada: "muted",
+} as const;
+
 /** Selo da situação da ação; em dia não leva selo. */
-export const STATE_BADGE: Partial<
-  Record<TaskState, { label: string; variant: "destructive" | "caution" | "success" }>
-> = {
-  atrasada: { label: "Atrasada", variant: "destructive" },
-  sem_marca: { label: "Mês sem marca", variant: "caution" },
-  feita: { label: "Feita", variant: "success" },
-};
+export const StateBadge = ({ state }: { state: TaskState }) =>
+  state === "em_dia" ? null : <Badge variant={STATE_VARIANT[state]}>{TASK_STATE_LABELS[state]}</Badge>;
 
 /**
  * Exclui a ação (em um evento, só o acompanhamento). Quando a tela permanece aberta, `onDeleted` roda após o sucesso; com
@@ -227,7 +237,7 @@ export function ResponsibleGroupView({
 
 /**
  * Uma ação dentro do grupo: ícone do tipo, título, selos e a observação; Data e Origem nas colunas fixas; o menu ⋯
- * (editar, abrir, excluir) para quem pode editar. A caixa única vai na mesma linha, colada à Data; as faixas de meses,
+ * (abrir; editar, cancelar e excluir para quem pode). A caixa única vai na mesma linha, colada à Data; as faixas de meses,
  * etapas ou seções descem para baixo, alinhadas à direita.
  */
 export function TaskRowView({
@@ -255,20 +265,21 @@ export function TaskRowView({
   const { task } = card;
   const followsEvent = task.kind === "evento" && Boolean(task.eventId);
   const eventContext = taskEventContext(task);
-  const badge = STATE_BADGE[card.state];
   const pending = taskPendingFields(task);
   const notes = task.notes?.trim();
   const single = isSingleBox(card);
-  const menu = card.canEdit ? (
+  const moves = useTaskMoves(card, onSaved);
+  const menu = (showOpen || card.canEdit || card.canCancelEvent) && (
     <RowActionsButton
       label={`Mais ações de ${task.title}`}
       groups={[
         [
-          onEdit && { label: followsEvent ? "Editar evento…" : "Editar…", onSelect: onEdit },
+          card.canEdit && onEdit && { label: followsEvent ? "Editar evento…" : "Editar…", onSelect: onEdit },
           showOpen && { label: "Abrir a ação", href: `/acoes/${task.id}` },
         ],
+        moves.items,
         [
-          {
+          card.canEdit && {
             label: followsEvent ? "Excluir acompanhamento…" : "Excluir ação…",
             destructive: true,
             disabled: !onDelete,
@@ -277,7 +288,7 @@ export function TaskRowView({
         ],
       ]}
     />
-  ) : null;
+  );
   const date = (
     <span
       className={cn("num font-semibold text-primary", pending.has("data") && "text-destructive")}
@@ -315,7 +326,7 @@ export function TaskRowView({
                   {task.title}
                 </h3>
                 {showPlan && <Badge variant="muted">Plano {task.planYear}</Badge>}
-                {badge && <Badge variant={badge.variant}>{badge.label}</Badge>}
+                <StateBadge state={card.state} />
                 {card.openSince && card.state === "em_dia" && (
                   <Badge variant="caution" title="Não foi feita no mês marcado: continua aqui até ser feita">
                     <IconHistory data-icon="inline-start" aria-hidden />
@@ -331,7 +342,18 @@ export function TaskRowView({
         {/* embaixo da linha do título, na largura toda da ação (também sob a caixa única) */}
         <div className="pl-6">
           {eventContext && <p className="m-0 text-xs text-muted-foreground">{eventContext}</p>}
+          {/* o selo ao lado do título já diz "Cancelada" */}
+          {task.outcomeNote && (
+            <p className="m-0 text-sm" data-copy>
+              Motivo: {task.outcomeNote}
+            </p>
+          )}
           {notes && <ClampedNotes text={notes} />}
+          {card.questions?.map((question) => (
+            <p key={question.label} className="m-0 mt-1 text-xs text-muted-foreground" data-copy>
+              <span className="num font-semibold">{question.label}</span> {question.text}
+            </p>
+          ))}
           {/* estreito: Data e Origem embaixo da ação, com o rótulo */}
           <p className="m-0 mt-1.5 flex flex-wrap gap-x-4 gap-y-0.5 text-sm @3xl:hidden">
             <span>
@@ -356,6 +378,7 @@ export function TaskRowView({
         <div className={cn(line, "justify-center")}>{menu}</div>
       </div>
       {!single && <div className="@3xl:col-span-4">{grid}</div>}
+      {moves.dialog}
     </article>
   );
 }

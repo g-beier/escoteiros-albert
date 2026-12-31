@@ -50,7 +50,7 @@ begin
     values (g, plan, 'evento', 'mensal', 'Acampamento de Outono', ev, '2027-03-01', '2027-05-02') returning id into t;
   insert into public.task_responsibles(task_id, group_id, area_id) values (t, g, (area->>'DME')::uuid);
   insert into public.task_checks(task_id, group_id, period, value, note) values (t, g, '2027-03-01', 'ok', 'Local reservado');
-  insert into public.task_origins(task_id, group_id, kind, label) values (t, g, 'calendario', null);
+  insert into public.task_origins(task_id, group_id, label) values (t, g, 'Calendário');
 
   insert into public.task_events(group_id, plan_id, organizer_id, title, short, starts_on, pending_fields, color)
     values (g, plan, (org->>'GEAS')::uuid, 'Festa da família', 'Festa da família', '2027-04-24', '{data}', 'lilas') returning id into ev;

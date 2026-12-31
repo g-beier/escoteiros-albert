@@ -279,6 +279,10 @@ export type StateTask = {
   datePending?: boolean;
   /** Cor no Calendário escolhida na ação do mês (null = a do responsável). */
   color?: string | null;
+  /** `cancelada`, ou nula. */
+  outcome?: string | null;
+  outcomeNote?: string | null;
+  outcomeOn?: string | null;
 };
 /** Complementos das Ações para exportar tudo e reimportar (plano, órgãos, áreas, espaços, marcas, presença). */
 export type StateTasksExtra = {
@@ -382,6 +386,8 @@ export type StateTasks = {
   areas: { id: string; short: string; name: string }[];
   adults: { id: string; name: string; nickname: string | null; active: boolean }[];
   indicators: string[];
+  /** Código unido → o principal ("070" → "069"): são um indicador só. */
+  mergedIndicators?: Record<string, string>;
   groupPlan?: StateGroupPlan;
   events: StateTaskEvent[];
   tasks: StateTask[];

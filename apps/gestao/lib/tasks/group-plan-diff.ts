@@ -9,7 +9,8 @@ import {
 } from "@/lib/tasks/group-plan";
 import { shortRange } from "@/lib/tasks/dates";
 import { eventDatesLabel, taskDateLabel } from "@/lib/tasks/labels";
-import type { DateOption, EventPart, EventPendingField, TaskRow, TaskStage } from "@/lib/tasks/model";
+import { TASK_STATE_LABELS } from "@/lib/tasks/periods";
+import type { DateOption, EventPart, EventPendingField, TaskOutcome, TaskRow, TaskStage } from "@/lib/tasks/model";
 
 type SnapshotResponsible = { areaId: string | null; associateId: string | null; service: boolean };
 export type SnapshotTask = Pick<
@@ -32,6 +33,11 @@ export type SnapshotTask = Pick<
   responsibles: SnapshotResponsible[];
   codes: string[] | null;
   eventId?: string | null;
+  /** Origens que não são indicador. Ausente nas versões de antes de guardá-las: não se compara. */
+  origins?: string[];
+  /** Ausente = de antes de existir cancelar (nenhuma estava). */
+  outcome?: TaskOutcome | null;
+  outcomeNote?: string | null;
 };
 export type SnapshotEvent = {
   id: string;
@@ -108,7 +114,10 @@ export type ItemDiff = {
   taskId?: string;
 };
 /** Nome curto de quem responde; quem foi excluído do cadastro não volta a aparecer. */
-export type DiffNames = { area: (id: string) => string | undefined; adult: (id: string) => string | undefined };
+export type DiffNames = {
+  area: (id: string) => string | undefined;
+  adult: (id: string) => string | undefined;
+};
 
 type Described = { title: string; codes: string[]; fields: [label: string, value: string][]; taskId?: string };
 
@@ -233,6 +242,11 @@ export function diffPlans(from: PlanSnapshot, to: PlanSnapshot, year: number, na
             "(fora do cadastro)"),
       )
       .join(", ");
+  // uma versão de antes de guardar as origens não diz quais eram: comparar mostraria como novo o que já estava
+  const knowsOrigins = [before, after].every((side) => side.tasks.every((task) => task.origins));
+  const originsOf = (task?: SnapshotTask) => (knowsOrigins ? (task?.origins ?? []).join(", ") : "");
+  const outcomeOf = (task: SnapshotTask) =>
+    task.outcome ? [TASK_STATE_LABELS[task.outcome], task.outcomeNote].filter(Boolean).join(": ") : "";
   const stagesOf = (task: SnapshotTask) =>
     task.stages.map((s) => `${s.label} (${shortRange(s.startsOn, s.endsOn, year)})`).join("; ");
   return [
@@ -297,6 +311,7 @@ export function diffPlans(from: PlanSnapshot, to: PlanSnapshot, year: number, na
             ["Prazo", t?.dueOn ? taskDateLabel(t, year) : ""],
             ["Etapas", t ? stagesOf(t) : ""],
             ["Indicadores", spaced(t?.codes ?? null)],
+            ["Origem", originsOf(t)],
           ],
         };
       },
@@ -311,10 +326,12 @@ export function diffPlans(from: PlanSnapshot, to: PlanSnapshot, year: number, na
         codes: t.codes ?? [],
         fields: [
           ["Ação", t.title],
+          ["Situação", outcomeOf(t)],
           ["Responsáveis", who(t.responsibles)],
           ["Prazo", taskDateLabel(t, year)],
           ["Etapas", stagesOf(t)],
           ["Indicadores", spaced(t.codes)],
+          ["Origem", originsOf(t)],
         ],
       }),
     ),

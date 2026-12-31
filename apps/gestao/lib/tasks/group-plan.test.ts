@@ -12,6 +12,7 @@ import {
   toggleMark,
   type GroupPlan,
 } from "@/lib/tasks/group-plan";
+import { questionResolver, taskMotives, type PlanGoal } from "@/lib/tasks/group-plan";
 import { originsInput, parseOrigins } from "@/lib/tasks/labels";
 
 describe("quadro do plano", () => {
@@ -107,5 +108,63 @@ describe("plano", () => {
 describe("origem com indicador do grupo", () => {
   it("lê G01 junto dos do catálogo", () => {
     expect(originsInput(parseOrigins("069-G01; g2; 59; Doc01"))).toBe("069; G01; G02; 059; Doc01");
+  });
+});
+
+describe("taskMotives", () => {
+  const sources = {
+    catalog: [
+      { code: "069", merged: ["070"], text: "Texto do cadastro?" },
+      { code: "124", merged: [], text: "Fora do plano?" },
+    ],
+    indicators: [
+      {
+        code: "069",
+        area: "Valores" as const,
+        text: "Texto do plano?",
+        merged: ["070"],
+        answer: "parcial" as const,
+        situation: "Vai bem.",
+        currentText: null,
+      },
+    ],
+    goals: [{ id: "g1", statement: "Ter *2*", dueYear: 2029, codes: ["069"] } as PlanGoal],
+  };
+  it("pergunta, diagnóstico e metas do ano; o código unido leva ao principal, uma vez só", () => {
+    const motives = taskMotives(
+      [
+        { kind: "indicador", code: "070" },
+        { kind: "indicador", code: "069" },
+        { kind: "indicador", code: "124" },
+        { kind: "outra", name: "Calendário" },
+      ],
+      sources,
+    );
+    expect(motives).toEqual([
+      {
+        code: "069",
+        merged: ["070"],
+        text: "Texto do plano?",
+        plan: { answer: "parcial", situation: "Vai bem.", goals: [{ id: "g1", statement: "Ter *2*", dueYear: 2029 }] },
+      },
+      { code: "124", merged: [], text: "Fora do plano?", plan: null },
+    ]);
+  });
+});
+
+describe("questionResolver", () => {
+  const questions = questionResolver([
+    { code: "069", merged: ["070"], text: "Hoje?", plans: [{ year: 2027, text: "Em 2027?" }] },
+  ]);
+  it("o texto do ano da ação, uma vez por indicador, sempre o mesmo objeto", () => {
+    const origins = [
+      { kind: "indicador", code: "070" },
+      { kind: "indicador", code: "069" },
+      { kind: "indicador", code: "999" },
+      { kind: "outra", name: "Calendário" },
+    ] as const;
+    expect(questions(origins, 2027)).toEqual([{ label: "069-070", text: "Em 2027?" }]);
+    expect(questions(origins, 2028)).toEqual([{ label: "069-070", text: "Hoje?" }]);
+    expect(questions(origins, 2027)[0]).toBe(questions([origins[0]], 2027)[0]);
   });
 });

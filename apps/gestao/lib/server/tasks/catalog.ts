@@ -298,6 +298,17 @@ export async function adults(db: Db, groupId: string): Promise<Adult[]> {
   }));
 }
 
+/** Nomes de origem já usados pelo grupo, que não são indicador: as sugestões do campo Origem, dos mais usados. */
+export async function originNames(db: Db, groupId: string): Promise<string[]> {
+  const list = await rows<{ label: string }>(
+    db,
+    (sql) => sql`
+      select label from public.task_origins where group_id = ${groupId} and label is not null
+      group by label order by count(*) desc, label`,
+  );
+  return list.map((row) => row.label);
+}
+
 export async function saveOrganizer(
   db: Db,
   groupId: string,

@@ -3,19 +3,28 @@
 import { createContext, useContext, useRef, useState, useTransition, type CSSProperties, type ReactNode } from "react";
 import { Button } from "@geas/ui/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@geas/ui/components/dialog";
-import { loadTrackingCard } from "@/app/(acoes)/acoes/actions";
+import { loadTrackingCards } from "@/app/(acoes)/acoes/actions";
+import { cn } from "@geas/ui/lib/utils";
 import { TaskCardView, TaskEditDialog, useDeleteTask, type TaskCard } from "@/components/tasks/task-card";
 import type { TaskFormContext } from "@/components/tasks/task-dialog";
+import { TaskMotives } from "@/components/tasks/task-motives";
+import type { TrackingTarget } from "@/lib/server/tasks/card";
+import type { TaskMotive } from "@/lib/tasks/group-plan";
 import type { TaskRow } from "@/lib/tasks/model";
 
-const OpenTracking = createContext<(taskId: string, returnTo: HTMLButtonElement | null) => void>(() => {});
+type OpenTrackingDialog = (target: TrackingTarget, returnTo?: HTMLButtonElement | null) => void;
 
-type Loaded = { card: TaskCard; canReview: boolean } | { error: string };
+const OpenTracking = createContext<OpenTrackingDialog>(() => {});
+
+/** Abre a janela de acompanhamento de uma ação, ou de todas as de um evento (dentro de `TrackingDialog`). */
+export const useOpenTracking = () => useContext(OpenTracking);
+
+type Loaded = { cards: { card: TaskCard; canReview: boolean; motives: TaskMotive[] }[] } | { error: string };
 
 /**
- * Janela "Acompanhar ação" (Calendário e Plano de Grupo): a página não leva os cartões; ao abrir, pede o cartão da ação clicada
- * (`loadTrackingCard`) e mostra o mesmo cartão do Acompanhamento (menu ⋯, grade, fila sem sinal). Depois de cada marca,
- * edição ou revisão, pede de novo só esse cartão.
+ * Janela "Acompanhar ação" (Lista, Calendário, Eventos e Plano de Grupo): a página não leva os cartões; ao abrir, pede
+ * o da ação clicada, ou os de todas as ações do evento (`loadTrackingCards`), e mostra o mesmo cartão do
+ * Acompanhamento (menu ⋯, grade, fila sem sinal). Depois de cada marca, edição ou revisão, pede de novo.
  */
 export function TrackingDialog({
   context,
@@ -26,75 +35,80 @@ export function TrackingDialog({
   userId?: string;
   children: ReactNode;
 }) {
-  const [taskId, setTaskId] = useState<string | null>(null);
+  const [target, setTarget] = useState<TrackingTarget | null>(null);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [editing, setEditing] = useState<TaskRow | null>(null);
   const [loading, start] = useTransition();
   const returnTo = useRef<HTMLButtonElement | null>(null);
   // respostas fora de ordem (abrir outra ação antes da anterior chegar) não valem
-  const latest = useRef<string | null>(null);
+  const latest = useRef<TrackingTarget | null>(null);
   const close = () => {
     latest.current = null;
-    setTaskId(null);
+    setTarget(null);
     setLoaded(null);
   };
-  const { onDelete, removing } = useDeleteTask(close);
-  const load = (id: string) => {
-    latest.current = id;
+  const load = (next: TrackingTarget) => {
+    latest.current = next;
     start(async () => {
-      const result = await loadTrackingCard(id);
-      if (latest.current !== id) return;
+      const result = await loadTrackingCards(next);
+      if (latest.current !== next) return;
       setLoaded(
-        result.card
-          ? {
-              card: { ...result.card.card, canMark: result.card.canMark, canEdit: result.card.canEdit },
-              canReview: result.card.canReview,
-            }
-          : { error: result.error ?? "Não foi possível abrir o acompanhamento." },
+        result.cards ? { cards: result.cards } : { error: result.error ?? "Não foi possível abrir o acompanhamento." },
       );
     });
   };
-  const card = loaded && "card" in loaded ? loaded.card : null;
+  const reload = () => target && load(target);
+  const cards = loaded && "cards" in loaded ? loaded.cards : [];
+  // excluir uma das ações do evento deixa as outras à vista
+  const { onDelete, removing } = useDeleteTask(() => (cards.length > 1 ? reload() : close()));
+  const single = cards.length === 1 ? cards[0]!.card.task : null;
+  const event = cards.find(({ card }) => card.task.eventTitle)?.card.task.eventTitle;
 
   return (
     <OpenTracking.Provider
-      value={(id, trigger) => {
-        returnTo.current = trigger;
-        setTaskId(id);
+      value={(next, trigger) => {
+        returnTo.current = trigger ?? null;
+        setTarget(next);
         setLoaded(null);
-        load(id);
+        load(next);
       }}
     >
       {children}
       {/* a grade grava sozinha: fechar não perde nada */}
-      <Dialog open={Boolean(taskId)} onOpenChange={(open) => !open && close()} confirmDiscard={false}>
+      <Dialog open={Boolean(target)} onOpenChange={(open) => !open && close()} confirmDiscard={false}>
         <DialogContent className="w-[min(64rem,calc(100%-2rem))] lg:max-w-[calc(100%-2rem)]" finalFocus={returnTo}>
           <DialogHeader>
-            <DialogTitle className={card ? "sr-only" : undefined}>{card?.task.title ?? "Acompanhar ação"}</DialogTitle>
+            <DialogTitle className={single ? "sr-only" : undefined}>
+              {single ? single.title : cards.length ? `Ações de ${event}` : "Acompanhar ação"}
+            </DialogTitle>
             <DialogDescription>
-              {!card
+              {!cards.length
                 ? loaded && "error" in loaded
                   ? loaded.error
                   : "Carregando o acompanhamento…"
-                : card.canMark
+                : cards.some(({ card }) => card.canMark)
                   ? "Selecione uma célula para registrar o resultado, a data ou uma observação."
                   : "Acompanhamento disponível para consulta."}
             </DialogDescription>
           </DialogHeader>
-          {card ? (
-            <div className={loading ? "min-w-0 opacity-60 transition-opacity" : "min-w-0"} aria-busy={loading}>
-              <TaskCardView
-                key={card.task.id}
-                card={card}
-                canReview={loaded && "card" in loaded ? loaded.canReview : false}
-                userId={userId}
-                onSaved={() => taskId && load(taskId)}
-                onEdit={() => setEditing(card.task)}
-                onDelete={removing ? undefined : () => onDelete(card.task)}
-              />
+          {cards.length ? (
+            <div className={cn("grid min-w-0 gap-8", loading && "opacity-60 transition-opacity")} aria-busy={loading}>
+              {cards.map(({ card, canReview, motives }) => (
+                <div key={card.task.id} className="grid min-w-0 gap-5">
+                  <TaskCardView
+                    card={card}
+                    canReview={canReview}
+                    userId={userId}
+                    onSaved={reload}
+                    onEdit={() => setEditing(card.task)}
+                    onDelete={removing ? undefined : () => onDelete(card.task)}
+                  />
+                  <TaskMotives motives={motives} year={card.task.planYear} />
+                </div>
+              ))}
             </div>
-          ) : loaded && taskId ? (
-            <Button variant="outline" className="justify-self-start" disabled={loading} onClick={() => load(taskId)}>
+          ) : loaded ? (
+            <Button variant="outline" className="justify-self-start" disabled={loading} onClick={reload}>
               {loading ? "Tentando…" : "Tentar de novo"}
             </Button>
           ) : (
@@ -108,7 +122,7 @@ export function TrackingDialog({
           context={context}
           onClose={() => {
             setEditing(null);
-            if (taskId) load(taskId);
+            reload();
           }}
         />
       )}
@@ -118,6 +132,7 @@ export function TrackingDialog({
 
 export function TrackingButton({
   taskId,
+  eventId,
   children,
   className,
   style,
@@ -125,8 +140,7 @@ export function TrackingButton({
   label,
   onOpen,
   returnFocus,
-}: {
-  taskId: string;
+}: ({ taskId: string; eventId?: never } | { eventId: string; taskId?: never }) & {
   children: ReactNode;
   className?: string;
   style?: CSSProperties;
@@ -135,7 +149,7 @@ export function TrackingButton({
   onOpen?: () => void;
   returnFocus?: () => HTMLButtonElement | null;
 }) {
-  const open = useContext(OpenTracking);
+  const open = useOpenTracking();
   return (
     <button
       type="button"
@@ -145,7 +159,7 @@ export function TrackingButton({
       style={style}
       title={title}
       onClick={(event) => {
-        open(taskId, returnFocus ? returnFocus() : event.currentTarget);
+        open(eventId ? { eventId } : { taskId: taskId! }, returnFocus ? returnFocus() : event.currentTarget);
         onOpen?.();
       }}
     >

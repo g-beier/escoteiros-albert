@@ -87,6 +87,7 @@ export default async function GroupPlanPage({ searchParams }: { searchParams: Pr
     organizers: ctx.organizers,
     today: ctx.today,
     superSaturdays: ctx.superSaturdays,
+    origins: ctx.origins,
     ...formAccess(member, yearPlan.status),
   };
   const board = (

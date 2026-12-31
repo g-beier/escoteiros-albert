@@ -174,6 +174,24 @@ describe("cor do evento", () => {
   });
 });
 
+describe("ações do evento", () => {
+  const task = (over: Partial<TaskRow>) =>
+    ({ kind: "mes", eventId: "a", responsibles: [], origins: [], ...over }) as TaskRow;
+  const itemOf = (tasks: TaskRow[]) =>
+    timelineRows({
+      columns: timelineColumns(plan),
+      organizers: [organizer("geas", 0)],
+      events: [event("a", "2027-05-08")],
+      tasks,
+    })[0]!.lanes.flat()[0]!;
+  it("separa a que acompanha das vinculadas, também sem acompanhamento", () => {
+    const linked = [task({ id: "t2", title: "Comprar lona" }), task({ id: "t3", title: "De outro", eventId: "b" })];
+    const tracking = task({ id: "t1", kind: "evento", title: "Evento a" });
+    expect(itemOf([...linked, tracking])).toMatchObject({ prepTaskId: "t1", linkedActions: ["Comprar lona"] });
+    expect(itemOf(linked)).toMatchObject({ prepTaskId: null, linkedActions: ["Comprar lona"] });
+  });
+});
+
 describe("bloco do evento", () => {
   it("nome maior que a semana: na tela fica nela; no PDF avança para a esquerda, alinhado na data", () => {
     const columns = timelineColumns(plan);
@@ -630,7 +648,10 @@ describe("preparação oculta e lista do celular", () => {
       eventId,
       startsOn: "2027-01-01",
       responsibles: [{ label: "DME" }],
-      origins: [{ kind: "indicador", code: "127" }, { kind: "calendario" }],
+      origins: [
+        { kind: "indicador", code: "127" },
+        { kind: "outra", name: "Calendário" },
+      ],
     }) as unknown as TaskRow;
   const input = {
     columns,
@@ -647,7 +668,7 @@ describe("preparação oculta e lista do celular", () => {
       hasPrep: false,
       prepLabel: "DME",
       prepStartsOn: "2027-01-01",
-      origin: "127; calendário",
+      origin: "(127) · Calendário",
     });
   });
   it("lista por mês em ordem de data; o que começou antes do período entra no primeiro mês", () => {

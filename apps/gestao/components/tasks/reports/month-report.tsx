@@ -3,6 +3,7 @@ import { LINE } from "@/components/reports/blocks";
 import type { TrainingSection } from "@/lib/associates/training-report";
 import { CONTENT_WIDTH, MM, ReportDocument } from "@/components/reports/report-document";
 import { taskEventContext } from "@/lib/tasks/labels";
+import { closedAs, TASK_STATE_LABELS } from "@/lib/tasks/periods";
 import { taskPendingFields } from "@/lib/tasks/model";
 import { cardNotes, type MonthBlock, type MonthCard, type PinnedGroup } from "@/lib/tasks/monthly";
 
@@ -85,6 +86,7 @@ const titleWidth = CONTENT_WIDTH - W.date - W.origin;
 function Card({ card, blockLabel, byResponsible }: { card: MonthCard; blockLabel?: string; byResponsible?: boolean }) {
   const pending = taskPendingFields(card.task);
   const eventContext = taskEventContext(card.task);
+  const closed = closedAs(card.task);
   return (
     <View style={styles.card} wrap={false}>
       {blockLabel && (
@@ -110,6 +112,12 @@ function Card({ card, blockLabel, byResponsible }: { card: MonthCard; blockLabel
           <View style={[styles.title, { width: titleWidth }]}>
             <Text style={styles.titleText}>{card.task.title}</Text>
             {eventContext && <Text style={styles.valueText}>{eventContext}</Text>}
+            {closed && (
+              <Text style={styles.valueText}>
+                {TASK_STATE_LABELS[closed]}
+                {card.task.outcomeNote ? `: ${card.task.outcomeNote}` : ""}
+              </Text>
+            )}
           </View>
           <View style={[styles.value, { width: W.date, borderLeftWidth: LINE }]}>
             <Text style={[styles.valueText, pending.has("data") ? { color: RED } : {}]}>{card.date || "—"}</Text>

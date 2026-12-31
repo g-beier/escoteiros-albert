@@ -46,6 +46,7 @@ export function ActionDialog({
   validate,
   marksRequired,
   wide,
+  dismissLabel = "Cancelar",
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -65,6 +66,8 @@ export function ActionDialog({
   marksRequired?: boolean;
   /** Formulário longo em duas colunas: janela larga e rodapé sempre à vista, também no celular. */
   wide?: boolean;
+  /** Quando a própria ação é cancelar algo, o botão que fecha diz "Voltar". */
+  dismissLabel?: string;
 }) {
   const succeeded = useContext(ActionSuccessContext);
   const [state, formAction, pending] = useActionState(async (previous: ActionResult, formData: FormData) => {
@@ -102,7 +105,7 @@ export function ActionDialog({
             {footerStart && <div className="flex flex-col-reverse gap-2 sm:flex-row">{footerStart}</div>}
             <div className={cn("flex gap-2", wide ? "max-sm:*:flex-1" : "flex-col-reverse sm:flex-row")}>
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-                Cancelar
+                {dismissLabel}
               </Button>
               <Button
                 type="submit"

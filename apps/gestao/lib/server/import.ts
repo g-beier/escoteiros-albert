@@ -282,10 +282,12 @@ export async function tasksState(db: Db, groupId: string): Promise<StateTasks> {
     taskCatalog.organizers(db, groupId),
     taskCatalog.areas(db, groupId),
     taskCatalog.adults(db, groupId),
-    rows<{ codes: string[]; plan: StateGroupPlan }>(
+    rows<{ codes: string[]; merged: Record<string, string>; plan: StateGroupPlan }>(
       db,
       (sql) => sql`
-      select array(select code from public.group_indicators where group_id = ${groupId} order by code) as codes, jsonb_build_object(
+      select array(select code from public.group_indicators where group_id = ${groupId} order by code) as codes,
+        (select coalesce(jsonb_object_agg(code, merged_into), '{}') from public.group_indicators
+          where group_id = ${groupId} and merged_into is not null) as merged, jsonb_build_object(
         'indicators', coalesce((select jsonb_agg(jsonb_build_object('code', code, 'area', area, 'text', text, 'priority', priority,
           'edition', edition, 'active', active) order by code) from public.group_indicators where group_id = ${groupId} and merged_into is null), '[]'),
         'plans', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'startYear', p.year, 'status', p.status,
@@ -371,6 +373,7 @@ export async function tasksState(db: Db, groupId: string): Promise<StateTasks> {
     areas: areas.map((a) => ({ id: a.id, short: a.short, name: a.name })),
     adults: adults.map((a) => ({ id: a.id, name: a.name, nickname: a.nickname, active: a.active })),
     indicators: indicators[0]?.codes ?? [],
+    mergedIndicators: indicators[0]?.merged,
     groupPlan: indicators[0]?.plan,
     events: events.map((e) => ({
       id: e.id,
@@ -418,6 +421,9 @@ export async function tasksState(db: Db, groupId: string): Promise<StateTasks> {
       origins: originsInput(t.origins),
       datePending: (taskPending[t.id] ?? []).includes("data"),
       color: t.color,
+      outcome: t.outcome,
+      outcomeNote: t.outcomeNote,
+      outcomeOn: t.outcomeOn,
     })),
     aliases: aliases.map((a) => ({
       key: a.source_key,

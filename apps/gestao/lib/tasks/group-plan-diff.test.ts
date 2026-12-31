@@ -40,7 +40,10 @@ const base: PlanSnapshot = {
   goals: [goal],
   tasks: [task],
 };
-const names = { area: (id: string) => ({ dme: "DME" })[id], adult: () => undefined };
+const names = {
+  area: (id: string) => ({ dme: "DME" })[id],
+  adult: () => undefined,
+};
 const diff = (after: Partial<PlanSnapshot>) => diffPlans(base, { ...base, ...after }, 2027, names);
 
 describe("wordDiff", () => {
@@ -174,5 +177,29 @@ describe("o ano inteiro", () => {
       "mudou e1",
       "entrou t4",
     ]);
+  });
+});
+
+describe("origens e cancelar", () => {
+  const now = (over: Partial<SnapshotTask>): SnapshotTask => ({
+    ...task,
+    origins: [],
+    outcome: null,
+    outcomeNote: null,
+    ...over,
+  });
+  const compare = (before: SnapshotTask, after: SnapshotTask) =>
+    diffPlans({ ...base, tasks: [before] }, { ...base, tasks: [after] }, 2027, names);
+
+  it("versão de antes: campos novos vazios não são alteração, e a origem não se compara", () => {
+    expect(compare(task, now({}))).toEqual([]);
+    expect(compare(task, now({ origins: ["Calendário"] }))).toEqual([]);
+  });
+  it("cancelar aparece, com a observação", () => {
+    const [item] = compare(task, now({ outcome: "cancelada", outcomeNote: "Sem quórum" }));
+    expect(JSON.stringify(item)).toContain("Cancelada: Sem quórum");
+  });
+  it("origem trocada aparece pelo nome", () => {
+    expect(JSON.stringify(compare(now({}), now({ origins: ["Calendário"] })))).toContain("Calendário");
   });
 });

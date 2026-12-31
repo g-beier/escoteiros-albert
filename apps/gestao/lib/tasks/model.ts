@@ -153,10 +153,34 @@ export const PLAN_STATUS_LABELS: Record<PlanStatus, string> = {
 };
 export const isPlanStatus = (value: string): value is PlanStatus => Object.hasOwn(PLAN_STATUS_LABELS, value);
 
-export const ORIGIN_KINDS = ["indicador", "calendario", "documento"] as const;
-export type OriginKind = (typeof ORIGIN_KINDS)[number];
+/** De onde a ação surgiu: um indicador do Plano de Grupo ou um nome qualquer (Calendário, Doc01…). */
 export type TaskOrigin =
-  { kind: "indicador"; code: string } | { kind: "calendario" } | { kind: "documento"; label: string };
+  | {
+      kind: "indicador";
+      code: string;
+      /** Códigos antigos unidos a este (128 e 129 no 127): um indicador só. */
+      merged?: string[];
+    }
+  | { kind: "outra"; name: string };
+
+/** Origem → valor do campo: `i:<código>` ou `n:<nome>`. */
+export const originRef = (o: TaskOrigin) => (o.kind === "indicador" ? `i:${o.code}` : `n:${o.name}`);
+
+/** Valor do campo → origem para gravar; `null` se não for um valor válido. */
+export function parseOriginRef(value: string): TaskOrigin | null {
+  const ref = value.slice(2).trim();
+  if (value.startsWith("i:") && /^(\d{3}|G\d{2})$/.test(ref)) return { kind: "indicador", code: ref };
+  return value.startsWith("n:") && ref ? { kind: "outra", name: ref } : null;
+}
+
+export const ORIGIN_NAME_MAX = 40;
+
+/** Fora do acompanhamento (`task_outcome_set`). Mudar de mês é só editar o prazo. */
+export const TASK_OUTCOMES = ["cancelada"] as const;
+export type TaskOutcome = (typeof TASK_OUTCOMES)[number];
+export const isTaskOutcome = (value: unknown): value is TaskOutcome =>
+  (TASK_OUTCOMES as readonly unknown[]).includes(value);
+export const OUTCOME_NOTE_MAX = 300;
 
 /** Nome curto de um adulto nas Ações: o apelido, senão o primeiro nome (como `task_responsibles_json`, 057). */
 export const personShortName = shortPersonName;
@@ -270,6 +294,12 @@ export type TaskRow = {
   eventParts: EventPart[];
   /** Gravada ou alterada por quem não revisa, esperando revisão (050). */
   toReview: boolean;
+  /** Cancelada; a ação de um evento segue `eventOutcome`. */
+  outcome?: TaskOutcome | null;
+  outcomeNote?: string | null;
+  /** Dia em que foi cancelada. */
+  outcomeOn?: string | null;
+  eventOutcome?: EventOutcome | null;
 };
 
 export type TaskCheck = {

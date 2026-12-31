@@ -28,7 +28,7 @@ O [modelo de Ações](modelo-de-acoes.md) explica cada tipo com exemplos.
    - **Contínua:** marque os **Meses da obrigação**.
    - **Sem data fixa:** em **Como acompanhar**, escolha uma vez, por etapas ou mês a mês, e preencha os meses ou as etapas.
 5. Em **Acompanhar por**, escolha **Grupo (uma linha)**, **Por seção** ou **Por pessoa**.
-6. Em **Origem**, informe de onde veio a ação: o código do indicador, o calendário ou um documento.
+6. Em **Origem**, escolha de onde veio a ação: um indicador, pelo código ou por palavras da pergunta, ou outra origem, como o Calendário. Para usar uma nova, digite o nome: ela passa a ser sugerida nas outras ações.
 7. Clique no botão **Cadastrar**, no fim do formulário.
 
 ![Formulário de uma ação contínua, com os doze meses marcados.](imagens/acao-formulario.webp "1. O tipo. 2. Os meses da obrigação. 3. Uma linha para o grupo, por seção ou por pessoa.")
@@ -44,5 +44,13 @@ Abra o Acompanhamento num mês em que a ação se aplica. Ela aparece no grupo d
 No **⋯** da ação, escolha **Editar…** ou **Excluir ação…**. Excluir apaga também todas as marcas, datas e observações.
 
 Você muda as ações que cadastrou ou pelas quais responde. Mudar as de outras pessoas é uma permissão à parte.
+
+## Mudar de mês ou cancelar
+
+Para levar a ação para outro mês, escolha **Editar…** no **⋯** dela e troque o mês. Com o ano aprovado, a mudança aparece em **Alterações**, no Plano de Grupo.
+
+Com o ano **aprovado**, o **⋯** também oferece **Cancelar ação…**, que tira a ação das pendências e dos avisos. Ela continua nas listas, no Plano de Grupo e nos PDFs como **Cancelada**. Você pode escrever o motivo.
+
+O cancelamento pode ser desfeito no mesmo menu. A ação de um evento segue o evento: veja [como cadastrar um evento](cadastrar-um-evento.md).
 
 Agora é só [registrar o andamento](registrar-o-acompanhamento.md) a cada mês.

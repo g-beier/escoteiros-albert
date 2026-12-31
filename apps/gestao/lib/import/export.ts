@@ -16,6 +16,7 @@ import {
   ACCOUNT_KIND_CHOICES,
   BOOKING_STATUS_CHOICES,
   CHECK_VALUE_CHOICES,
+  TASK_OUTCOME_CHOICES,
   EVENT_OUTCOME_CHOICES,
   PLAN_STATUS_CHOICES,
   FEE_DUE_RULE_CHOICES,
@@ -899,6 +900,9 @@ export function tasksCsv(tasks: StateTasks, sections: ExportSection[]): string {
         t.importCode,
         t.datePending ? "sim" : "",
         t.color ?? "",
+        t.outcome ? showChoice(TASK_OUTCOME_CHOICES, t.outcome) : "",
+        t.outcomeNote ?? "",
+        showDate(t.outcomeOn),
       ];
     }),
   );

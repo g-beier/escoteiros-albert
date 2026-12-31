@@ -19,12 +19,13 @@ import {
   PendingToggle,
   responsibleOptions,
 } from "@/components/tasks/fields";
+import { OriginField } from "@/components/tasks/origin-field";
 import type { TaskFormContext } from "@/components/tasks/task-dialog";
 import { ColorSwatches } from "@geas/ui/components/color-swatches";
 import { addMonths, monthName, monthOf, weekday } from "@/lib/tasks/dates";
 import { TaskTitleField } from "@/components/tasks/task-title-field";
 import { isKnownHoliday } from "@/lib/tasks/holidays";
-import { originsInput, scouterBranches, sectionFill, taskFill } from "@/lib/tasks/labels";
+import { parseOrigins, scouterBranches, sectionFill, taskFill } from "@/lib/tasks/labels";
 import {
   DEFAULT_LEAD_MONTHS,
   type EventPendingField,
@@ -407,14 +408,11 @@ export function EventFields({
               required
             />
           </Field>
-          <Field id={id("origins")} name="origins" label="Origem" hint="Indicadores (059), calendário ou documento.">
-            <Input
-              id={id("origins")}
-              name="origins"
-              defaultValue={task ? originsInput(task.origins) : context.defaultOrigins}
-              placeholder="Ex.: calendário"
-            />
-          </Field>
+          <OriginField
+            id={id("origins")}
+            choices={context.origins}
+            value={task ? task.origins : parseOrigins(context.defaultOrigins ?? "")}
+          />
           <Field
             id={id("eventDateLabel")}
             name="eventDateLabel"

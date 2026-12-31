@@ -15,6 +15,7 @@ import {
   type PlanIndicator,
   type StatementPart,
 } from "@/lib/tasks/group-plan";
+import { closedAs, TASK_STATE_LABELS } from "@/lib/tasks/periods";
 import { responsiblesLabel, taskDateLabel } from "@/lib/tasks/labels";
 import { taskPendingFields, type Area, type TaskRow } from "@/lib/tasks/model";
 import { monthsLabel } from "@/lib/tasks/dates";
@@ -67,6 +68,8 @@ export type DocAction = {
   responsibles: string;
   due: string;
   dueSteps: string[];
+  /** "Cancelada", embaixo do prazo. */
+  state: string | null;
   /** A definir: em vermelho, como no documento. */
   pending: { due: boolean; responsibles: boolean };
 };
@@ -123,9 +126,11 @@ export function buildGroupPlanDoc(input: {
   const docAction = (task: TaskRow): DocAction => {
     const pending = taskPendingFields(task);
     const steps = task.cadence === "etapas" ? task.stages : [];
+    const closed = closedAs(task);
     return {
       id: task.id,
       title: task.title,
+      state: closed && TASK_STATE_LABELS[closed],
       steps: steps.map((stage, index) => `${index + 1}. ${stage.label}`),
       responsibles: responsiblesLabel(task.responsibles),
       due: steps.length ? "" : taskDateLabel(task, plan.startYear) || "A definir",

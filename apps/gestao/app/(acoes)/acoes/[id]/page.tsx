@@ -6,7 +6,9 @@ import { SetupNeeded } from "@/components/shell/setup-needed";
 import { AppHeader } from "@/components/tasks/app-header";
 import { DeleteTaskButton } from "@/components/tasks/delete-task-button";
 import { MonthBoard } from "@/components/tasks/month-board";
+import { TaskMotives } from "@/components/tasks/task-motives";
 import { pageSession } from "@/lib/server/session";
+import { motivesOf } from "@/lib/server/tasks/card";
 import { tasksContext } from "@/lib/server/tasks/context";
 import * as tasksData from "@/lib/server/tasks/tasks";
 import { monthOf } from "@/lib/tasks/dates";
@@ -14,7 +16,7 @@ import { eventDatesLabel, eventThemeLabel } from "@/lib/tasks/labels";
 import { TASK_CADENCE_LABELS, TASK_KIND_LABELS } from "@/lib/tasks/model";
 import { monthCard } from "@/lib/tasks/monthly";
 import { indexChecks, planEndMonth } from "@/lib/tasks/periods";
-import { canEditTask, canMarkTask, formAccess } from "@/lib/tasks/access";
+import { canEditTask, cardAccess, formAccess } from "@/lib/tasks/access";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -29,7 +31,10 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   const ctx = await tasksContext(member, String(task.planYear));
   const plan = ctx.plan;
   if (!plan) notFound();
-  const checks = await tasksData.checks(member.db, member.groupId, { taskIds: [task.id] });
+  const [checks, motives] = await Promise.all([
+    tasksData.checks(member.db, member.groupId, { taskIds: [task.id] }),
+    motivesOf(member, task),
+  ]);
   const index = indexChecks(checks);
   const current = monthOf(ctx.today);
   const sectionName = new Map(ctx.sections.map((s) => [s.id, s.name]));
@@ -49,8 +54,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
       service: ctx.service,
       serviceLabel: false,
     }),
-    canMark: canMarkTask(member, task),
-    canEdit,
+    ...cardAccess(member, task),
   };
   const event = task.eventId ? ctx.events.find((e) => e.id === task.eventId) : null;
   const context = {
@@ -62,6 +66,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
     organizers: ctx.organizers,
     today: ctx.today,
     superSaturdays: ctx.superSaturdays,
+    origins: ctx.origins,
     ...formAccess(member, plan.status),
   };
   return (
@@ -103,6 +108,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
           deleteToList
           showOpen={false}
         />
+        <TaskMotives motives={motives} year={plan.year} />
       </PageBody>
     </div>
   );

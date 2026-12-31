@@ -13,7 +13,7 @@ import { deleteGoal, setGoalOutcome } from "@/app/(acoes)/acoes/plano-de-grupo/a
 import { useCatalogCommand } from "@/components/shell/catalog-row";
 import { RowActionsButton, RowContextMenu, type RowActionGroups } from "@/components/shell/row-actions";
 import { NewDialog } from "@/components/tasks/new-task-button";
-import { STATE_BADGE } from "@/components/tasks/task-card";
+import { StateBadge } from "@/components/tasks/task-card";
 import type { TaskFormContext } from "@/components/tasks/task-dialog";
 import { TrackingButton } from "@/components/tasks/tracking-dialog";
 import { ANSWER_LOOK, AREA_ICON, AreaIndex } from "@/components/tasks/group-plan/area-index";
@@ -109,7 +109,9 @@ export function GoalsBoard({
 }) {
   const [params, setFilters] = useUrlFilters();
   const area = params.get("area") ?? "";
-  const missing = params.get("falta") ?? "";
+  // o que falta só se filtra enquanto o plano é montado; fora do rascunho, um link antigo com `falta` não filtra nada
+  const drafting = plan.status === "rascunho";
+  const missing = drafting ? (params.get("falta") ?? "") : "";
   const [diagnosing, setDiagnosing] = useState<PlanIndicator | null>(null);
   const [goal, setGoal] = useState<{ goal: PlanGoal | null; codes: string[] } | null>(null);
   const [run, running] = useCatalogCommand();
@@ -192,7 +194,7 @@ export function GoalsBoard({
     editable && (
       <Button
         variant="ghost"
-        className="ml-auto"
+        className="-mr-2 ml-auto"
         aria-label={`Editar o diagnóstico do indicador ${labels.get(item.code)}`}
         onClick={() => setDiagnosing(item)}
       >
@@ -229,7 +231,12 @@ export function GoalsBoard({
     );
   };
   const situation = (item: PlanIndicator) => (
-    <p className="m-0 max-w-prose leading-relaxed break-words whitespace-pre-line">
+    <p
+      className={cn(
+        "m-0 leading-relaxed text-pretty break-words whitespace-pre-line",
+        !item.situation && "text-muted-foreground",
+      )}
+    >
       {item.situation ?? "Situação ainda não descrita."}
     </p>
   );
@@ -258,8 +265,8 @@ export function GoalsBoard({
               groups={actions}
               render={<li className="flex items-start justify-between gap-3 py-2 first:pt-0 last:pb-0" />}
             >
-              <div className="grid min-w-0 gap-1">
-                <p className="m-0 max-w-prose leading-relaxed">
+              <div className="grid min-w-0 flex-1 gap-1">
+                <p className="m-0 leading-relaxed text-pretty">
                   <Statement text={entry.statement} />
                 </p>
                 {notes && (
@@ -299,7 +306,7 @@ export function GoalsBoard({
                 {entry.verification && checking && (
                   <p
                     id={checkId}
-                    className="m-0 max-w-prose rounded-md bg-muted px-3 py-2 text-xs leading-relaxed whitespace-pre-line"
+                    className="m-0 rounded-md bg-muted px-3 py-2 text-xs leading-relaxed whitespace-pre-line"
                   >
                     <span className="font-semibold">Verificação:</span> {entry.verification}
                   </p>
@@ -344,18 +351,17 @@ export function GoalsBoard({
     return (
       <ul className="m-0 grid list-none p-0">
         {work.map(({ task, first, label: month, dueRepeats }) => {
-          const badge = STATE_BADGE[task.state];
           return (
             <li
               key={task.id}
               className={cn(
-                "grid grid-cols-[4rem_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1 py-1.5",
-                "md:grid-cols-[4rem_minmax(0,1fr)_14rem_8rem]",
+                "grid grid-cols-[3.5rem_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1 py-1.5 leading-relaxed",
+                "md:grid-cols-[3.5rem_minmax(0,1fr)_10rem_10rem]",
                 first && "border-t first:border-t-0",
               )}
             >
               <span className={cn("text-xs font-semibold", !first && "sr-only")}>{month}</span>
-              <span className="col-start-2 min-w-0">
+              <span className="col-start-2 min-w-0 text-pretty">
                 <TrackingButton
                   taskId={task.id}
                   title="Acompanhar a ação"
@@ -363,8 +369,7 @@ export function GoalsBoard({
                 >
                   {task.title}
                 </TrackingButton>{" "}
-                {badge && <Badge variant={badge.variant}>{badge.label}</Badge>}{" "}
-                {marks.has(`acao:${task.id}`) && <Changed />}
+                <StateBadge state={task.state} /> {marks.has(`acao:${task.id}`) && <Changed />}
               </span>
               <span className="max-md:col-start-2">
                 <span className="sr-only">Responsáveis: </span>
@@ -391,14 +396,15 @@ export function GoalsBoard({
     </>
   );
   const actionsTitle = (item: PlanIndicator) => {
-    const work = workOf(item);
+    // canceladas não contam
+    const work = workOf(item).filter(({ task }) => task.state !== "cancelada");
     const done = work.filter(({ task }) => task.state === "feita").length;
     return (
       <>
         Ações de {plan.startYear}{" "}
         {work.length > 0 && (
           <span className="num font-normal text-muted-foreground">
-            {done > 0 ? `${done} de ${work.length} ${done === 1 ? "feita" : "feitas"}` : work.length}
+            · {done > 0 ? `${done} de ${work.length} ${done === 1 ? "feita" : "feitas"}` : work.length}
           </span>
         )}
       </>
@@ -407,7 +413,7 @@ export function GoalsBoard({
   /** Parte do cartão com título e botão na mesma linha. */
   const part = (name: string, title: ReactNode, action: ReactNode, body: ReactNode, className?: string) => (
     <section aria-label={name} className={cn("grid content-start gap-2 text-sm", className)}>
-      <div className="flex min-h-8 items-center justify-between gap-2">
+      <div className="flex min-h-9 items-center justify-between gap-2">
         <h4 className="m-0 font-semibold">{title}</h4>
         {action}
       </div>
@@ -450,7 +456,7 @@ export function GoalsBoard({
                   <span className="font-medium text-muted-foreground">
                     <CodeLabel code={item.code} merged={item.merged} />
                   </span>
-                  <span className="max-w-[72ch] text-pretty">{item.text}</span>
+                  <span className="text-pretty">{item.text}</span>
                 </h3>
               </header>
               <div className="grid lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
@@ -499,27 +505,31 @@ export function GoalsBoard({
             onValueChange={(value) => setFilters({ area: value || null })}
           />
         </FilterField>
-        <FilterToggle
-          pressed={missing === "diagnostico"}
-          count={indicators.filter(lacks.diagnostico).length}
-          onPressedChange={() => setFilters({ falta: missing === "diagnostico" ? null : "diagnostico" })}
-        >
-          Sem diagnóstico
-        </FilterToggle>
-        <FilterToggle
-          pressed={missing === "metas"}
-          count={indicators.filter(lacks.metas).length}
-          onPressedChange={() => setFilters({ falta: missing === "metas" ? null : "metas" })}
-        >
-          Sem metas
-        </FilterToggle>
-        <FilterToggle
-          pressed={missing === "acoes"}
-          count={indicators.filter(lacks.acoes).length}
-          onPressedChange={() => setFilters({ falta: missing === "acoes" ? null : "acoes" })}
-        >
-          Sem ações
-        </FilterToggle>
+        {drafting && (
+          <>
+            <FilterToggle
+              pressed={missing === "diagnostico"}
+              count={indicators.filter(lacks.diagnostico).length}
+              onPressedChange={() => setFilters({ falta: missing === "diagnostico" ? null : "diagnostico" })}
+            >
+              Sem diagnóstico
+            </FilterToggle>
+            <FilterToggle
+              pressed={missing === "metas"}
+              count={indicators.filter(lacks.metas).length}
+              onPressedChange={() => setFilters({ falta: missing === "metas" ? null : "metas" })}
+            >
+              Sem metas
+            </FilterToggle>
+            <FilterToggle
+              pressed={missing === "acoes"}
+              count={indicators.filter(lacks.acoes).length}
+              onPressedChange={() => setFilters({ falta: missing === "acoes" ? null : "acoes" })}
+            >
+              Sem ações
+            </FilterToggle>
+          </>
+        )}
         {verifiable.length > 0 && (
           <FilterToggle
             pressed={allChecks}

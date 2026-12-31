@@ -1,11 +1,11 @@
 # Ações e Plano de Grupo: um ano só, do Indaba ao Indaba
 
-> Plano combinado em 30/12/2026. Etapa 1 implementada no mesmo dia, para teste em uso antes da seguinte. O que existe hoje está em [modelo.md](modelo.md).
+> Plano combinado em 30/12/2026. Etapas 1 e 2 implementadas no mesmo dia; cada uma passa por teste em uso antes da seguinte. O que existe hoje está em [modelo.md](modelo.md).
 
 ## Andamento
 
 - [x] **Etapa 1:** ano único, trava após a aprovação e comparação de todas as ações
-- [ ] **Etapa 2:** origens em lista, cancelar e adiar
+- [x] **Etapa 2:** origens, indicadores à vista e cancelar
 - [ ] **Etapa 3:** duplicar evento
 - [ ] **Etapa 4:** comentários e sininho
 - [ ] **Etapa 5:** balanço e montagem do ano seguinte (antes do Indaba de novembro de 2027)
@@ -21,13 +21,13 @@ No plano de 2027 são 232 ações: 127 vêm de indicador, 63 do calendário, 21 
 
 ## O processo combinado
 
-| Quando          | O que acontece                                                             | No app                                                                |
-| --------------- | -------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| Antes do Indaba | Voluntários respondem aos indicadores                                      | **Fora do app.** Entra só o rascunho do diagnóstico                   |
-| Indaba (nov.)   | Ajusta e fecha o diagnóstico; define metas e ações                         | Ano novo em **rascunho**, ao lado do balanço do ano que termina       |
-| Aprovação       | O ano passa a valer                                                        | Guarda a versão que serve de base; daí em diante toda mudança aparece |
-| Durante o ano   | Responsáveis marcam e comentam; a coordenação ajusta, cancela, adia e cria | Alterações mostram antes e depois, sem pedir motivo                   |
-| Fim do ano      | Balanço: decidir o que ficou aberto                                        | Só então o ano é **encerrado** e trava                                |
+| Quando          | O que acontece                                                       | No app                                                                |
+| --------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Antes do Indaba | Voluntários respondem aos indicadores                                | **Fora do app.** Entra só o rascunho do diagnóstico                   |
+| Indaba (nov.)   | Ajusta e fecha o diagnóstico; define metas e ações                   | Ano novo em **rascunho**, ao lado do balanço do ano que termina       |
+| Aprovação       | O ano passa a valer                                                  | Guarda a versão que serve de base; daí em diante toda mudança aparece |
+| Durante o ano   | Responsáveis marcam e comentam; a coordenação ajusta, cancela e cria | Alterações mostram antes e depois, sem pedir motivo                   |
+| Fim do ano      | Balanço: decidir o que ficou aberto                                  | Só então o ano é **encerrado** e trava                                |
 
 **Regras fixadas**
 
@@ -49,7 +49,7 @@ No plano de 2027 são 232 ações: 127 vêm de indicador, 63 do calendário, 21 
 | Depois da aprovação, só a coordenação cria e muda ações | O que foi combinado no Indaba não muda sem que a coordenação veja                      |
 | Tipos de ação sem mudança                               | São ambíguos, mas o que importa é a estrutura não ficar descolada entre eles           |
 | Reunião mensal = 12 eventos duplicados                  | Usa o que já existe, em vez de um recurso novo de repetição, e aparece no Calendário   |
-| Adiar vale para outro mês ou para o ano seguinte        | Interessa saber o que foi empurrado, também dentro do ano                              |
+| Mudar de mês é editar o prazo; Alterações registra      | Simplicidade: sem fluxo nem contagem de adiamentos                                     |
 | Eventos de fora: conferência mensal mantida             | É preciso avisar as seções a tempo e depois tratar as inscrições                       |
 
 ## Etapa 1: ano único
@@ -68,12 +68,12 @@ No plano de 2027 são 232 ações: 127 vêm de indicador, 63 do calendário, 21 
 - `lib/tasks/group-plan-diff.ts` ganha eventos e ações sem indicador; a aba Alterações ganha o filtro "Só do Plano de Grupo".
 - Aprovar, reabrir e encerrar ficam num lugar só, e Configurações › Plano do ano mostra a mesma situação.
 
-## Etapa 2: origens, cancelar e adiar
+## Etapa 2: origens, indicadores à vista e cancelar
 
-- **Origens do grupo:** tabela nova (nome, descrição, ativa), editada em Configurações, com criação na hora no campo Origem. `task_origins` fica com indicador ou origem da lista. Migração: Calendário e Doc01 viram itens; "outros" some; "Doc01 C185" vira Doc01, com "C185" na observação.
-- **Motivação à vista:** na janela de acompanhamento, cada indicador abre pergunta, diagnóstico e metas do ano.
-- **Cancelar:** a ação sai das pendências e dos avisos e continua nas listas, no Plano e no PDF como "Cancelada". Observação opcional. Pode ser desfeito.
-- **Adiar:** para outro mês, muda o prazo e registra de onde veio ("adiada 2 vezes"); para o próximo ano, sai das pendências e espera o balanço. Contínua só pode ser cancelada. Evento usa a troca de data que já existe, também registrada, e o "Cancelado" atual.
+- **Origens:** sem tela própria. `task_origins` fica com o indicador ou um nome digitado, e os nomes em uso voltam como sugestão. Migração: "calendário" vira Calendário, "outros" some e "Doc01 C185" vira Doc01, com "C185" na observação.
+- **Indicadores à vista:** a janela de acompanhamento e a página da ação mostram pergunta, diagnóstico e metas de cada indicador, sem nada para abrir. No Acompanhamento, a pergunta fica sob o título da ação.
+- **Cancelar:** a ação sai das pendências e dos avisos e continua nas listas, no Plano e no PDF como "Cancelada". Observação opcional. Pode ser desfeito. O evento usa o "Cancelado" que já existe.
+- **Mudar de mês ou de data:** é só editar. Alterações compara a versão aprovada com a de agora; não há contagem nem registro de adiamentos. "Deixar para o próximo ano" foi retirado em 30/12/2026: sem criar a ação do ano seguinte, era só outro nome para cancelar.
 - **Lista com papel claro:** serve para achar e organizar. Clicar na ação abre `TrackingDialog`, como no Plano; a página da ação fica no menu ⋯.
 
 ## Etapa 3: duplicar evento
@@ -93,9 +93,9 @@ No plano de 2027 são 232 ações: 127 vêm de indicador, 63 do calendário, 21 
 
 ## Etapa 5: balanço e ano seguinte (antes do Indaba de novembro de 2027)
 
-- **Balanço** por indicador: ações feitas, não feitas, canceladas e adiadas; o que foi ajustado (a comparação de versões filtrada); diagnóstico anterior ao lado do novo.
+- **Balanço** por indicador: ações feitas, não feitas e canceladas; o que foi ajustado (a comparação de versões filtrada); diagnóstico anterior ao lado do novo.
 - **Encerrar** abre a lista do que está aberto: levar para o próximo ano, cancelar ou dar por não feita. Encerra só com tudo decidido.
-- **Montar o ano seguinte:** além das metas em aberto (já existe), escolher rotinas, ações não feitas ou adiadas e eventos de todo ano, estes com a data a definir. Cada cópia guarda de qual ação veio.
+- **Montar o ano seguinte:** além das metas em aberto (já existe), escolher rotinas, ações não feitas ou canceladas e eventos de todo ano, estes com a data a definir. Cada cópia guarda de qual ação veio.
 
 ## Exportação e importação (parte da entrega de cada etapa)
 
@@ -106,9 +106,7 @@ Nenhuma etapa está pronta sem a ida e volta dos seus dados: exportar tudo, impo
 | 1     | `acoes-plano.csv`                                               | Situação única do ano. `em execução` de arquivos antigos é lido como aprovado                                                                  |
 | 1     | `plano-de-grupo.csv`, `plano-metas.csv`, `plano-resultados.csv` | Passam a gravar no ano; a situação repetida em arquivo antigo é aceita, e divergência vira aviso na prévia                                     |
 | 1     | `plano-versoes.csv` (novo)                                      | As versões, hoje fora do ZIP. Sem elas se perde o ajuste no percurso. O conteúdo vai em JSON, com os ids que o ZIP já preserva                 |
-| 2     | `acoes-origens.csv` (novo)                                      | Origens do grupo: nome, descrição, ativa                                                                                                       |
-| 2     | `acoes.csv`                                                     | Coluna origem usa a lista; nome novo é oferecido para criar na prévia. Colunas para cancelada, adiada, observação e ação de onde veio          |
-| 2     | `acoes-adiamentos.csv` (novo)                                   | De quando, para quando e em que dia                                                                                                            |
+| 2     | `acoes.csv`                                                     | Coluna origem usa a lista; nome novo é oferecido para criar na prévia. Colunas para cancelada, observação e ação de onde veio                  |
 | 3     | `acoes-eventos.csv`                                             | Nada novo: cada cópia é um evento comum. Conferir que cópias com o mesmo nome não se confundem na reimportação                                 |
 | 4     | `acoes-comentarios.csv` (novo)                                  | Texto, data, "editado", resposta a qual e autor pelo cadastro de associados. Autor sem associado ligado fica sem nome. Menções seguem no texto |
 | 5     | `acoes.csv`, `acoes-eventos.csv`                                | De qual ação ou evento do ano anterior veio                                                                                                    |
@@ -116,7 +114,7 @@ Nenhuma etapa está pronta sem a ida e volta dos seus dados: exportar tudo, impo
 - **Fora do ZIP, com motivo registrado:** lido e não lido do sininho, por ser de cada usuário.
 - **Dados pessoais:** comentário é texto livre e pode citar jovens. O aviso da exportação precisa dizer isso.
 - **Importar respeita a trava:** em ano aprovado, exige a permissão da coordenação; em ano encerrado, só restaurando num banco vazio.
-- **Conversor do Doc 04** (`scripts/tasks/planilha-para-csv.ts`): gera as origens com os nomes da lista e deixa de emitir "outros".
+- **Conversor do Doc 04** (`scripts/tasks/planilha-para-csv.ts`): escreve as origens pelo nome e deixa de emitir "outros".
 - Manter `docs/importacao.md` (`npm run import:doc`), os modelos para baixar e a Ajuda.
 
 ## Permissões revistas
@@ -128,12 +126,12 @@ Nenhuma permissão nova. Muda o que valem com o ano aprovado:
 | `acoes:ver`                           | Vê; comenta                      | Vê; comenta                                            | Só vê                 |
 | `acoes:marcar-minhas`, `marcar-todas` | Marca                            | Marca                                                  | Nada                  |
 | `acoes:criar`                         | Cria e muda as suas              | **Nada**                                               | Nada                  |
-| `acoes:editar-acoes`                  | Cria e muda qualquer ação        | O mesmo; cancela, adia e apaga comentário de ação      | Nada                  |
+| `acoes:editar-acoes`                  | Cria e muda qualquer ação        | O mesmo; cancela e apaga comentário de ação            | Nada                  |
 | `acoes:editar-eventos`                | Cria e muda qualquer evento      | O mesmo; duplica, cancela e apaga comentário de evento | Nada                  |
 | `acoes:planejar`                      | Diagnóstico, metas, plano do ano | Só plano do ano (meses, supersábados, locais)          | Nada                  |
 | `acoes:corrigir-plano-de-grupo`       | –                                | Indicadores, diagnóstico e metas                       | Nada                  |
 | `acoes:revisar-acoes`                 | Aprova o ano; revisa             | Reabre e encerra; revisa                               | Desfaz o encerramento |
-| `acoes:configurar`                    | Áreas, órgãos e **origens**      | O mesmo                                                | O mesmo               |
+| `acoes:configurar`                    | Áreas e órgãos                   | O mesmo                                                | O mesmo               |
 
 **Consequências a tratar**
 
@@ -164,9 +162,9 @@ Nenhuma permissão nova. Muda o que valem com o ano aprovado:
 ## Verificação
 
 - **Migração:** aplicar duas vezes na cópia do banco e conferir 2027: 232 ações, 19 indicadores, 37 metas, 2 versões mais a nova, e nenhuma alteração falsa.
-- **pgTAP:** trava por situação e permissão, cancelar e adiar, duplicar, comentários e RLS entre grupos.
+- **pgTAP:** trava por situação e permissão, cancelar, duplicar, comentários e RLS entre grupos.
 - **Vitest:** diferença de versões, situação da ação, permissões, origens e leitura de CSV antigo e novo.
 - **Ida e volta:** `npm run export:check` em cada etapa, com linhas em todas as tabelas novas.
 - **Permissões:** a tabela acima vira caso de teste, em SQL e em TS, para cada situação do ano; no navegador, entrar como quem só cria e como coordenação.
-- **Playwright:** aprovar e ser barrado sem permissão, adiar e ver em Alterações, criar 12 reuniões, comentar com menção e ver no sininho, encerrar com balanço.
+- **Playwright:** aprovar e ser barrado sem permissão, mudar o mês e ver em Alterações, criar 12 reuniões, comentar com menção e ver no sininho, encerrar com balanço.
 - Em cada etapa: `tsc`, `eslint`, suítes completas e telas conferidas em 1440px e 390px.

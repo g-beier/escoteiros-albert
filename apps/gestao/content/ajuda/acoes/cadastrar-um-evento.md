@@ -46,9 +46,12 @@ Em **Mais opções**, clique em **Parte** para cada etapa e escolha **EAD** ou *
 
 No **⋯** do evento, em Eventos:
 
+- **Ver ações** abre o acompanhamento e as ações vinculadas ao evento.
 - **Editar evento…** muda os dados e o acompanhamento.
 - **Excluir acompanhamento…** apaga as marcas e mantém o evento.
 - **Excluir evento…** tira o evento do Calendário.
+
+Com o ano **aprovado**, a mudança de data aparece em **Alterações**, no Plano de Grupo. Se o evento não vai mais acontecer, escolha **Cancelar evento…** em vez de excluir. O evento e a ação dele continuam à vista como **Cancelado**, e o mesmo menu desfaz.
 
 Você muda os eventos que cadastrou ou pelos quais responde. Mudar os de outras pessoas é uma permissão à parte.
 

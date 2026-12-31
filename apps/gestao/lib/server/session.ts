@@ -102,6 +102,12 @@ async function allowed(test: (member: Member) => boolean, denied: string): Promi
 /** Quem tem a permissão. */
 export const permissionOrError = (permission: Permission, denied = "Você não tem permissão para esta alteração.") =>
   allowed((m) => m.can(permission), denied);
+/** Dizer se o evento aconteceu ou cancelar: quem marca, e quem muda os eventos; o banco confere qual dos dois. */
+export const eventOutcomeOrError = () =>
+  allowed(
+    (m) => m.can("acoes:marcar-minhas") || m.can("acoes:editar-eventos"),
+    "Você não tem permissão para esta alteração.",
+  );
 /** Inventário: quem vê o módulo (PDF de conferência, ficha). */
 export const inventoryReaderOrError = () => permissionOrError("inventario:ver", "Sem acesso ao Inventário.");
 /** Ações: quem vê o módulo (relatórios em PDF). */

@@ -1,14 +1,23 @@
 import type { Permission } from "@/lib/permissions";
-import { TASK_KINDS, type PlanStatus, type TaskKind } from "@/lib/tasks/model";
+import { TASK_KINDS, type PlanStatus, type TaskKind, type TaskRow } from "@/lib/tasks/model";
+import { closedAs, type TaskState } from "@/lib/tasks/periods";
 
 /** Quem vê a tela: o que pode (`Member.can`) e quem é, para "as minhas". Puro. */
 export type TaskViewer = { can: (permission: Permission) => boolean; user: { id: string } };
 /** `planStatus`: a trava do ano (`task_year_check`). Aprovado, só a coordenação cria e muda; encerrado, ninguém. */
 type Owned = { mine: boolean; createdBy: string | null; planStatus: PlanStatus };
 
-/** Marcar o acompanhamento: de qualquer ação, ou só das que a pessoa responde. As mesmas regras de `task_check_set`. */
-export const canMarkTask = ({ can }: TaskViewer, task: Pick<Owned, "mine" | "planStatus">) =>
-  task.planStatus !== "encerrado" && (can("acoes:marcar-todas") || (can("acoes:marcar-minhas") && task.mine));
+/**
+ * Marcar o acompanhamento: de qualquer ação, ou só das que a pessoa responde; nunca numa cancelada. As mesmas
+ * regras de `task_check_set`.
+ */
+export const canMarkTask = (
+  { can }: TaskViewer,
+  task: Pick<Owned, "mine" | "planStatus"> & { kind?: string } & Partial<Pick<TaskRow, "outcome" | "eventOutcome">>,
+) =>
+  task.planStatus !== "encerrado" &&
+  !closedAs(task) &&
+  (can("acoes:marcar-todas") || (can("acoes:marcar-minhas") && task.mine));
 
 /** Coordenação muda sempre (menos no encerrado); quem criou ou responde, só em rascunho. */
 const canEdit = ({ can, user }: TaskViewer, item: Owned, coordinates: boolean) =>
@@ -27,6 +36,31 @@ export const canEditTask = (viewer: TaskViewer, task: Owned & { kind: string }) 
 /** Mudar ou excluir o evento (`task_event_for_edit`). `mine`: responde por alguma ação dele. */
 export const canEditEvent = (viewer: TaskViewer, event: Owned) =>
   canEdit(viewer, event, viewer.can("acoes:editar-eventos"));
+
+/** Cancelar o evento e desfazer (`task_event_outcome_set`), com o ano aprovado; em rascunho ele se edita ou exclui. */
+export const canCancelEvent = ({ can }: Pick<TaskViewer, "can">, planStatus: PlanStatus) =>
+  planStatus === "aprovado" && can("acoes:criar") && can("acoes:editar-eventos");
+
+/** O que quem vê pode fazer num cartão de acompanhamento. */
+export const cardAccess = (viewer: TaskViewer, task: TaskRow) => ({
+  canMark: canMarkTask(viewer, task),
+  canEdit: canEditTask(viewer, task),
+  canCancelEvent: task.kind === "evento" && Boolean(task.eventId) && canCancelEvent(viewer, task.planStatus),
+});
+
+/**
+ * Cancelar e desfazer, para quem pode editar a ação (`task_outcome_set`). Só com o ano aprovado:
+ * em rascunho a ação se edita ou exclui. Mudar de mês é editar o prazo. A ação de um evento segue o evento; a contínua só
+ * se cancela.
+ */
+export function taskMoves(task: TaskRow, state: TaskState) {
+  const follows = task.kind === "evento" && Boolean(task.eventId);
+  const open = !follows && !task.outcome && task.planStatus === "aprovado" && state !== "feita";
+  return {
+    cancel: open,
+    undo: !follows && Boolean(task.outcome) && task.planStatus !== "encerrado",
+  };
+}
 
 /** O que o "Novo" oferece no ano (`task_save`, `task_event_save`); vazio = sem o botão. */
 export function creatableKinds({ can }: Pick<TaskViewer, "can">, status: PlanStatus): readonly TaskKind[] {

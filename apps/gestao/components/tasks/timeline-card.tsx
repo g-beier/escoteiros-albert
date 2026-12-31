@@ -19,7 +19,7 @@ import { Button, buttonVariants } from "@geas/ui/components/button";
 import { Link } from "@geas/ui/components/link";
 import { Popover, PopoverContent, PopoverTitle } from "@geas/ui/components/popover";
 import { cn } from "@geas/ui/lib/utils";
-import { loadTrackingCard } from "@/app/(acoes)/acoes/actions";
+import { loadTrackingCards } from "@/app/(acoes)/acoes/actions";
 import { EventDialog } from "@/components/tasks/event-dialog";
 import type { TaskFormContext } from "@/components/tasks/task-dialog";
 import { TrackingButton } from "@/components/tasks/tracking-dialog";
@@ -121,13 +121,13 @@ export function TimelineCards({
     // a página não leva as ações inteiras: pede a do evento, que o mesmo diálogo edita
     const taskId = item.prepTaskId;
     startEdit(async () => {
-      const result = await loadTrackingCard(taskId);
-      if (!result.card) {
+      const result = await loadTrackingCards({ taskId });
+      if (!result.cards) {
         toast.error(result.error ?? "Não foi possível abrir o evento. Tente de novo.");
         return;
       }
       close();
-      setEditing({ event, task: result.card.card.task });
+      setEditing({ event, task: result.cards[0]!.card.task });
     });
   };
 
@@ -250,6 +250,7 @@ function CardBody({
     year,
   );
   const saturdays = item.holiday ? holidaySaturdays(item) : [];
+  const actions = item.linkedActions.length + (item.prepTaskId ? 1 : 0);
   const closed = item.registrationUntil && today && item.registrationUntil < today;
   const rows = [
     item.parts.length > 0 && (
@@ -313,6 +314,13 @@ function CardBody({
         <span className="num">{item.origin}</span>
       </Row>
     ),
+    item.linkedActions.length > 0 && (
+      <Row key="linked" label={item.linkedActions.length > 1 ? "Ações vinculadas" : "Ação vinculada"}>
+        {item.linkedActions.map((title, index) => (
+          <span key={index}>{title}</span>
+        ))}
+      </Row>
+    ),
     item.holiday && (
       <Row key="holiday" label="Feriado">
         {saturdays.length === 0
@@ -352,14 +360,9 @@ function CardBody({
         <dl className="m-0 grid grid-cols-[6rem_minmax(0,1fr)] gap-x-3 gap-y-2 border-t px-4 py-3">{rows}</dl>
       )}
       <div className="flex flex-wrap items-center gap-2 border-t px-4 py-3">
-        {item.prepTaskId && (
-          <TrackingButton
-            taskId={item.prepTaskId}
-            returnFocus={returnFocus}
-            onOpen={close}
-            className={buttonVariants()}
-          >
-            Acompanhar ação
+        {actions > 0 && (
+          <TrackingButton eventId={item.eventId} returnFocus={returnFocus} onOpen={close} className={buttonVariants()}>
+            {actions > 1 ? `Acompanhar ${actions} ações` : "Acompanhar ação"}
           </TrackingButton>
         )}
         {onEdit && (

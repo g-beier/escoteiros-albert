@@ -28,6 +28,8 @@ import {
   kindShapeErrors,
   type DueKind,
   type TaskKind,
+  ORIGIN_NAME_MAX,
+  type TaskOrigin,
 } from "@/lib/tasks/model";
 
 /** Evento conhecido durante o plano: do app ou de uma linha anterior de acoes-eventos.csv do mesmo envio. */
@@ -426,7 +428,38 @@ const TASK_LABELS: Record<string, string> = {
   importCode: "código",
   datePending: "data a definir",
   color: "cor",
+  outcome: "situação",
+  outcomeNote: "observação da situação",
+  outcomeOn: "situação em",
 };
+
+/**
+ * Origens da célula. Nos arquivos antigos, "outros" não dizia nada e sai, "calendário" ganha a maiúscula e "Doc01 C185" vira
+ * Doc01, com o resto (`rest`) na observação da ação. Códigos unidos (`merged`) são um indicador só, o principal.
+ */
+function readOrigins(
+  text: string,
+  current = "",
+  merged: Record<string, string> = {},
+): { origins: TaskOrigin[]; rest: string[] } {
+  const rest: string[] = [];
+  const origins = new Map<string, TaskOrigin>();
+  for (const origin of parseOrigins(text)) {
+    if (origin.kind === "indicador") {
+      const code = merged[origin.code] ?? origin.code;
+      origins.set(code, { kind: "indicador", code });
+    } else {
+      const [, document, detail] = /^(doc\s?\d+)\s+(\S.*)$/i.exec(origin.name) ?? [];
+      if (detail) rest.push(detail);
+      const name =
+        nameKey(origin.name) === "calendario" && !current.includes(origin.name)
+          ? "Calendário"
+          : (document ?? origin.name);
+      if (nameKey(name) !== "outros") origins.set(nameKey(name), { ...origin, name });
+    }
+  }
+  return { origins: [...origins.values()], rest };
+}
 
 const sameCode = (a: string | null | undefined, b: string) => !!a && a.toLowerCase() === b.toLowerCase();
 
@@ -466,6 +499,12 @@ export function parseMonths(text: string): number[] | null {
   }
   return [...out].sort((a, b) => a - b);
 }
+
+/** O que saiu do nome da origem vai para o começo da observação, uma vez só. */
+const withRest = (notes: string | null, rest: string[]) => {
+  const missing = rest.filter((text) => !notes?.includes(text));
+  return missing.length ? [missing.join("; "), notes].filter(Boolean).join("\n") : notes;
+};
 
 /** Rótulos dos responsáveis na prévia, com "a definir" no fim quando marcado. */
 const responsibleLabels = (state: StateTasks, refs: string[], pending: boolean) => [
@@ -617,10 +656,18 @@ export function planTasks(file: ReadFile, ctx: Ctx): PlannedFile {
     if (finalKind === "sem_data" && str(v, "startsOn"))
       errors.push("na ação sem data fixa, os meses marcados dizem quando começa (deixe início vazio)");
     const originsText = str(v, "origins") ?? current?.origins ?? "";
-    const origins = parseOrigins(originsText);
-    for (const o of origins)
+    const { origins, rest } = readOrigins(originsText, current?.origins, state.mergedIndicators);
+    for (const o of origins) {
       if (o.kind === "indicador" && !state.indicators.includes(o.code))
         errors.push(`indicador ${o.code} não existe no catálogo`);
+      if (o.kind === "outra" && o.name.length > ORIGIN_NAME_MAX)
+        errors.push(`origem "${o.name}" tem mais de ${ORIGIN_NAME_MAX} letras`);
+    }
+    const outcome = str(v, "outcome") ?? current?.outcome ?? null;
+    if (!outcome && (str(v, "outcomeNote") || str(v, "outcomeOn")))
+      errors.push("a observação e o dia da situação precisam da situação (cancelada)");
+    if (outcome && finalKind === "evento" && (event || current?.eventId))
+      errors.push("a ação de um evento segue o evento: use a situação em acoes-eventos.csv");
     if (errors.length || !year || !title || !finalKind || !cadence || !refs || !months) {
       plan.rows.push(errorRow(row, label, errors));
       continue;
@@ -643,7 +690,7 @@ export function planTasks(file: ReadFile, ctx: Ctx): PlannedFile {
       sections: sectionNames(ctx, secIds),
       origins: originsInput(origins),
       remindDays: pick(num(v, "remindDays"), current?.remindDays),
-      notes: pick(str(v, "notes"), current?.notes),
+      notes: withRest(pick(str(v, "notes"), current?.notes), rest),
       unit,
       groupLine,
       stages: cadence === "etapas" && year ? stagesText(stages, year) : "",
@@ -652,6 +699,9 @@ export function planTasks(file: ReadFile, ctx: Ctx): PlannedFile {
       importCode: code && !sameCode(current?.importCode, code) ? code : (current?.importCode ?? code ?? null),
       datePending: bool(v, "datePending") ?? current?.datePending ?? false,
       color: str(v, "color") ?? current?.color ?? "",
+      outcome,
+      outcomeNote: pick(str(v, "outcomeNote"), current?.outcomeNote),
+      outcomeOn: pick(str(v, "outcomeOn"), current?.outcomeOn),
     };
     const before = current
       ? {
@@ -678,6 +728,9 @@ export function planTasks(file: ReadFile, ctx: Ctx): PlannedFile {
           importCode: current.importCode,
           datePending: current.datePending ?? false,
           color: current.color ?? "",
+          outcome: current.outcome ?? null,
+          outcomeNote: current.outcomeNote ?? null,
+          outcomeOn: current.outcomeOn ?? null,
         }
       : null;
     const changes = diff(before, merged, TASK_LABELS);
@@ -723,6 +776,7 @@ export function planTasks(file: ReadFile, ctx: Ctx): PlannedFile {
         ...(!current && id ? { presetId: id } : {}),
         ...(bool(v, "datePending") !== undefined ? { date_pending: merged.datePending } : {}),
         ...(merged.color !== (current?.color ?? "") ? { color: merged.color } : {}),
+        ...(outcome ? { outcome, outcome_note: merged.outcomeNote, outcome_on: merged.outcomeOn } : {}),
       });
   }
   return plan;

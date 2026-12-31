@@ -29,7 +29,7 @@ A grade de acompanhamento organiza os registros por mês ou etapa e, conforme a 
 ## Onde consultar o Programa de Grupo
 
 - [**Acompanhamento**](/acoes/mes) é a página do mês e o ponto de partida do módulo. Reúne as ações que precisam de atenção no período e mantém visíveis os registros anteriores. As ações podem ser agrupadas por tipo ou responsável. O filtro **Só as minhas** ajuda a localizar as ações sob sua responsabilidade.
-- [**Ações**](/acoes/lista) reúne as ações do programa. A lista ajuda a localizar uma ação específica e consultar seu acompanhamento ao longo do ano.
+- [**Ações**](/acoes/lista) reúne as ações do programa. A lista ajuda a localizar uma ação específica e consultar seu acompanhamento ao longo do ano, numa janela que também mostra os indicadores dela.
 - [**Calendário**](/acoes/calendario) mostra o ano por semanas e por órgão, com eventos do grupo e de outros níveis, períodos de preparação e ações do mês. Também indica o local de cada sábado, a seção de serviço, os feriados próximos e o supersábado. Os eventos e seus acompanhamentos podem ser abertos a partir do calendário. Veja [como ler o Calendário](ler-o-calendario.md).
 - [**Eventos**](/acoes/eventos) apresenta os eventos em ordem de data. É a visão para consultar os detalhes, filtrar por órgão e conferir prazos de inscrição e ações ligadas a cada evento.
 

@@ -402,7 +402,6 @@
   "informe_cada_data_alternativa": "Informe cada data alternativa",
   "informe_inicio_e_fim_ou_deixe_os_dois_vazios_dia_todo": "Informe início e fim, ou deixe os dois vazios (dia todo)",
   "informe_o_ano_ou_escolha_a_situacao": "Informe o ano ou escolha a situação",
-  "informe_o_documento_de_origem": "Informe o documento de origem",
   "informe_o_inicio_de_cada_parte": "Informe o início de cada parte",
   "informe_o_inicio_do_acompanhamento": "Informe o início do acompanhamento",
   "informe_o_inicio_do_periodo": "Informe o início do período",
@@ -862,5 +861,10 @@
   "ja_existe_um_modelo_com_este_nome": "Já existe um modelo com este nome",
   "o_lancamento_mudou_recarregue_a_pagina": "O lançamento mudou desde que você abriu a página. Recarregue e tente de novo",
   "modelo_de_permissoes_nao_encontrado": "Este modelo não existe mais. Recarregue a página",
-  "informe_um_nome_de_lancamento_com_2_a_200_caracteres": "Informe um nome de lançamento com 2 a 200 caracteres"
+  "informe_um_nome_de_lancamento_com_2_a_200_caracteres": "Informe um nome de lançamento com 2 a 200 caracteres",
+  "a_acao_esta_cancelada": "A ação está cancelada: desfaça o cancelamento antes",
+  "a_acao_do_evento_segue_o_evento": "Esta ação segue o evento: cancele o evento ou mude a data dele",
+  "em_rascunho_mude_ou_exclua_a_acao": "O ano ainda está em rascunho: edite ou exclua a ação",
+  "observacao_com_ate_300_caracteres": "Escreva a observação em até 300 caracteres",
+  "informe_o_nome_da_origem": "Informe o nome da origem"
 }

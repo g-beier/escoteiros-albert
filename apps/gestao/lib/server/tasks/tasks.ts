@@ -9,6 +9,8 @@ import {
   isTaskPendingField,
   type CheckValue,
   type DueKind,
+  type EventOutcome,
+  type TaskOutcome,
   type TaskUnit,
   type Responsible,
   type TaskCadence,
@@ -61,7 +63,7 @@ type Raw = {
     color: string | null;
     section_id: string | null;
   }[];
-  origins: { kind: string; code: string | null; label: string | null }[];
+  origins: { code: string | null; name: string | null; merged: string[] | null }[];
   section_ids: string[];
   unit: TaskUnit;
   group_line: boolean;
@@ -74,13 +76,14 @@ type Raw = {
   event_alternatives: { starts_on: string; ends_on: string | null }[];
   event_parts: PartRow[];
   review_status: string;
+  outcome: TaskOutcome | null;
+  outcome_note: string | null;
+  outcome_on: string | null;
+  event_outcome: EventOutcome | null;
 };
 
-function toOrigin(o: Raw["origins"][number]): TaskOrigin {
-  if (o.kind === "indicador") return { kind: "indicador", code: o.code ?? "" };
-  if (o.kind === "documento") return { kind: "documento", label: o.label ?? "" };
-  return { kind: "calendario" };
-}
+const toOrigin = (o: Raw["origins"][number]): TaskOrigin =>
+  o.code ? { kind: "indicador", code: o.code, merged: o.merged ?? [] } : { kind: "outra", name: o.name ?? "" };
 
 const toResponsible = (r: Raw["responsibles"][number]): Responsible => ({
   associateId: r.associate_id,
@@ -134,6 +137,10 @@ const toTask = (r: Raw): TaskRow => ({
   eventAlternatives: (r.event_alternatives ?? []).map((a) => ({ startsOn: a.starts_on, endsOn: a.ends_on })),
   eventParts: toParts(r.event_parts),
   toReview: r.review_status === "para_revisar",
+  outcome: r.outcome,
+  outcomeNote: r.outcome_note,
+  outcomeOn: r.outcome_on,
+  eventOutcome: r.event_outcome,
 });
 
 /** Ações de um plano (ou de todos os planos do grupo), na ordem do cadastro. Busca: todas as palavras. */
@@ -155,7 +162,7 @@ export async function list(
       event_ends_on, event_registration_until, event_organizer_id, starts_on, due_on, date_text, months, remind_days,
       notes, position, created_by, responsibles, origins, section_ids, unit, group_line, stages, due_kind, people, mine,
       pending_fields, event_pending_fields, event_alternatives, event_parts, review_status, event_date_label,
-      event_color, color
+      event_color, color, outcome, outcome_note, outcome_on, event_outcome
     from public.task_rows
     ${where(sql, [
       sql`group_id = ${groupId}`,
@@ -295,6 +302,10 @@ export async function save(db: Db, groupId: string, task: TaskInput): Promise<st
 /** Cor da ação do mês no Calendário (null = a do primeiro responsável). */
 export const setColor = (db: Db, id: string, color: FillColor | null) =>
   rpc(db, "task_color_set", { p_id: id, p_color: color ?? "" });
+
+/** Cancela a ação ou desfaz (null). */
+export const setOutcome = (db: Db, id: string, outcome: TaskOutcome | null, note: string | null) =>
+  rpc(db, "task_outcome_set", { p_task_id: id, p_outcome: outcome, p_note: note ?? undefined });
 
 export const remove = (db: Db, id: string) => rpc(db, "task_delete", { p_task_id: id });
 

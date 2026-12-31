@@ -82,42 +82,50 @@ export function taskEventContext(task: Pick<TaskRow, "kind" | "eventTitle" | "ev
   return theme ? `${task.eventTitle} · ${theme}` : null;
 }
 
-/** Origens no formato da coluna INDICADOR: "(069-070-071)", "(calendário)", "Doc01"; juntas por " · ". */
-export function originsLabel(origins: TaskOrigin[]): string {
-  const codes = origins.flatMap((o) => (o.kind === "indicador" ? [o.code] : []));
-  const parts: string[] = [];
-  if (codes.length) parts.push(`(${codes.join("-")})`);
-  if (origins.some((o) => o.kind === "calendario")) parts.push("(calendário)");
-  for (const o of origins) if (o.kind === "documento") parts.push(o.label);
-  return parts.join(" · ");
+/** Origens para ler, cada indicador com os códigos unidos a ele: "(069-070-071) · (110) · Calendário". */
+export const originsLabel = (origins: TaskOrigin[]): string =>
+  [
+    ...origins.flatMap((o) => (o.kind === "indicador" ? [`(${[o.code, ...(o.merged ?? [])].join("-")})`] : [])),
+    ...origins.flatMap((o) => (o.kind === "outra" ? [o.name] : [])),
+  ].join(" · ");
+
+/** Código de indicador digitado: 1 a 3 dígitos viram 3; g1 vira G01 (do grupo). Nulo = não é código. */
+function indicatorCode(text: string): string | null {
+  if (/^\d{1,3}$/.test(text)) return text.padStart(3, "0");
+  return /^g\d{1,2}$/i.test(text) ? `G${text.slice(1).padStart(2, "0")}` : null;
 }
 
-/** Lê o campo de origem digitado: "059, 070; calendário; Doc01" → origens. Códigos de 1 a 3 dígitos viram 3; g1 vira G01 (do grupo). */
+/** O que não vale como nome de origem: separaria ou viraria código no texto da planilha (`parseOrigins`). */
+export function originNameIssue(name: string): string | null {
+  if (/[;\n]/.test(name) || name.startsWith("(")) return "Use um nome sem ponto e vírgula e sem parêntese no começo.";
+  return indicatorCode(name) ? "Este nome parece o código de um indicador." : null;
+}
+
+/**
+ * Lê a coluna de origem da planilha: "059, 070; Calendário; Doc01" ou "(069-070-071)" → origens. O ponto e vírgula separa;
+ * vírgula e hífen só separam quando há códigos.
+ */
 export function parseOrigins(text: string): TaskOrigin[] {
-  const out: TaskOrigin[] = [];
-  const seen = new Set<string>();
-  for (const raw of text.split(/[;,()\n]+|\s-\s|-(?=g?\d)/i)) {
-    const part = raw.trim();
+  const out = new Map<string, TaskOrigin>();
+  for (const raw of text.split(/[;\n]+|(?<=\))\s*(?=\()/)) {
+    const part = raw
+      .trim()
+      .replace(/^\((.*)\)$/, "$1")
+      .trim();
     if (!part) continue;
-    let origin: TaskOrigin;
-    if (/^\d{1,3}$/.test(part)) origin = { kind: "indicador", code: part.padStart(3, "0") };
-    else if (/^g\d{1,2}$/i.test(part)) origin = { kind: "indicador", code: `G${part.slice(1).padStart(2, "0")}` };
-    else if (/^calend[aá]rio$/i.test(part)) origin = { kind: "calendario" };
-    else origin = { kind: "documento", label: part.slice(0, 40) };
-    const key = origin.kind === "indicador" ? origin.code : origin.kind === "documento" ? `d:${origin.label}` : "c";
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push(origin);
+    const pieces = part.split(/\s*,\s*|\s*-\s*(?=g?\d)/i).filter(Boolean);
+    for (const piece of pieces.some((item) => indicatorCode(item)) ? pieces : [part]) {
+      const code = indicatorCode(piece);
+      if (code) out.set(code, { kind: "indicador", code });
+      else out.set(`n:${piece.toLowerCase()}`, { kind: "outra", name: piece });
+    }
   }
-  return out;
+  return [...out.values()];
 }
 
 /** Texto do campo de origem a partir das origens (inverso de `parseOrigins`). */
-export function originsInput(origins: TaskOrigin[]): string {
-  return origins
-    .map((o) => (o.kind === "indicador" ? o.code : o.kind === "calendario" ? "calendário" : o.label))
-    .join("; ");
-}
+export const originsInput = (origins: TaskOrigin[]) =>
+  origins.map((o) => (o.kind === "indicador" ? o.code : o.name)).join("; ");
 
 /** Cor de fundo de um responsável/área: cor escolhida, ou a do ramo da seção, senão azul. */
 export function areaFill(color: AreaColor | null, sectionBranch?: string | null): string {

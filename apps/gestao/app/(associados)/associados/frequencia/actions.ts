@@ -244,6 +244,7 @@ export async function loadSessionEventEditor(sessionId: string) {
           organizers: ctx.organizers,
           today: ctx.today,
           superSaturdays: ctx.superSaturdays,
+          origins: ctx.origins,
           ...formAccess(member, ctx.plan.status),
         },
       };

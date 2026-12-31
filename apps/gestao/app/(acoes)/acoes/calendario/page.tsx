@@ -166,7 +166,7 @@ export default async function TimelinePage({
     hidePreparation,
   });
   const sectionName = new Map(ctx.sections.map((s) => [s.id, s.name]));
-  // a janela "Acompanhar ação" pede o cartão ao abrir (loadTrackingCard): a página não leva os cartões
+  // a janela "Acompanhar ação" pede o cartão ao abrir (loadTrackingCards): a página não leva os cartões
   const editableIds = events
     .filter((e) =>
       canEditEvent(member, { mine: mineEvents.has(e.id), createdBy: e.createdBy, planStatus: e.planStatus }),
@@ -181,6 +181,7 @@ export default async function TimelinePage({
     organizers: ctx.organizers,
     today: ctx.today,
     superSaturdays: ctx.superSaturdays,
+    origins: ctx.origins,
     ...formAccess(member, plan.status),
   };
   const todayColumn = columnOf(columns, ctx.today);

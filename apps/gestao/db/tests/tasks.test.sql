@@ -2,7 +2,7 @@
 -- que ele ou uma área dele responde (pelo associado ligado ao acesso); reserva sem sobreposição;
 -- Consulta só lê; outro grupo não vê nada. Rode com `npm run test:db`.
 begin;
-select plan(66);
+select plan(67);
 \ir _fixture.psql
 
 -- Chefe: Colaborador nas Ações, ligado a um adulto escotista da Tropa.
@@ -41,10 +41,17 @@ select is((select ends_on from public.task_events where id = :'agg'), '2027-05-0
 -- Ação da Tropa (área), da DME e contínua.
 select public.task_save(:'gid_a', null, :'plano', 'evento', 'mensal', 'Preparação do AGG', null, :'agg', '2027-02-01',
   '2027-05-01', null, null, null, 15, null, jsonb_build_array(jsonb_build_object('area_id', :'area_tropa')),
-  '[{"kind": "calendario"}, {"kind": "indicador", "code": "059"}]') as prep \gset
+  '[{"kind": "outra", "name": "Calendário"}, {"kind": "indicador", "code": "059"}]') as prep \gset
+-- códigos unidos são um indicador só
+select public.task_save(:'gid_a', null, :'plano', 'sem_data', 'unica', 'Códigos unidos', null, null, null,
+  null, null, '{4}', null, null, null, jsonb_build_array(jsonb_build_object('area_id', :'area_dme')),
+  '[{"kind": "indicador", "code": "070"}, {"kind": "indicador", "code": "069"}, {"kind": "indicador", "code": "059"}]') as unidos \gset
+select is((select origins from public.task_rows where id = :'unidos'), '[{"code": "069", "name": null, "merged": ["070", "071"]},
+  {"code": "059", "name": null, "merged": null}]'::jsonb, 'o código unido grava o principal, uma vez');
+select public.task_delete(:'unidos');
 select public.task_save(:'gid_a', null, :'plano', 'sem_data', 'unica', 'Avaliação da Pastelada', null, null, null,
   null, 'Até 10.5', '{4,5}', null, null, null, jsonb_build_array(jsonb_build_object('area_id', :'area_dme')),
-  '[{"kind": "documento", "label": "Doc01"}]') as pastel \gset
+  '[{"kind": "outra", "name": "Doc01"}]') as pastel \gset
 select is((select months from public.tasks where id = :'pastel'), '{4,5}'::smallint[], 'sem data fixa uma vez: meses marcados');
 select throws_like(format($$select public.task_save(%L, null, %L, 'sem_data', 'unica', 'Com prazo', null, null, null,
   '2027-05-10', null, '{5}', null, null, null, %L, '[]', p_due_kind => 'ate')$$, :'gid_a', :'plano',

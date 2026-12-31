@@ -638,13 +638,13 @@ export type Tables = {
     plan_id: string;
     statement: string;
     area_id: string | null;
-    due_year: number;
-    verification: string | null;
-    continues_id: string | null;
     outcome: string | null;
     position: number;
     created_at: string;
     updated_at: string;
+    due_year: number;
+    verification: string | null;
+    continues_id: string | null;
   };
   group_plan_indicators: {
     plan_id: string;
@@ -1292,10 +1292,9 @@ export type Tables = {
     id: string;
     task_id: string;
     group_id: string;
-    kind: string;
     indicator_code: string | null;
-    label: string | null;
     position: number;
+    label: string | null;
   };
   task_people: {
     task_id: string;
@@ -1391,6 +1390,10 @@ export type Tables = {
     event_color: string | null;
     color: string | null;
     plan_status: string | null;
+    outcome: string | null;
+    outcome_note: string | null;
+    outcome_on: string | null;
+    event_outcome: string | null;
   };
   task_sections: {
     task_id: string;
@@ -1458,6 +1461,9 @@ export type Tables = {
     import_code: string | null;
     event_date_label: string | null;
     color: string | null;
+    outcome: string | null;
+    outcome_note: string | null;
+    outcome_on: string | null;
   };
   training_courses: {
     event_id: string;
@@ -1992,6 +1998,7 @@ export type Functions = {
   task_is_mine: { Args: { p_task_id: string }; Returns: boolean };
   task_organizer_delete: { Args: { p_id: string }; Returns: undefined };
   task_organizer_save: { Args: { p_group_id: string; p_id: string; p_name: string; p_short: string; p_external: boolean; p_commemorative: boolean; p_courses?: boolean }; Returns: string };
+  task_outcome_set: { Args: { p_task_id: string; p_outcome: string; p_note?: string; p_on?: string }; Returns: undefined };
   task_pending_set: { Args: { p_kind: string; p_id: string; p_fields: string[] }; Returns: undefined };
   task_people_rows: { Args: Record<string, never>; Returns: { task_id: string; people: Json }[] };
   task_plan_month_save: { Args: { p_plan_id: string; p_month: string; p_service_section_id: string; p_notes: string; p_super_saturday: string }; Returns: undefined };

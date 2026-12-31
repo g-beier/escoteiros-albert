@@ -11,11 +11,11 @@ import { InputError, runAction } from "@/lib/action";
 import * as catalog from "@/lib/server/tasks/catalog";
 import * as events from "@/lib/server/tasks/events";
 import * as tasks from "@/lib/server/tasks/tasks";
-import { trackingCard, type TrackingCard } from "@/lib/server/tasks/card";
-import { permissionOrError, tasksReaderOrError } from "@/lib/server/session";
+import { trackingCards, type TrackingCard, type TrackingTarget } from "@/lib/server/tasks/card";
+import { eventOutcomeOrError, permissionOrError, tasksReaderOrError } from "@/lib/server/session";
 import { describeCheck, normalizeCheck, parseCheckBase, replayDecision } from "@/lib/tasks/checks";
 import { weekday } from "@/lib/tasks/dates";
-import { parseOrigins } from "@/lib/tasks/labels";
+import { originNameIssue } from "@/lib/tasks/labels";
 import {
   isSaturdayPlace,
   type SaturdayPlace,
@@ -36,8 +36,12 @@ import {
   kindShapeErrors,
   type AlertScope,
   type TaskStage,
+  parseOriginRef,
   parseResponsibleRef,
+  ORIGIN_NAME_MAX,
+  OUTCOME_NOTE_MAX,
   TASK_TITLE_MAX,
+  type TaskOrigin,
 } from "@/lib/tasks/model";
 import type { Issue } from "@geas/ui/lib/live-validation";
 import { eventIssues, taskIssues } from "@/lib/tasks/validation";
@@ -89,6 +93,21 @@ function responsibles(data: FormData): ResponsibleRef[] {
     .getAll("responsible")
     .map((value) => parseResponsibleRef(String(value)))
     .filter((ref): ref is ResponsibleRef => ref !== null);
+}
+
+/** Origens do campo múltiplo: `i:<código>` ou `n:<nome>`. */
+function readOrigins(data: FormData): TaskOrigin[] {
+  return data.getAll("origins").flatMap((value) => {
+    const origin = parseOriginRef(String(value));
+    if (!origin) return [];
+    if (origin.kind === "outra") {
+      if (origin.name.length > ORIGIN_NAME_MAX)
+        throw new InputError(`Nome da origem: no máximo ${ORIGIN_NAME_MAX} caracteres.`, "origins");
+      const issue = originNameIssue(origin.name);
+      if (issue) throw new InputError(issue, "origins");
+    }
+    return [origin];
+  });
 }
 
 /** Campos marcados "a definir" no formulário (`name` repetido; o evento usa `pending`, a ação dele `taskPending`). */
@@ -160,7 +179,7 @@ function readTask(data: FormData): tasks.TaskInput {
     remindDays,
     notes: notes(data, "notes", 2000) ?? "",
     responsibles: owners,
-    origins: parseOrigins(text(data, "origins")),
+    origins: readOrigins(data),
     pendingFields,
   };
 }
@@ -219,6 +238,30 @@ export async function deleteTask(_previous: ActionResult, formData: FormData): P
   const back = text(formData, "voltar");
   if (!result.error && back) redirect(tasksListHref(back), "replace");
   return result;
+}
+
+/** Cancela a ação ou desfaz (`move`). Mudar de mês é editar o prazo. */
+export async function moveTask(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
+  return runAction(
+    () => permissionOrError("acoes:criar"),
+    async ({ db }) => {
+      const taskId = id(formData, "taskId");
+      const note = notes(formData, "note", OUTCOME_NOTE_MAX, "Observação");
+      const done = async (work: Promise<unknown>, message: string) => {
+        await work;
+        revalidate();
+        return message;
+      };
+      switch (text(formData, "move")) {
+        case "cancelar":
+          return done(tasks.setOutcome(db, taskId, "cancelada", note), "Ação cancelada.");
+        case "reabrir":
+          return done(tasks.setOutcome(db, taskId, null, null), "Ação de volta ao acompanhamento.");
+        default:
+          throw new InputError("Escolha o que fazer com a ação.");
+      }
+    },
+  );
 }
 
 /**
@@ -375,7 +418,7 @@ export async function saveEvent(_previous: ActionResult, formData: FormData): Pr
       const eventDateLabel = follow && formData.has("eventDateLabel") ? text(formData, "eventDateLabel") : null;
       if (eventDateLabel && eventDateLabel.length > 40)
         throw new InputError("Data como na planilha: no máximo 40 caracteres.", "eventDateLabel");
-      const origins = follow ? parseOrigins(text(formData, "origins")) : [];
+      const origins = follow ? readOrigins(formData) : [];
       const taskId = optionalId(formData, "taskId");
       if (follow) {
         if (!startsOn) throw new InputError("Informe o início do acompanhamento.", "followStartsOn");
@@ -764,7 +807,7 @@ export async function reviewItems(_previous: ActionResult, formData: FormData): 
 
 /** Realização de um evento do grupo depois da data: realizado, cancelado ou previsto de novo. */
 export async function setEventOutcome(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
-  return runAction(markerOrError, async ({ db }) => {
+  return runAction(eventOutcomeOrError, async ({ db }) => {
     const raw = text(formData, "outcome");
     const outcome = raw === "realizado" || raw === "cancelado" ? raw : null;
     await events.setOutcome(db, id(formData, "eventId"), outcome);
@@ -773,23 +816,25 @@ export async function setEventOutcome(_previous: ActionResult, formData: FormDat
       ? "Evento realizado."
       : outcome === "cancelado"
         ? "Evento cancelado."
-        : "Evento previsto.";
+        : "Evento de volta ao calendário.";
   });
 }
 
 /**
- * Cartão de acompanhamento de uma ação, pedido ao abrir a janela "Acompanhar ação" (e de novo depois de
- * cada marca): a página não leva os cartões de todas as ações. Só leitura, sob RLS.
+ * Cartões de acompanhamento de uma ação, ou de todas as de um evento, pedidos ao abrir a janela "Acompanhar ação" (e de
+ * novo depois de cada marca): a página não leva os cartões de todas as ações. Só leitura, sob RLS.
  */
-export async function loadTrackingCard(taskId: string): Promise<{ card?: TrackingCard; error?: string }> {
-  if (typeof taskId !== "string" || !UUID.test(taskId)) return { error: "Ação inválida." };
+export async function loadTrackingCards(target: TrackingTarget): Promise<{ cards?: TrackingCard[]; error?: string }> {
+  const id = target && ("taskId" in target ? target.taskId : target.eventId);
+  if (typeof id !== "string" || !UUID.test(id)) return { error: "Ação inválida." };
   const member = await tasksReaderOrError();
   if ("error" in member) return { error: member.error };
   try {
-    const card = await trackingCard(member, taskId);
-    return card ? { card } : { error: "Ação não encontrada." };
+    const cards = await trackingCards(member, target);
+    if (cards.length) return { cards };
+    return { error: "taskId" in target ? "Ação não encontrada." : "Este evento não tem ações." };
   } catch (error) {
-    console.error("cartão de acompanhamento", error);
+    console.error("cartões de acompanhamento", error);
     return { error: "Não foi possível abrir o acompanhamento. Tente de novo." };
   }
 }

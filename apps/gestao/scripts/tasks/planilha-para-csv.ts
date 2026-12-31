@@ -137,8 +137,9 @@ function eventEnd(dateText: string, start: string): string | null {
   return iso(end) > iso(start) ? end : null;
 }
 
-/** "(069-070-071; 085)" → "069-070-071; 085"; "(calendário)" → "calendário"; "Doc01" fica; "(???)", "(outros)" saem. */
+/** "(069-070-071; 085)" → "069-070-071; 085"; "(calendário)" → "Calendário"; "Doc01" fica; "(???)", "(outros)" saem. */
 function origins(text: string): string {
+  const names: Record<string, string> = { calendario: "Calendário" };
   return text
     .split(";")
     .map((p) =>
@@ -148,6 +149,7 @@ function origins(text: string): string {
         .trim(),
     )
     .filter((p) => p && !/^\?+$/.test(p) && nameKey(p) !== "outros")
+    .map((p) => names[nameKey(p)] ?? p)
     .join("; ");
 }
 

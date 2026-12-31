@@ -2,21 +2,28 @@ import { todayInSaoPaulo } from "@/lib/finance/fees";
 import type { Member } from "@/lib/server/session";
 import * as catalog from "@/lib/server/tasks/catalog";
 import * as events from "@/lib/server/tasks/events";
+import * as groupPlan from "@/lib/server/tasks/group-plan";
+import { questionResolver } from "@/lib/tasks/group-plan";
 import { scouterBranches, serviceResolver } from "@/lib/tasks/labels";
+
+const shorten = (text: string) => (text.length > 110 ? `${text.slice(0, 109).trimEnd()}…` : text);
 
 /** O que quase toda tela das Ações precisa: o plano escolhido (`?ano=`), os cadastros e os eventos do plano. */
 export async function tasksContext(member: Member, year?: string | null) {
   const { db, groupId } = member;
   const today = todayInSaoPaulo();
-  const [plans, areas, adults, sections, organizers, groupRowColor, serviceMonths] = await Promise.all([
-    catalog.plans(db, groupId),
-    catalog.areas(db, groupId),
-    catalog.adults(db, groupId),
-    catalog.sections(db, groupId),
-    catalog.organizers(db, groupId),
-    catalog.groupRowColor(db, groupId),
-    catalog.serviceMonths(db, groupId),
-  ]);
+  const [plans, areas, adults, sections, organizers, groupRowColor, serviceMonths, originNames, indicators] =
+    await Promise.all([
+      catalog.plans(db, groupId),
+      catalog.areas(db, groupId),
+      catalog.adults(db, groupId),
+      catalog.sections(db, groupId),
+      catalog.organizers(db, groupId),
+      catalog.groupRowColor(db, groupId),
+      catalog.serviceMonths(db, groupId),
+      catalog.originNames(db, groupId),
+      groupPlan.indicators(db, groupId),
+    ]);
   const wanted = year && /^\d{4}$/.test(year) ? Number(year) : null;
   const plan = catalog.choosePlan(plans, today, wanted);
   const [planEvents, months] = plan
@@ -34,6 +41,15 @@ export async function tasksContext(member: Member, year?: string | null) {
     sections,
     organizers,
     groupRowColor,
+    /** O que o campo Origem oferece: os nomes já usados e os indicadores em uso (o texto só para achar e conferir). */
+    origins: {
+      names: originNames,
+      indicators: indicators
+        .filter((i) => i.active)
+        .map(({ code, merged, text }) => ({ code, merged, text: shorten(text) })),
+    },
+    /** Perguntas dos indicadores de uma ação, no texto do ano dela. */
+    questions: questionResolver(indicators),
     events: planEvents,
     /** Supersábado de cada mês do plano ("2027-02-01" → "2027-02-20"); o diálogo do evento liga e desliga. */
     superSaturdays: Object.fromEntries(months.flatMap((m) => (m.superSaturday ? [[m.month, m.superSaturday]] : []))),

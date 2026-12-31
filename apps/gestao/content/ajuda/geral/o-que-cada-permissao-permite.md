@@ -120,8 +120,8 @@ Padronizar uma coluna inteira pede as duas últimas.
 | **Marcar as próprias**                 | Marcar o andamento das ações e dos eventos pelos quais a pessoa responde.                                | Ver as Ações       |
 | **Marcar todas**                       | Marcar as de qualquer responsável e dizer se um evento aconteceu.                                        | Marcar as próprias |
 | **Criar**                              | Com o ano em rascunho, criar ações e eventos e mudar os que criou ou pelos quais responde.               | Ver as Ações       |
-| **Mudar qualquer ação**                | Mudar e excluir ações de todos. Com o ano aprovado, também criar.                                        | Criar              |
-| **Mudar qualquer evento**              | Mudar e excluir eventos de todos. Com o ano aprovado, também criar.                                      | Criar              |
+| **Mudar qualquer ação**                | Mudar e excluir ações de todos. Com o ano aprovado, também criar e cancelar.                             | Criar              |
+| **Mudar qualquer evento**              | Mudar e excluir eventos de todos. Com o ano aprovado, também criar e cancelar.                           | Criar              |
 | **Revisar**                            | Conferir o que outros gravaram e aprovar, reabrir ou encerrar o ano.                                     | Ver as Ações       |
 | **Planejar o ano**                     | Cuidar do Plano de Grupo, do plano do ano, dos supersábados, do local dos sábados e da seção de serviço. | Ver as Ações       |
 | **Corrigir o Plano de Grupo aprovado** | Mudar indicadores, diagnóstico e metas depois da aprovação.                                              | Planejar o ano     |

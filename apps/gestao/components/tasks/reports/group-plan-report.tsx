@@ -117,6 +117,7 @@ function Action({ action }: { action: DocAction }) {
             {step}
           </Text>
         ))}
+        {action.state ? <Text style={[styles.body, styles.strong]}>{action.state}</Text> : null}
       </View>
     </Row>
   );

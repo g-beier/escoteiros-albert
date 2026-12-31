@@ -288,6 +288,11 @@ export const PLAN_STATUS_CHOICES: readonly Choice[] = [
   { value: "encerrado", label: "encerrado" },
 ];
 
+/** Ação fora do acompanhamento do ano (a que está nele fica com a célula vazia). */
+export const TASK_OUTCOME_CHOICES: readonly Choice[] = [
+  { value: "cancelada", label: "cancelada", aliases: ["cancelado"] },
+];
+
 export const CHECK_VALUE_CHOICES: readonly Choice[] = [
   { value: "ok", label: "OK", aliases: ["feita", "sim"] },
   { value: "nao", label: "NÃO", aliases: ["nao feita"] },
@@ -3904,7 +3909,7 @@ export const FILES: readonly FileSpec[] = [
         header: "origem",
         aliases: ["indicador", "indicadores"],
         type: text(200, 1),
-        help: "Códigos de indicador (`069-070`), `calendário` ou outro documento (`Doc01`), separados por `;`.",
+        help: "Códigos de indicador (`069-070`) ou outros nomes, com até 40 letras (`Calendário`), separados por `;`. Nos arquivos antigos, `outros` sai e o que vem depois de `Doc01` vai para a observação.",
         example: "calendário",
       },
       {
@@ -4006,6 +4011,30 @@ export const FILES: readonly FileSpec[] = [
         help: "Ação do mês: cor no Calendário (amarelo, verde, grena, vermelho, azul, lilas, areia, laranja ou cinza). Vazio = não muda; sem cor escolhida, vale a do primeiro responsável.",
         example: "",
       },
+      {
+        key: "outcome",
+        header: "situação",
+        aliases: ["situacao"],
+        type: list(TASK_OUTCOME_CHOICES),
+        help: "cancelada. Vazio = não muda. A de um evento segue o evento (acoes-eventos.csv).",
+        example: "",
+      },
+      {
+        key: "outcomeNote",
+        header: "observação da situação",
+        aliases: ["observacao da situacao", "motivo"],
+        type: text(300, 1),
+        help: "Por que foi cancelada.",
+        example: "",
+      },
+      {
+        key: "outcomeOn",
+        header: "situação em",
+        aliases: ["situacao em"],
+        type: { kind: "data" },
+        help: "Dia em que foi cancelada. Vazio = hoje.",
+        example: "",
+      },
     ],
     example: {
       header: [
@@ -4035,6 +4064,9 @@ export const FILES: readonly FileSpec[] = [
         "código",
         "data a definir",
         "cor",
+        "situação",
+        "observação da situação",
+        "situação em",
       ],
       rows: [
         [
@@ -4053,6 +4085,9 @@ export const FILES: readonly FileSpec[] = [
           "",
           "",
           "calendário",
+          "",
+          "",
+          "",
           "",
           "",
           "",
@@ -4092,6 +4127,9 @@ export const FILES: readonly FileSpec[] = [
           "",
           "",
           "",
+          "",
+          "",
+          "",
         ],
         [
           "",
@@ -4120,6 +4158,9 @@ export const FILES: readonly FileSpec[] = [
           "",
           "",
           "",
+          "",
+          "",
+          "",
         ],
         [
           "",
@@ -4144,6 +4185,9 @@ export const FILES: readonly FileSpec[] = [
           "",
           "",
           "no mês",
+          "",
+          "",
+          "",
           "",
           "",
           "",

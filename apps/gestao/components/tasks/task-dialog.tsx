@@ -10,6 +10,7 @@ import { Textarea } from "@geas/ui/components/textarea";
 import { saveTask } from "@/app/(acoes)/acoes/actions";
 import { ActionDialog } from "@/components/shell/action-dialog";
 import { KindChoice } from "@/components/tasks/kind-choice";
+import { OriginField, type OriginChoices } from "@/components/tasks/origin-field";
 import { StagesEditor } from "@/components/tasks/stages-editor";
 import { TaskTitleField } from "@/components/tasks/task-title-field";
 import {
@@ -25,7 +26,7 @@ import { addMonths, monthName, monthOf } from "@/lib/tasks/dates";
 import {
   eventDatesLabel,
   eventThemeLabel,
-  originsInput,
+  parseOrigins,
   scouterBranches,
   shortTitle,
   taskFill,
@@ -65,6 +66,8 @@ export type TaskFormContext = {
   today: string;
   /** Supersábado de cada mês do plano ("2027-02-01" → "2027-02-20"). */
   superSaturdays?: Record<string, string>;
+  /** O que o campo Origem oferece. */
+  origins: OriginChoices;
   /** Origem já preenchida no cadastro novo (o indicador do Plano de Grupo). */
   defaultOrigins?: string;
 } & ReturnType<typeof formAccess>;
@@ -339,20 +342,12 @@ export function TaskFields({
         </Field>
       )}
 
-      <Field
+      <OriginField
         id={id("origins")}
-        name="origins"
-        label="Origem"
-        hint="Indicador (059), calendário, documento (Doc01) ou outros."
+        choices={context.origins}
+        value={task ? task.origins : parseOrigins(context.defaultOrigins ?? "")}
         className="sm:col-span-2"
-      >
-        <Input
-          id={id("origins")}
-          name="origins"
-          defaultValue={task ? originsInput(task.origins) : context.defaultOrigins}
-          placeholder="Ex.: 059; calendário"
-        />
-      </Field>
+      />
 
       <div className="sm:col-span-2">
         <Button type="button" variant="ghost" size="sm" onClick={() => setMore((v) => !v)} aria-expanded={more}>

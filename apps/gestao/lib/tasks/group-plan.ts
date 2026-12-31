@@ -1,7 +1,7 @@
 // Plano de Grupo (Doc 02): indicadores do grupo, um plano por ano, diagnóstico e metas trienais. Regras puras; o banco repete as que
 // protegem os dados (`group_plan_*`).
 import type { Issue } from "@geas/ui/lib/live-validation";
-import type { PlanStatus } from "@/lib/tasks/model";
+import type { PlanStatus, TaskOrigin } from "@/lib/tasks/model";
 
 export const INDICATOR_AREAS = [
   "Valores",
@@ -232,6 +232,75 @@ export function actionMonth(
   if (date) return date.slice(0, 7);
   if (task.cadence !== "unica" || !task.months.length || task.months.length === 12) return null;
   return `${year}-${String(Math.min(...task.months)).padStart(2, "0")}`;
+}
+
+/** Um indicador na origem da ação: a pergunta e, se estiver no Plano de Grupo do ano, o diagnóstico e as metas. */
+export type TaskMotive = {
+  code: string;
+  merged: string[];
+  text: string;
+  /** Nulo = o indicador não está no Plano de Grupo do ano. */
+  plan:
+    (Pick<PlanIndicator, "answer" | "situation"> & { goals: Pick<PlanGoal, "id" | "statement" | "dueYear">[] }) | null;
+};
+
+/** Um código unido a outro (070 no 069) leva ao que o uniu; dois códigos do mesmo indicador aparecem uma vez. */
+export function taskMotives(
+  origins: readonly TaskOrigin[],
+  sources: {
+    catalog: readonly Pick<GroupIndicator, "code" | "merged" | "text">[];
+    indicators: readonly PlanIndicator[];
+    goals: readonly PlanGoal[];
+  },
+): TaskMotive[] {
+  const motives = new Map<string, TaskMotive>();
+  for (const origin of origins) {
+    if (origin.kind !== "indicador") continue;
+    const has = (item: { code: string; merged: readonly string[] }) =>
+      item.code === origin.code || item.merged.includes(origin.code);
+    const inPlan = sources.indicators.find(has);
+    const known = inPlan ?? sources.catalog.find(has) ?? { code: origin.code, merged: [], text: "" };
+    motives.set(known.code, {
+      code: known.code,
+      merged: [...known.merged],
+      text: known.text,
+      plan: inPlan
+        ? {
+            answer: inPlan.answer,
+            situation: inPlan.situation,
+            goals: sources.goals
+              .filter((goal) => goal.codes.includes(inPlan.code))
+              .map(({ id, statement, dueYear }) => ({ id, statement, dueYear })),
+          }
+        : null,
+    });
+  }
+  return [...motives.values()];
+}
+
+/** A pergunta de um indicador, para mostrar junto da ação. */
+export type Question = { label: string; text: string };
+
+/**
+ * As perguntas dos indicadores de uma ação, com o texto do plano do ano dela (ou o do cadastro). Devolve sempre o mesmo
+ * objeto para o mesmo indicador: a página o manda uma vez só, mesmo com muitas ações.
+ */
+export function questionResolver(catalog: readonly Pick<GroupIndicator, "code" | "merged" | "text" | "plans">[]) {
+  const byCode = new Map(catalog.flatMap((item) => [item.code, ...item.merged].map((code) => [code, item] as const)));
+  const made = new Map<string, Question>();
+  return (origins: readonly TaskOrigin[], year: number): Question[] => {
+    const found = new Set<Question>();
+    for (const origin of origins) {
+      const item = origin.kind === "indicador" ? byCode.get(origin.code) : undefined;
+      if (!item) continue;
+      const text = item.plans.find((plan) => plan.year === year)?.text ?? item.text;
+      const key = `${item.code}|${text}`;
+      const question = made.get(key) ?? { label: indicatorLabel(item.code, item.merged), text };
+      made.set(key, question);
+      found.add(question);
+    }
+    return [...found];
+  };
 }
 
 /**

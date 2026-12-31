@@ -7089,6 +7089,9 @@ begin
         update public.tasks set import_code = v_code where id = v_saved and import_code is distinct from v_code;
       end if;
       if r ? 'color' then perform public.task_color_set(v_saved, nullif(r->>'color', '')); end if;
+      if r ? 'outcome' then
+        perform public.task_outcome_set(v_saved, nullif(r->>'outcome', ''), r->>'outcome_note', nullif(r->>'outcome_on', '')::date);
+      end if;
       perform public.import_set_id('tasks', null);
       if v_task is null then created := created + 1; else updated := updated + 1; end if;
     exception when others then
@@ -12487,6 +12490,10 @@ begin
     raise exception 'so_quem_responde_pela_acao_ou_um_editor_das_acoes_marca_o';
   end if;
   perform public.task_year_check(t.plan_id);
+  if coalesce(current_setting('geas.importing', true), '') <> 'on' and (t.outcome is not null
+    or (t.kind = 'evento' and exists (select 1 from public.task_events where id = t.event_id and outcome = 'cancelado'))) then
+    raise exception 'a_acao_esta_cancelada';
+  end if;
   select year into plan_year from public.task_plans where id = t.plan_id;
   if p_value is not null and p_value not in ('ok', 'nao', 'na') then raise exception 'marca_invalida'; end if;
 
@@ -12877,7 +12884,9 @@ begin
   if e.id is null or not public.can_read_tasks(e.group_id) then raise exception 'evento_nao_encontrado_ou_sem_permissao'; end if;
   -- quem revisa também: desfazer uma alteração devolve a situação anterior
   if not (public.has_permission(e.group_id, 'acoes:marcar-todas') or public.has_permission(e.group_id, 'acoes:revisar-acoes')
-    or (public.has_permission(e.group_id, 'acoes:marcar-minhas') and public.task_event_is_mine(e.id))) then
+    or (public.has_permission(e.group_id, 'acoes:marcar-minhas') and public.task_event_is_mine(e.id))
+    -- cancelar (e desfazer) faz parte de mudar o evento; dizer que aconteceu, não
+    or (p_outcome is distinct from 'realizado' and public.has_permission(e.group_id, 'acoes:editar-eventos'))) then
     raise exception 'so_quem_responde_pelo_evento_ou_um_editor_das_acoes_confirma';
   end if;
   perform public.task_year_check(e.plan_id);
@@ -13040,6 +13049,9 @@ CREATE TABLE public.tasks (
     reviewed_at timestamp with time zone,
     import_code text,
     event_date_label text CONSTRAINT tasks_event_date_label CHECK (char_length(event_date_label) <= 40),
+    outcome text CONSTRAINT tasks_outcome CHECK ((outcome = 'cancelada'::text)),
+    outcome_note text CONSTRAINT tasks_outcome_note CHECK ((char_length(outcome_note) <= 300)),
+    outcome_on date,
     color text CONSTRAINT tasks_color CHECK ((color = ANY (ARRAY['azul'::text, 'lilas'::text, 'areia'::text, 'laranja'::text, 'amarelo'::text, 'verde'::text, 'grena'::text, 'vermelho'::text, 'cinza'::text]))),
     CONSTRAINT tasks_date_text CHECK ((char_length(date_text) <= 120)),
     CONSTRAINT tasks_dates CHECK (((due_on IS NULL) OR (starts_on IS NULL) OR (due_on >= starts_on))),
@@ -13047,6 +13059,7 @@ CREATE TABLE public.tasks (
     CONSTRAINT tasks_event_kind CHECK (((kind <> 'evento'::public.task_kind) OR (event_id IS NOT NULL) OR (due_on IS NOT NULL))),
     CONSTRAINT tasks_import_code CHECK (((char_length(import_code) >= 1) AND (char_length(import_code) <= 40))),
     CONSTRAINT tasks_mensal_start CHECK (((cadence <> 'mensal'::public.task_cadence) OR (starts_on IS NOT NULL))),
+    CONSTRAINT tasks_outcome_shape CHECK (((outcome IS NULL) = (outcome_on IS NULL)) AND ((outcome IS NOT NULL) OR (outcome_note IS NULL))),
     CONSTRAINT tasks_months CHECK ((months <@ ARRAY[(1)::smallint, (2)::smallint, (3)::smallint, (4)::smallint, (5)::smallint, (6)::smallint, (7)::smallint, (8)::smallint, (9)::smallint, (10)::smallint, (11)::smallint, (12)::smallint])),
     CONSTRAINT tasks_notes CHECK ((char_length(notes) <= 2000)),
     CONSTRAINT tasks_pending_fields CHECK ((pending_fields <@ ARRAY['data'::text, 'responsavel'::text])),
@@ -13593,14 +13606,18 @@ begin
       if not exists (select 1 from public.group_indicators where group_id = p_group_id and code = item->>'code') then
         raise exception '%', public.err('indicador_nao_existe_no_catalogo', jsonb_build_array(item->>'code'));
       end if;
-      insert into public.task_origins(task_id, group_id, kind, indicator_code, position)
-      values (saved, p_group_id, 'indicador', item->>'code', pos);
-    elsif item->>'kind' = 'calendario' then
-      insert into public.task_origins(task_id, group_id, kind, position) values (saved, p_group_id, 'calendario', pos);
-    elsif item->>'kind' = 'documento' then
-      if public.tasks_clean(item->>'label') is null then raise exception 'informe_o_documento_de_origem'; end if;
-      insert into public.task_origins(task_id, group_id, kind, label, position)
-      values (saved, p_group_id, 'documento', left(public.tasks_clean(item->>'label'), 40), pos);
+      -- códigos unidos (128 no 127) são um indicador só: grava o principal, uma vez
+      insert into public.task_origins(task_id, group_id, indicator_code, position)
+      select saved, p_group_id, coalesce(i.merged_into, i.code), pos from public.group_indicators i
+      where i.group_id = p_group_id and i.code = item->>'code' and not exists (select 1 from public.task_origins o
+        where o.task_id = saved and o.indicator_code = coalesce(i.merged_into, i.code));
+      continue when not found;
+    elsif item->>'kind' = 'outra' then
+      if public.tasks_clean(item->>'name') is null then raise exception 'informe_o_nome_da_origem'; end if;
+      -- o mesmo nome fica escrito de um jeito só no grupo: vale a grafia que já está em uso
+      insert into public.task_origins(task_id, group_id, label, position)
+      values (saved, p_group_id, coalesce((select o.label from public.task_origins o where o.group_id = p_group_id
+        and lower(o.label) = lower(public.tasks_clean(item->>'name')) order by o.label limit 1), public.tasks_clean(item->>'name')), pos);
     else
       raise exception 'origem_invalida';
     end if;
@@ -13680,7 +13697,7 @@ CREATE FUNCTION public.task_snapshot(p_task_id uuid) RETURNS jsonb
       'responsibles', (select coalesce(jsonb_agg(jsonb_build_object('associate_id', r.associate_id, 'area_id', r.area_id,
         'service', r.service) order by r.position), '[]')
         from public.task_responsibles r where r.task_id = t.id),
-      'origins', (select coalesce(jsonb_agg(jsonb_build_object('kind', o.kind, 'code', o.indicator_code, 'label', o.label) order by o.position), '[]')
+      'origins', (select coalesce(jsonb_agg(jsonb_build_object('code', o.indicator_code, 'name', o.label) order by o.position), '[]')
         from public.task_origins o where o.task_id = t.id),
       'sections', (select coalesce(jsonb_agg(s.section_id), '[]') from public.task_sections s where s.task_id = t.id),
       'people', (select coalesce(jsonb_agg(p.associate_id order by p.position), '[]') from public.task_people p where p.task_id = t.id),
@@ -16594,12 +16611,11 @@ CREATE TABLE public.task_origins (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     task_id uuid NOT NULL,
     group_id uuid NOT NULL,
-    kind text NOT NULL,
     indicator_code text,
     label text,
     "position" smallint DEFAULT 0 NOT NULL,
-    CONSTRAINT task_origins_kind CHECK ((kind = ANY (ARRAY['indicador'::text, 'calendario'::text, 'documento'::text]))),
-    CONSTRAINT task_origins_shape CHECK ((((kind = 'indicador'::text) AND (indicator_code IS NOT NULL) AND (label IS NULL)) OR ((kind = 'calendario'::text) AND (indicator_code IS NULL) AND (label IS NULL)) OR ((kind = 'documento'::text) AND (indicator_code IS NULL) AND ((char_length(label) >= 1) AND (char_length(label) <= 40)))))
+    CONSTRAINT task_origins_label CHECK (((char_length(label) >= 1) AND (char_length(label) <= 40))),
+    CONSTRAINT task_origins_one CHECK ((num_nonnulls(indicator_code, label) = 1))
 );
 
 
@@ -16675,81 +16691,6 @@ CREATE TABLE public.task_stages (
     CONSTRAINT task_stages_months CHECK (((EXTRACT(day FROM starts_on) = (1)::numeric) AND (EXTRACT(day FROM ends_on) = (1)::numeric))),
     CONSTRAINT task_stages_order CHECK ((ends_on >= starts_on))
 );
-
-
---
--- Name: task_rows; Type: VIEW; Schema: public; Owner: -
---
-
-CREATE VIEW public.task_rows WITH (security_invoker='true') AS
- SELECT t.id,
-    t.group_id,
-    t.plan_id,
-    p.year AS plan_year,
-    t.kind,
-    t.cadence,
-    t.title,
-    t.short,
-    t.event_id,
-    e.title AS event_title,
-    e.short AS event_short,
-    e.starts_on AS event_starts_on,
-    e.ends_on AS event_ends_on,
-    e.registration_until AS event_registration_until,
-    e.organizer_id AS event_organizer_id,
-    t.starts_on,
-    t.due_on,
-    t.date_text,
-    t.months,
-    t.remind_days,
-    t.notes,
-    t."position",
-    t.created_by,
-    t.created_at,
-    t.updated_at,
-    COALESCE(rs.responsibles, '[]'::jsonb) AS responsibles,
-    t.unit,
-    t.group_line,
-    t.due_kind,
-    COALESCE(( SELECT jsonb_agg(jsonb_build_object('id', s.id, 'label', s.label, 'starts_on', s.starts_on, 'ends_on', s.ends_on) ORDER BY s."position") AS jsonb_agg
-           FROM public.task_stages s
-          WHERE (s.task_id = t.id)), '[]'::jsonb) AS stages,
-    COALESCE(pe.people, '[]'::jsonb) AS people,
-    COALESCE(( SELECT jsonb_agg(jsonb_build_object('kind', o.kind, 'code', o.indicator_code, 'label', o.label) ORDER BY o."position") AS jsonb_agg
-           FROM public.task_origins o
-          WHERE (o.task_id = t.id)), '[]'::jsonb) AS origins,
-    COALESCE(( SELECT array_agg(s.section_id) AS array_agg
-           FROM public.task_sections s
-          WHERE (s.task_id = t.id)), '{}'::uuid[]) AS section_ids,
-    COALESCE(( SELECT true AS bool
-           FROM public.task_responsibles mr
-          WHERE ((mr.task_id = t.id) AND ((mr.associate_id = me.associate_id) OR (mr.area_id = ANY (me.areas)) OR (mr.service AND (EXISTS ( SELECT 1
-                   FROM (public.task_plan_months pm
-                     JOIN public.task_areas ar ON ((ar.section_id = pm.service_section_id)))
-                  WHERE ((pm.plan_id = t.plan_id) AND (ar.id = ANY (me.areas))))))))
-         LIMIT 1), false) AS mine,
-    public.inventory_search_normalize(concat_ws(' '::text, t.title, t.short, e.title, e.short, e.theme, t.notes, ( SELECT string_agg(concat_ws(' '::text, (x.value ->> 'label'::text), (x.value ->> 'name'::text)), ' '::text) AS string_agg
-           FROM jsonb_array_elements(rs.responsibles) x(value)))) AS search_text,
-    t.pending_fields,
-    COALESCE(e.pending_fields, '{}'::text[]) AS event_pending_fields,
-    COALESCE(( SELECT jsonb_agg(jsonb_build_object('starts_on', a.starts_on, 'ends_on', a.ends_on) ORDER BY a.starts_on) AS jsonb_agg
-           FROM public.task_event_alternatives a
-          WHERE (a.event_id = e.id)), '[]'::jsonb) AS event_alternatives,
-    COALESCE(( SELECT jsonb_agg(jsonb_build_object('mode', p_1.mode, 'starts_on', p_1.starts_on, 'ends_on', p_1.ends_on, 'location', p_1.location) ORDER BY p_1.starts_on, p_1."position") AS jsonb_agg
-           FROM public.task_event_parts p_1
-          WHERE (p_1.event_id = e.id)), '[]'::jsonb) AS event_parts,
-    t.review_status,
-    e.theme AS event_theme,
-    t.event_date_label,
-    e.color AS event_color,
-    t.color,
-    p.status AS plan_status
-   FROM (((((public.tasks t
-     JOIN public.task_plans p ON ((p.id = t.plan_id)))
-     LEFT JOIN public.task_events e ON ((e.id = t.event_id)))
-     LEFT JOIN public.tasks_me() me(group_id, associate_id, areas) ON ((me.group_id = t.group_id)))
-     LEFT JOIN public.task_responsibles_rows() rs(task_id, responsibles) ON ((rs.task_id = t.id)))
-     LEFT JOIN public.task_people_rows() pe(task_id, people) ON ((pe.task_id = t.id)));
 
 
 --
@@ -25977,13 +25918,6 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.task_stages TO authenticated;
 
 
 --
--- Name: TABLE task_rows; Type: ACL; Schema: public; Owner: -
---
-
-GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.task_rows TO authenticated;
-
-
---
 -- Name: TABLE task_space_bookings; Type: ACL; Schema: public; Owner: -
 --
 
@@ -29219,6 +29153,84 @@ CREATE TABLE public.group_indicators (
     CONSTRAINT group_indicators_edition CHECK (char_length(edition) BETWEEN 1 AND 10)
 );
 
+-- As ações para leitura; aqui porque as origens dizem os códigos unidos a cada indicador
+CREATE VIEW public.task_rows WITH (security_invoker='true') AS
+ SELECT t.id,
+    t.group_id,
+    t.plan_id,
+    p.year AS plan_year,
+    t.kind,
+    t.cadence,
+    t.title,
+    t.short,
+    t.event_id,
+    e.title AS event_title,
+    e.short AS event_short,
+    e.starts_on AS event_starts_on,
+    e.ends_on AS event_ends_on,
+    e.registration_until AS event_registration_until,
+    e.organizer_id AS event_organizer_id,
+    t.starts_on,
+    t.due_on,
+    t.date_text,
+    t.months,
+    t.remind_days,
+    t.notes,
+    t."position",
+    t.created_by,
+    t.created_at,
+    t.updated_at,
+    COALESCE(rs.responsibles, '[]'::jsonb) AS responsibles,
+    t.unit,
+    t.group_line,
+    t.due_kind,
+    COALESCE(( SELECT jsonb_agg(jsonb_build_object('id', s.id, 'label', s.label, 'starts_on', s.starts_on, 'ends_on', s.ends_on) ORDER BY s."position") AS jsonb_agg
+           FROM public.task_stages s
+          WHERE (s.task_id = t.id)), '[]'::jsonb) AS stages,
+    COALESCE(pe.people, '[]'::jsonb) AS people,
+    COALESCE(( SELECT jsonb_agg(jsonb_build_object('code', o.indicator_code, 'name', o.label, 'merged', ( SELECT array_agg(m.code ORDER BY m.code) AS array_agg
+                   FROM public.group_indicators m
+                  WHERE ((m.group_id = o.group_id) AND (m.merged_into = o.indicator_code)))) ORDER BY o."position") AS jsonb_agg
+           FROM public.task_origins o
+          WHERE (o.task_id = t.id)), '[]'::jsonb) AS origins,
+    COALESCE(( SELECT array_agg(s.section_id) AS array_agg
+           FROM public.task_sections s
+          WHERE (s.task_id = t.id)), '{}'::uuid[]) AS section_ids,
+    COALESCE(( SELECT true AS bool
+           FROM public.task_responsibles mr
+          WHERE ((mr.task_id = t.id) AND ((mr.associate_id = me.associate_id) OR (mr.area_id = ANY (me.areas)) OR (mr.service AND (EXISTS ( SELECT 1
+                   FROM (public.task_plan_months pm
+                     JOIN public.task_areas ar ON ((ar.section_id = pm.service_section_id)))
+                  WHERE ((pm.plan_id = t.plan_id) AND (ar.id = ANY (me.areas))))))))
+         LIMIT 1), false) AS mine,
+    public.inventory_search_normalize(concat_ws(' '::text, t.title, t.short, e.title, e.short, e.theme, t.notes, ( SELECT string_agg(concat_ws(' '::text, (x.value ->> 'label'::text), (x.value ->> 'name'::text)), ' '::text) AS string_agg
+           FROM jsonb_array_elements(rs.responsibles) x(value)))) AS search_text,
+    t.pending_fields,
+    COALESCE(e.pending_fields, '{}'::text[]) AS event_pending_fields,
+    COALESCE(( SELECT jsonb_agg(jsonb_build_object('starts_on', a.starts_on, 'ends_on', a.ends_on) ORDER BY a.starts_on) AS jsonb_agg
+           FROM public.task_event_alternatives a
+          WHERE (a.event_id = e.id)), '[]'::jsonb) AS event_alternatives,
+    COALESCE(( SELECT jsonb_agg(jsonb_build_object('mode', p_1.mode, 'starts_on', p_1.starts_on, 'ends_on', p_1.ends_on, 'location', p_1.location) ORDER BY p_1.starts_on, p_1."position") AS jsonb_agg
+           FROM public.task_event_parts p_1
+          WHERE (p_1.event_id = e.id)), '[]'::jsonb) AS event_parts,
+    t.review_status,
+    e.theme AS event_theme,
+    t.event_date_label,
+    e.color AS event_color,
+    t.color,
+    p.status AS plan_status,
+    t.outcome,
+    t.outcome_note,
+    t.outcome_on,
+    e.outcome AS event_outcome
+   FROM (((((public.tasks t
+     JOIN public.task_plans p ON ((p.id = t.plan_id)))
+     LEFT JOIN public.task_events e ON ((e.id = t.event_id)))
+     LEFT JOIN public.tasks_me() me(group_id, associate_id, areas) ON ((me.group_id = t.group_id)))
+     LEFT JOIN public.task_responsibles_rows() rs(task_id, responsibles) ON ((rs.task_id = t.id)))
+     LEFT JOIN public.task_people_rows() pe(task_id, people) ON ((pe.task_id = t.id)));
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.task_rows TO authenticated;
+
 CREATE TABLE public.group_plan_indicators (
     plan_id uuid NOT NULL,
     group_id uuid NOT NULL,
@@ -29497,7 +29509,10 @@ begin
       'responsibles', coalesce((select jsonb_agg(jsonb_build_object('areaId', r.area_id, 'associateId', r.associate_id, 'service', r.service)
         order by r.position, r.id) from public.task_responsibles r where r.task_id = t.id), '[]'),
       'codes', (select jsonb_agg(distinct coalesce(i.merged_into, i.code)) from public.task_origins o
-        join public.group_indicators i on i.group_id = o.group_id and i.code = o.indicator_code where o.task_id = t.id))
+        join public.group_indicators i on i.group_id = o.group_id and i.code = o.indicator_code where o.task_id = t.id),
+      'origins', coalesce((select jsonb_agg(o.label order by o.position, o.id)
+        from public.task_origins o where o.task_id = t.id and o.label is not null), '[]'),
+      'outcome', t.outcome, 'outcomeNote', t.outcome_note)
       order by lower(t.title), t.id)
       from public.tasks t left join public.task_events e on e.id = t.event_id where t.plan_id = p.id), '[]'),
     'events', coalesce((select jsonb_agg(jsonb_build_object('id', e.id, 'title', e.title, 'startsOn', e.starts_on, 'endsOn', e.ends_on,
@@ -30012,3 +30027,41 @@ where permissions @> '{acoes:planejar,acoes:revisar-acoes}' and not permissions 
 
 ALTER TABLE ONLY public.task_origins
     ADD CONSTRAINT task_origins_indicator_fkey FOREIGN KEY (group_id, indicator_code) REFERENCES public.group_indicators(group_id, code);
+
+-- Cancelar uma ação ---------------------------------------------------------------------------------------------------
+
+-- Cancela a ação ou desfaz (nulo). As marcas ficam. A ação de um evento segue o evento.
+-- Em rascunho a ação se edita ou exclui; só a importação restaura ali o que já veio assim.
+CREATE FUNCTION public.task_outcome_set(p_task_id uuid, p_outcome text, p_note text DEFAULT NULL::text, p_on date DEFAULT NULL::date) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  t public.tasks;
+  importing boolean := coalesce(current_setting('geas.importing', true), '') = 'on';
+  clean text := app_private.clean_multiline_text(p_note);
+begin
+  t := public.task_for_edit(p_task_id);
+  if p_outcome is not null and p_outcome <> 'cancelada' then raise exception 'situacao_invalida'; end if;
+  if p_outcome is not null then
+    if t.kind = 'evento' and t.event_id is not null then raise exception 'a_acao_do_evento_segue_o_evento'; end if;
+    if not importing and (select status from public.task_plans where id = t.plan_id) = 'rascunho' then
+      raise exception 'em_rascunho_mude_ou_exclua_a_acao';
+    end if;
+    if char_length(clean) > 300 then raise exception 'observacao_com_ate_300_caracteres'; end if;
+  else
+    clean := null;
+  end if;
+  if t.outcome is not distinct from p_outcome and t.outcome_note is not distinct from clean
+    and (not importing or p_on is null or t.outcome_on = p_on) then return; end if;
+  update public.tasks set outcome = p_outcome, outcome_note = clean, updated_at = now(),
+    outcome_on = case when p_outcome is null then null when importing and p_on is not null then p_on
+      when t.outcome = p_outcome then t.outcome_on else public.tasks_today() end
+  where id = t.id;
+  perform public.tasks_audit(t.group_id, 'task.outcome', 'task', t.id, jsonb_build_object(
+    'before', jsonb_build_object('outcome', t.outcome, 'outcome_note', t.outcome_note),
+    'after', jsonb_build_object('outcome', p_outcome, 'outcome_note', clean)));
+end;
+$$;
+REVOKE ALL ON FUNCTION public.task_outcome_set(p_task_id uuid, p_outcome text, p_note text, p_on date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.task_outcome_set(p_task_id uuid, p_outcome text, p_note text, p_on date) TO authenticated;

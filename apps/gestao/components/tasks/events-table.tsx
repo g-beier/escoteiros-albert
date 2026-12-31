@@ -4,19 +4,19 @@ import { Fragment, useEffect, useState } from "react";
 import { IconExternalLink } from "@tabler/icons-react";
 import { EmptyState } from "@geas/ui/components/empty-state";
 import { Badge } from "@geas/ui/components/badge";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@geas/ui/components/dialog";
-import { Link } from "@geas/ui/components/link";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
 import { cn } from "@geas/ui/lib/utils";
 import { DeleteEventDialog, type EventDeletionAction } from "@/components/tasks/delete-event-dialog";
 import { RowActionsButton, RowContextMenu, type RowActionGroups } from "@/components/shell/row-actions";
 import { NewDialog } from "@/components/tasks/new-task-button";
 import { useDeleteTask } from "@/components/tasks/task-card";
+import { useEventCancel } from "@/components/tasks/task-moves";
 import { EventDialog } from "@/components/tasks/event-dialog";
+import { useOpenTracking } from "@/components/tasks/tracking-dialog";
 import { useFocusedEvent } from "@/components/tasks/focused-event";
 import type { TaskFormContext } from "@/components/tasks/task-dialog";
 import { daysBetween, shortRange } from "@/lib/tasks/dates";
-import { eventDatesLabel, eventThemeLabel, responsiblesLabel } from "@/lib/tasks/labels";
+import { eventDatesLabel, responsiblesLabel } from "@/lib/tasks/labels";
 import {
   PART_MODE_LABELS,
   PART_MODE_SHORT,
@@ -31,6 +31,7 @@ import {
 export type EventLine = EventRow & {
   canEdit: boolean;
   canDeleteTracking: boolean;
+  canCancel: boolean;
   past: boolean;
   task: TaskRow | null;
   linkedActions: EventDeletionAction[];
@@ -53,9 +54,10 @@ export function EventsTable({
   filtered: boolean;
 }) {
   const [editing, setEditing] = useState<{ event: EventLine; follow: boolean } | null>(null);
-  const [viewingId, setViewingId] = useState<string | null>(null);
+  const openTracking = useOpenTracking();
   const [creating, setCreating] = useState<string | null>(null);
   const { onDelete: removeTracking, removing } = useDeleteTask();
+  const cancelling = useEventCancel();
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const { focusedId, clearFocus } = useFocusedEvent();
   useEffect(() => {
@@ -73,8 +75,6 @@ export function EventsTable({
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [focusedId, clearFocus]);
   const { plan, today } = context;
-  const viewing = events.find((event) => event.id === viewingId);
-
   const deleting = events.find((event) => event.id === deletingId);
 
   return (
@@ -141,7 +141,10 @@ export function EventsTable({
                 const responsiblePending = Boolean(e.task?.pendingFields.includes("responsavel"));
                 const groups: RowActionGroups = [
                   [
-                    { label: "Ver ações", onSelect: () => setViewingId(e.id) },
+                    (e.task || e.linkedActions.length > 0) && {
+                      label: "Ver ações",
+                      onSelect: () => openTracking({ eventId: e.id }),
+                    },
                     context.creates.some((kind) => kind !== "evento") && {
                       label: "Criar ação vinculada…",
                       onSelect: () => setCreating(e.id),
@@ -152,6 +155,18 @@ export function EventsTable({
                         onSelect: () => setEditing({ event: e, follow: true }),
                       },
                     e.canEdit && { label: "Editar evento…", onSelect: () => setEditing({ event: e, follow: false }) },
+                    e.canCancel &&
+                      !e.outcome && {
+                        label: "Cancelar evento…",
+                        disabled: cancelling.pending,
+                        onSelect: () => cancelling.cancel(e.id, e.title),
+                      },
+                    e.canCancel &&
+                      e.outcome === "cancelado" && {
+                        label: "Desfazer o cancelamento",
+                        disabled: cancelling.pending,
+                        onSelect: () => cancelling.restore(e.id),
+                      },
                   ],
                   [
                     e.canDeleteTracking &&
@@ -321,45 +336,6 @@ export function EventsTable({
           }
           onClose={() => setDeletingId(null)}
         />
-      )}
-      {viewing && (
-        <Dialog open onOpenChange={(open) => !open && setViewingId(null)} confirmDiscard={false}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Ações de {viewing.title}</DialogTitle>
-              <DialogDescription>
-                {[eventThemeLabel(viewing.theme, viewing.pendingFields), eventDatesLabel(viewing, plan.year)]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </DialogDescription>
-            </DialogHeader>
-            {viewing.task && (
-              <section className="grid gap-1.5">
-                <h3 className="m-0 text-sm font-semibold">Acompanhamento</h3>
-                <Link href={`/acoes/${viewing.task.id}`} className="w-fit text-primary hover:underline">
-                  {viewing.external ? "Acompanhar inscrições" : "Acompanhar preparação"}
-                </Link>
-              </section>
-            )}
-            {viewing.linkedActions.length > 0 && (
-              <section className="grid gap-1.5">
-                <h3 className="m-0 text-sm font-semibold">Ações vinculadas</h3>
-                <ul className="m-0 grid list-none gap-1.5 p-0">
-                  {viewing.linkedActions.map((task) => (
-                    <li key={task.id}>
-                      <Link href={`/acoes/${task.id}`} className="text-primary hover:underline">
-                        {task.title}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-            {!viewing.task && !viewing.linkedActions.length && (
-              <p className="m-0 text-muted-foreground">Este evento ainda não tem ações vinculadas.</p>
-            )}
-          </DialogContent>
-        </Dialog>
       )}
       {creating && (
         <NewDialog

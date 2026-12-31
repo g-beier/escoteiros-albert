@@ -17,7 +17,7 @@ select lives_ok(format($$select public.import_batch(%L, %L::jsonb)$$, :'gid_a', 
     'line', 2, 'year', 2027, 'kind', 'evento', 'cadence', 'mensal', 'title', 'Inscrições no Encontro',
     'event_title', 'Encontro Distrital', 'event_starts_on', '2027-04-10', 'starts_on', '2027-01-01',
     'months', '[]'::jsonb, 'section_ids', '[]'::jsonb, 'responsibles', jsonb_build_array(jsonb_build_object('area_id', :'dme')),
-    'origins', '[{"kind":"calendario"}]'::jsonb))))), 'importa evento e ação no mesmo envio');
+    'origins', '[{"kind": "outra", "name": "Calendário"}]'::jsonb))))), 'importa evento e ação no mesmo envio');
 select is((select count(*)::int from public.task_organizers where group_id = :'gid_a' and name = 'Distrito'), 1, 'órgão já existia (seed)');
 select is((select count(*)::int from public.task_events where group_id = :'gid_a' and title = 'Encontro Distrital'), 1, 'evento criado');
 select is((select e.title from public.tasks t join public.task_events e on e.id = t.event_id where t.title = 'Inscrições no Encontro'),

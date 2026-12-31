@@ -1094,7 +1094,7 @@ id;ano;órgão;evento;nome curto;início;fim;horário;local;tema;seções;supers
 | `data como na planilha` (ou `data do evento em texto`) |  | texto (até 40) | Só na ação de um evento: texto mostrado no lugar da data do evento (`Primeira semana de janeiro`). Vazio = mantém. |  |
 | `meses` | se contínua | texto (até 60) | Meses acompanhados: `3;4;5` ou `mar;abr;mai`. Contínua: os meses da obrigação. Sem data fixa feita uma vez: os meses em que deve ser feita (vazio = todos); se passar um deles sem ser feita, segue nos meses seguintes e fica atrasada depois do último. |  |
 | `seções` (ou `secoes`) | se sem data fixa | texto (até 300) | Seções acompanhadas, separadas por `;`; `todas` = as seções ativas de jovens. |  |
-| `origem` (ou `indicador`, `indicadores`) |  | texto (até 200) | Códigos de indicador (`069-070`), `calendário` ou outro documento (`Doc01`), separados por `;`. | calendário |
+| `origem` (ou `indicador`, `indicadores`) |  | texto (até 200) | Códigos de indicador (`069-070`) ou outros nomes, com até 40 letras (`Calendário`), separados por `;`. Nos arquivos antigos, `outros` sai e o que vem depois de `Doc01` vai para a observação. | calendário |
 | `avisar` (ou `avisar dias`) |  | inteiro 0–120 | Dias antes da data para o aviso no Início. Vazio = padrão do tipo. |  |
 | `observação` (ou `observacao`, `obs`) |  | texto (até 2000) | Texto livre. |  |
 | `por` (ou `unidade`, `linhas`) |  | `grupo`, `seção`, `pessoa` | Linhas da grade: grupo (uma), seção (uma por seção de `seções`) ou pessoa (uma por pessoa de `pessoas`). Vazio = o padrão do tipo. |  |
@@ -1106,15 +1106,18 @@ id;ano;órgão;evento;nome curto;início;fim;horário;local;tema;seções;supers
 | `código` (ou `codigo`, `cod`) |  | texto (até 40) | Código fixo da linha na planilha de origem (coluna Código do CADASTRO do Doc 04). Reimportar acha a ação pelo código mesmo com o nome mudado. |  |
 | `data a definir` |  | sim/não | A data da ação ainda está a definir (fica em vermelho). |  |
 | `cor` |  | `amarelo`, `verde`, `grena`, `vermelho`, `azul`, `lilas`, `areia`, `laranja`, `cinza` | Ação do mês: cor no Calendário (amarelo, verde, grena, vermelho, azul, lilas, areia, laranja ou cinza). Vazio = não muda; sem cor escolhida, vale a do primeiro responsável. |  |
+| `situação` (ou `situacao`) |  | `cancelada` | cancelada. Vazio = não muda. A de um evento segue o evento (acoes-eventos.csv). |  |
+| `observação da situação` (ou `observacao da situacao`, `motivo`) |  | texto (até 300) | Por que foi cancelada. |  |
+| `situação em` (ou `situacao em`) |  | data dd/mm/aaaa | Dia em que foi cancelada. Vazio = hoje. |  |
 
 Exemplo:
 
 ```csv
-id;ano;tipo;ação;nome curto;evento;responsáveis;acompanhamento;início;data;data em texto;data como na planilha;meses;seções;origem;avisar;observação;por;linha do grupo;etapas;pessoas;prazo;data do evento;código;data a definir;cor
-;2027;evento;Acampamento Geral de Grupo;;AGG;"Presidente; DME; Chefias";;01/02/2027;;;;;;calendário;;;;;;;;;;;
-;2027;contínua;Organização digital dos comprovantes;;;DF;;;;Sempre;;"1;2;3;4;5;6;7;8;9;10;11;12";;118-120;;;;;;;;;;;
-;2027;sem data fixa;Avaliação da Pastelada;;;Diretoria;;;10/05/2027;Até 10.5;;;;124;;;;;;;até;;;;
-;2027;ação do mês;Revisão do plano;;;Diretoria;;;01/09/2027;;;;;;;;;;;;no mês;;;;
+id;ano;tipo;ação;nome curto;evento;responsáveis;acompanhamento;início;data;data em texto;data como na planilha;meses;seções;origem;avisar;observação;por;linha do grupo;etapas;pessoas;prazo;data do evento;código;data a definir;cor;situação;observação da situação;situação em
+;2027;evento;Acampamento Geral de Grupo;;AGG;"Presidente; DME; Chefias";;01/02/2027;;;;;;calendário;;;;;;;;;;;;;;
+;2027;contínua;Organização digital dos comprovantes;;;DF;;;;Sempre;;"1;2;3;4;5;6;7;8;9;10;11;12";;118-120;;;;;;;;;;;;;;
+;2027;sem data fixa;Avaliação da Pastelada;;;Diretoria;;;10/05/2027;Até 10.5;;;;124;;;;;;;até;;;;;;;
+;2027;ação do mês;Revisão do plano;;;Diretoria;;;01/09/2027;;;;;;;;;;;;no mês;;;;;;;
 ```
 
 ### `acoes-acompanhamento.csv`: Ações: acompanhamento (as marcas da grade de cada ação)
