@@ -106,6 +106,8 @@ const TRANSITION_BADGE = { urgent: "destructive", soon: "caution", later: "info"
 const HOME_ROWS = 5;
 /** Altura do botão "Mostrar todos". */
 const MORE_BUTTON = 36;
+/** Vão entre os cartões (`gap-5`). */
+const GAP = 20;
 type HomeCardKey = "expiries" | "inventory" | "enrollments" | "stars" | "dates" | "links";
 /** Estrela vencida há mais que isso é atraso antigo: no Início vira contagem quando a lista não cabe. */
 const STAR_LATE_DAYS = 30;
@@ -204,6 +206,9 @@ export default async function Home({
   const inAccounts = accounts.reduce((sum, a) => sum + (a.balanceCents ?? 0), 0);
   // Nada no ano e nenhum saldo: em vez de quatro R$ 0,00, o primeiro passo.
   const financeEmpty = accounts.length === 0 || (income === 0 && expense === 0 && inAccounts === 0);
+  // Ano sem movimento (começo de janeiro): o gráfico seria só um eixo vazio; no lugar dele, o saldo de cada conta.
+  const yearWithoutEntries = months.every((m) => m.income === 0 && m.expense === 0);
+  const accountsWithBalance = accounts.filter((account) => account.balanceCents);
 
   const plural = (count: number, one: string, many: string) => `${count === 1 ? one : many}`;
   const hasPersonalControl = associates.controlDirectorates.length > 0;
@@ -254,11 +259,16 @@ export default async function Home({
             className="shrink-0"
             title={transition.text}
           >
-            {transition.level === "critico"
-              ? "passagem atrasada"
-              : transition.level === "iniciada"
-                ? "em transição"
-                : `passar até ${dateBR(transition.dueOn)}`}
+            {transition.level === "critico" ? (
+              "passagem atrasada"
+            ) : transition.level === "iniciada" ? (
+              "em transição"
+            ) : (
+              <span>
+                {/* nas colunas mais estreitas, o lugar é do nome e da idade */}
+                <span className="xl:max-[1400px]:sr-only">passar </span>até {dateBR(transition.dueOn)}
+              </span>
+            )}
           </Badge>
         </PersonLink>
       </HomeAssociateAlertRow>
@@ -685,17 +695,16 @@ export default async function Home({
   const groupHeights = alertGroups.map((group) =>
     group.alerts.reduce((sum, alert) => sum + (alert.detail ? 66 : 48), 42),
   );
-  const mainHeight =
-    43 +
-    Math.max(24, ...groupHeights, groupHeights.reduce((sum, height) => sum + height, 0) / 3) +
-    (showTransitions || showPresence
-      ? 20 +
-        Math.max(
-          showTransitions ? listHeight(transitionRows.length) : 0,
-          showPresence ? 78 + attendance.presence.length * 67 : 0,
-        )
-      : 0) +
-    (finance ? 20 + (financeEmpty ? 178 : 330) : 0);
+  const alertsHeight = 43 + Math.max(24, ...groupHeights, groupHeights.reduce((sum, height) => sum + height, 0) / 3);
+  const transitionsHeight = showTransitions ? 20 + listHeight(transitionRows.length) : 0;
+  const presenceHeight = showPresence ? 20 + 78 + attendance.presence.length * 67 : 0;
+  // Só uma das duas: em tela larga ela fica com uma coluna, e o Financeiro, com a outra; cada coluna segue por si.
+  const split = showTransitions !== showPresence;
+  const financeBody = yearWithoutEntries ? accountsWithBalance.length * 33 : 208;
+  const financeHeight = !finance ? 0 : 20 + (financeEmpty ? 178 : split ? 209 + financeBody : 330);
+  const mainHeights = split
+    ? [alertsHeight + transitionsHeight + presenceHeight, alertsHeight + financeHeight]
+    : Array<number>(2).fill(alertsHeight + Math.max(transitionsHeight, presenceHeight) + financeHeight);
   const deadlines = tasks ? tasks.overview.registrations.length + upcoming.length : 0;
   const agendaHeight =
     (tasks || saturdayAttendance.length > 0
@@ -704,7 +713,7 @@ export default async function Home({
     425 +
     forecasts.length * 20 +
     (tasks ? 99 + Math.min(deadlines, HOME_ROWS) * 79 + (deadlines > HOME_ROWS ? MORE_BUTTON : 0) : 0);
-  const { columns, extra } = placeHomeCards([mainHeight, mainHeight, agendaHeight], homeCards);
+  const { columns, extra } = placeHomeCards([mainHeights[0], mainHeights[1], agendaHeight], homeCards);
   const rowsOf = (key: HomeCardKey) => HOME_ROWS + (extra[key] ?? 0);
 
   // as atrasadas há muito entram só nas linhas que sobram; as que não couberem ficam na contagem
@@ -900,7 +909,7 @@ export default async function Home({
     // no celular e em tela média, os links ficam no rodapé
     links: (
       <ListCard key="links" title="Links úteis" titleId="links-card-title" className="max-xl:hidden">
-        <ul className="m-0 list-none p-0">
+        <ul className="m-0 grid flex-1 list-none p-0">
           {USEFUL_LINKS.map((link) => (
             <li key={link.href} className="border-t first:border-t-0">
               <a
@@ -908,7 +917,7 @@ export default async function Home({
                 title={link.description}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center justify-between gap-3 px-4 py-2 text-sm hover:bg-muted focus-visible:bg-muted"
+                className="flex h-full items-center justify-between gap-3 px-4 py-2 text-sm hover:bg-muted focus-visible:bg-muted"
               >
                 {link.label}
                 <IconExternalLink className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
@@ -922,16 +931,36 @@ export default async function Home({
   };
   const band = columns[0].length + columns[1].length > 0;
 
-  // Linhas da coluna larga, ao lado da agenda: avisos, transição e frequência (lado a lado em tela grande), Financeiro e
-  // os cartões encaixados, que em tela média descem para a largura toda. A última ao lado da agenda fica com a sobra.
+  // "Links úteis" só existe como cartão em tela larga: abaixo dela, a coluna que só tem ele some
+  const bandColumns = [columns[0], columns[1]].filter((keys) => keys.some((key) => key !== "links")).length;
+
+  // Em tela média, os cartões encaixados vão para baixo da agenda, na largura toda, ou para o lado dela, se ela for bem
+  // mais comprida que o resto: o que deixar menos sobra.
+  const cardHeight = (key: HomeCardKey) =>
+    key === "links"
+      ? 0
+      : GAP + (homeCards.find((card) => card.key === key)?.height ?? 0) + (extra[key] ?? 0) * HOME_ROW;
+  const stackHeight = (keys: HomeCardKey[]) => keys.reduce((sum, key) => sum + cardHeight(key), 0);
+  const agendaExcess =
+    agendaHeight + stackHeight(columns[2]) - (alertsHeight + transitionsHeight + presenceHeight + financeHeight);
+  const bandHeight = Math.max(stackHeight(columns[0]), stackHeight(columns[1]));
+  const bandCards = [...columns[0], ...columns[1]].filter((key) => key !== "links").length;
+  // um cartão só não preenche a largura toda: fica ao lado da agenda
+  const bandBeside =
+    bandCards === 1 || (bandColumns > 0 && Math.abs(agendaExcess - bandHeight) < Math.abs(agendaExcess));
+  const agendaEndsInTasks = !bandBeside && stackHeight(columns[2]) === 0;
+
+  // Linhas ao lado da agenda: avisos, transição e frequência (lado a lado em tela grande), Financeiro e os cartões
+  // encaixados; a última fica com a sobra. Com `split`, em tela grande são duas colunas independentes: a linha 3, a única
+  // flexível, absorve a diferença de altura entre elas, e nenhum cartão espera o vizinho acabar.
   const rowTemplate = (count: number) => [...Array<string>(count - 1).fill("auto"), "1fr"].join(" ");
-  const rows = 1 + Number(showTransitions) + Number(showPresence) + Number(finance);
-  const rowsXl = 1 + Number(showTransitions || showPresence) + Number(finance) + Number(band);
+  const rows = 1 + Number(showTransitions) + Number(showPresence) + Number(finance) + Number(bandBeside);
+  const rowsXl = split ? 4 : 1 + Number(showTransitions) + Number(finance) + Number(band);
   const gridRows = {
     "--rows": rows,
     "--rows-xl": rowsXl,
     "--template": rowTemplate(rows),
-    "--template-xl": rowTemplate(rowsXl),
+    "--template-xl": split ? "auto auto 1fr auto" : rowTemplate(rowsXl),
   } as CSSProperties;
 
   return (
@@ -1030,13 +1059,13 @@ export default async function Home({
               title="Transição de ramo"
               titleId="transitions-title"
               count={transitionRows.length}
-              className={cn("min-w-0 self-stretch", !showPresence && "xl:col-span-2")}
+              className={cn("min-w-0", split ? "xl:col-start-1 xl:row-start-2" : "self-stretch")}
             >
               <HomeList count={transitionRows.length}>{transitionRows}</HomeList>
             </ListCard>
           )}
 
-          <div className="flex min-w-0 flex-col gap-5 lg:col-start-2 lg:row-[1/span_var(--rows)] xl:col-start-3 xl:row-[1/span_var(--rows-xl)]">
+          <div className="flex min-w-0 flex-col gap-5 lg:col-start-2 lg:row-[1/span_var(--rows)] lg:self-stretch xl:col-start-3 xl:row-[1/span_var(--rows-xl)]">
             {(tasks || saturdayAttendance.length > 0) && (
               <SaturdayCard
                 date={saturday}
@@ -1056,6 +1085,7 @@ export default async function Home({
             </ListCard>
             {tasks && (
               <ListCard
+                className={cn(agendaEndsInTasks && "lg:max-xl:shrink-0 lg:max-xl:grow-[999]")}
                 title="Ações: próximos prazos"
                 titleId="tasks-title"
                 href="/acoes/mes"
@@ -1112,7 +1142,7 @@ export default async function Home({
           </div>
           {showPresence && (
             <ListCard
-              className={cn("min-w-0 self-stretch", !showTransitions && "xl:col-span-2")}
+              className={cn("min-w-0", split ? "xl:col-start-1 xl:row-start-2" : "self-stretch")}
               title="Frequência por seção"
               titleId="presence-title"
               href={youthAttendanceHref}
@@ -1124,8 +1154,12 @@ export default async function Home({
           )}
 
           {finance && (
-            // em tela média é a última linha ao lado da agenda: o cartão cresce até o fim dela
-            <div className="flex min-w-0 flex-col self-stretch xl:col-span-2 [&>section]:flex-1">
+            <div
+              className={cn(
+                "flex min-w-0 flex-col self-stretch [&>section]:flex-1",
+                split ? "xl:col-start-2 xl:row-[2/span_2]" : "xl:col-span-2",
+              )}
+            >
               <ModuleCard module="financeiro" href="/financeiro" linkLabel="Resumo">
                 {financeEmpty ? (
                   <FinanceFirstStep
@@ -1166,7 +1200,20 @@ export default async function Home({
                           />
                         )}
                       </dl>
-                      <YearChart months={months} year={year} currentMonth={Number(today.slice(5, 7))} />
+                      {yearWithoutEntries ? (
+                        <dl aria-label="Saldo por conta" className="m-0 self-start text-sm">
+                          {accountsWithBalance.map((account) => (
+                            <div key={account.id} className="flex justify-between gap-3 border-t py-1.5">
+                              <dt className="min-w-0 truncate">{account.name}</dt>
+                              <dd className={cn("m-0 shrink-0 num", (account.balanceCents ?? 0) < 0 && "text-expense")}>
+                                {formatCents(account.balanceCents ?? 0)}
+                              </dd>
+                            </div>
+                          ))}
+                        </dl>
+                      ) : (
+                        <YearChart months={months} year={year} currentMonth={Number(today.slice(5, 7))} />
+                      )}
                     </div>
                   </div>
                 )}
@@ -1175,11 +1222,31 @@ export default async function Home({
           )}
 
           {band && (
-            <div className="grid min-w-0 gap-5 self-stretch md:grid-cols-2 lg:col-span-2">
+            <div
+              className={cn(
+                "grid min-w-0 gap-5 self-stretch",
+                bandColumns > 1 && "md:grid-cols-2",
+                bandColumns === 0 && "max-xl:hidden",
+                !bandBeside && "lg:col-span-2",
+                split ? "xl:contents" : "xl:col-span-2 xl:grid-cols-2",
+              )}
+            >
               {[columns[0], columns[1]].map((keys, index) => (
                 <div
                   key={index}
-                  className={cn("flex min-w-0 flex-col gap-5", !keys.some((key) => key !== "links") && "max-xl:hidden")}
+                  className={cn(
+                    "flex min-w-0 flex-col gap-5",
+                    !keys.some((key) => key !== "links") && "max-xl:hidden",
+                    // todos na mesma coluna: em tela média, lado a lado (sem as peças do fim da coluna)
+                    bandColumns === 1 &&
+                      bandCards > 1 &&
+                      "md:max-xl:grid md:max-xl:grid-cols-2 md:max-xl:[&>:last-child]:hidden",
+                    split && "self-stretch",
+                    split && index === 0 && "xl:col-start-1 xl:row-[3/span_2]",
+                    split &&
+                      index === 1 &&
+                      (finance ? "xl:col-start-2 xl:row-start-4" : "xl:col-start-2 xl:row-[2/span_3]"),
+                  )}
                 >
                   {keys.map((key) => cards[key])}
                   <BrandFill />
