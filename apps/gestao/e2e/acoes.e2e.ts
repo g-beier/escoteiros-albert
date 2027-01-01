@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openCalendar } from "./support/calendar";
 import { currentYear, today } from "./support/dates";
 import { literal, psql } from "./support/db";
 import { E2E_ADMIN_EMAIL } from "./support/env";
@@ -290,10 +291,8 @@ test("linha do tempo, lista e PDF do mês", async ({ page, request }) => {
 test("o calendário mantém as linhas do cabeçalho durante a rolagem", async ({ page }) => {
   for (const width of [1440, 800]) {
     await page.setViewportSize({ width, height: 600 });
-    await page.goto(`/acoes/calendario?ano=${year}`);
+    await openCalendar(page, `ano=${year}`);
     const calendar = page.getByRole("region", { name: "Calendário" });
-    // só rola depois que a página abriu na posição inicial (hoje ou a guardada), que trocaria a rolagem do teste
-    await expect(page.locator("[data-calendar-grid]")).toHaveAttribute("style", /--calendar-seen/);
     const organizer = calendar.locator("[data-row-label]").first();
     // Dá altura à faixa do evento do cenário para exercitar a rolagem vertical.
     await organizer.evaluate((element) => {
@@ -333,7 +332,7 @@ test("o calendário mantém as linhas do cabeçalho durante a rolagem", async ({
       .toBe(`400:${top}`);
     await page.reload();
     await expect.poll(() => scroller.evaluate((element) => element.scrollLeft)).toBe(400);
-    await page.goto(`/acoes/calendario?ano=${year}&periodo=1s`);
+    await openCalendar(page, `ano=${year}&periodo=1s`);
     // cada período tem a sua posição; na primeira visita abre em hoje ou, com hoje fora dele, no começo
     await expect.poll(() => scroller.evaluate((element) => element.scrollLeft)).not.toBe(400);
   }
@@ -348,7 +347,7 @@ test("o calendário tem um cartão só: abre no clique, troca, e fecha com o mes
     select e.group_id, e.plan_id, e.organizer_id, ${literal(other)}, greatest(e.starts_on, current_date), current_date
       from public.task_events e where e.group_id = ${group} and e.title = 'E2E Acampamento de teste';`);
   try {
-    await page.goto(`/acoes/calendario?ano=${year}`);
+    await openCalendar(page, `ano=${year}`);
     const first = page.getByRole("button", { name: /^E2E Acampamento de teste, / });
     const second = page.getByRole("button", { name: new RegExp(`^${other}, .*inscrições até`) });
     const cards = page.locator("[data-slot=popover-content]");
@@ -385,7 +384,7 @@ test("o calendário tem um cartão só: abre no clique, troca, e fecha com o mes
     await expect(dialog.getByRole("textbox", { name: "Nome do evento" })).toHaveValue("E2E Acampamento de teste");
     // no celular, lista por mês no lugar da grade
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(`/acoes/calendario?ano=${year}`);
+    await openCalendar(page, `ano=${year}`);
     await expect(page.getByRole("region", { name: "Calendário" })).toBeHidden();
     await page.getByRole("button", { name: new RegExp(`^${other}, `) }).click();
     await expect(cards).toContainText(other);
@@ -409,7 +408,7 @@ test("Ações do mês no Calendário: cor de quem responde e riscada só depois 
       select t.id, t.group_id, a.id from t join public.task_areas a on a.group_id = t.group_id and a.name = ${literal(area)};
   `);
   try {
-    await page.goto(`/acoes/calendario?ano=${year}`);
+    await openCalendar(page, `ano=${year}`);
     const calendar = page.getByRole("region", { name: "Calendário" });
     const cell = (state: string) =>
       calendar.getByRole("button", { name: new RegExp(`^Acompanhar ação: ${title}, ${state}, responsável: `) });
@@ -430,7 +429,7 @@ test("Ações do mês no Calendário: cor de quem responde e riscada só depois 
     await page.getByRole("button", { name: "OK", exact: true }).click();
     await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
     await page.getByRole("button", { name: "Fechar", exact: true }).last().click();
-    await page.goto(`/acoes/calendario?ano=${year}`);
+    await openCalendar(page, `ano=${year}`);
     await expect(cell("feita")).toBeVisible();
     await expect(calendar.getByText(/^1 de \d+ feitas?/)).toBeVisible();
     // a cor escolhida na ação vale no lugar da do responsável (feita: desbotada)
@@ -447,7 +446,7 @@ test("Ações do mês no Calendário: cor de quem responde e riscada só depois 
     expect(psql(`select color from public.tasks where group_id = ${group} and title = ${literal(title)};`)).toContain(
       "lilas",
     );
-    await page.goto(`/acoes/calendario?ano=${year}`);
+    await openCalendar(page, `ano=${year}`);
     await expect(cell("feita")).not.toHaveCSS("background-color", before);
   } finally {
     psql(`
@@ -468,7 +467,7 @@ test("Editor marca o supersábado, o local e a seção de serviço pelo menu do 
     const planMonth = (column: string) =>
       psql(`select coalesce(${column}::text, '') from public.task_plan_months m join public.task_plans p on p.id = m.plan_id
             where p.group_id = ${group} and p.year = ${year} and m.month = '${eventMonth}-01';`);
-    await page.goto(`/acoes/calendario?ano=${year}`);
+    await openCalendar(page, `ano=${year}`);
     const cell = page.locator(`[data-plan-day="${saturday}"]`);
     await cell.click({ button: "right" });
     await page.getByRole("menuitemcheckbox", { name: "Supersábado" }).click();
@@ -521,12 +520,12 @@ test("Ocultar preparação vale na próxima visita e o feriado marcado no evento
     from public.task_plans p, public.task_organizers o
     where p.group_id = ${group} and p.year = ${year} and o.group_id = ${group} and o.name = ${literal(holiday)};`);
   try {
-    await page.goto(`/acoes/calendario?ano=${year}`);
+    await openCalendar(page, `ano=${year}`);
     const bands = page.locator("[data-event-band]");
     await expect(bands.first()).toBeAttached();
     await page.getByRole("button", { name: "Ocultar preparação" }).click();
     await expect(bands).toHaveCount(0);
-    await page.goto(`/acoes/calendario?ano=${year}`);
+    await openCalendar(page, `ano=${year}`);
     await expect(bands).toHaveCount(0);
 
     await page.getByRole("button", { name: new RegExp(`^${holiday}, `) }).click();
@@ -612,7 +611,7 @@ test("quem só consulta as Ações não cadastra nem marca", async ({ browser })
   await card.getByRole("button", { name: /^Mais ações/ }).click();
   await expect(page.getByRole("menuitem")).toHaveText(["Abrir a ação", "Comentários…"]);
   // o Calendário não oferece o menu do sábado (supersábado, seção de serviço)
-  await page.goto(`/acoes/calendario?ano=${year}`);
+  await openCalendar(page, `ano=${year}`);
   await expect(page.getByRole("region", { name: "Calendário" })).toBeVisible();
   await expect(page.locator("[data-plan-day], [data-plan-place], [data-plan-month]")).toHaveCount(0);
   await page.context().close();
@@ -756,7 +755,7 @@ test("excluir evento permite desvincular uma ação e excluir outra", async ({ p
   const linked = taskId("E2E Síntese do acampamento");
 
   // no Calendário, o cartão do evento diz a vinculada e a janela mostra as duas
-  await page.goto(`/acoes/calendario?ano=${year}`);
+  await openCalendar(page, `ano=${year}`);
   await page.getByRole("button", { name: /^E2E Acampamento de teste, / }).click();
   await expect(page.locator("[data-slot=popover-content]").getByText("E2E Síntese do acampamento")).toBeVisible();
   await page.getByRole("button", { name: "Acompanhar 2 ações" }).click();

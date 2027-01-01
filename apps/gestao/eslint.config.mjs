@@ -54,9 +54,10 @@ export default defineConfig([
     rules: { "no-restricted-syntax": colorRules },
   },
   {
-    // "hoje" dos testes: o CI roda em UTC, já amanhã entre 21h e 0h de Brasília
+    // "hoje" dos testes: o CI roda em UTC, já amanhã entre 21h e 0h de Brasília. E o Calendário rola sozinho ao abrir:
+    // clicar antes disso acerta outro sábado
     files: ["e2e/**/*.ts"],
-    ignores: ["e2e/support/dates.ts", "e2e/perf/**"],
+    ignores: ["e2e/support/dates.ts", "e2e/support/calendar.ts", "e2e/perf/**"],
     rules: {
       "no-restricted-syntax": [
         "error",
@@ -64,6 +65,10 @@ export default defineConfig([
           selector: "NewExpression[callee.name='Date'][arguments.length=0]",
           message: "Use today()/currentYear() de e2e/support/dates (dia em São Paulo) ou current_date no psql().",
         },
+        ...["> Literal[value=", "> TemplateLiteral > TemplateElement[value.raw="].map((argument) => ({
+          selector: `CallExpression[callee.property.name='goto'] ${argument}/^.acoes.calendario/]`,
+          message: "Use openCalendar() de e2e/support/calendar: espera a rolagem inicial antes de clicar.",
+        })),
       ],
     },
   },

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openCalendar } from "./support/calendar";
 import { literal, psql } from "./support/db";
 import { E2E_ADMIN_EMAIL } from "./support/env";
 import { uniqueName } from "./support/entries";
@@ -22,7 +23,7 @@ test.beforeAll(() => {
 test.afterAll(clean);
 
 test("arrastar o trecho à vista anda pelo ano", async ({ page }) => {
-  await page.goto(`/acoes/calendario?ano=${year}`);
+  await openCalendar(page, `ano=${year}`);
   const scroller = page.locator("[data-page-scroller]");
   const view = page.getByRole("scrollbar", { name: "Trecho do ano à vista" });
   const scrolled = () => scroller.evaluate((element) => element.scrollLeft);
@@ -48,7 +49,7 @@ test("arrastar o trecho à vista anda pelo ano", async ({ page }) => {
 });
 
 test("desfaz o cancelamento de um evento pelo cartão", async ({ page }) => {
-  await page.goto(`/acoes/calendario?ano=${year}`);
+  await openCalendar(page, `ano=${year}`);
   const event = page.getByRole("button", { name: new RegExp(`^${title}`) });
   await event.click();
   await page.getByRole("button", { name: "Desfazer o cancelamento" }).click();

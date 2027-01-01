@@ -62,6 +62,12 @@ Infrastructure, roles and Azure runbook: `apps/gestao/db/README.md`.
 - A fixed date is fine only when nothing compares it with today: validities expire, and lists open on the current year (`?de=tudo`, `?ano=` in the test URL). Otherwise derive it from `current_date`.
 - Dates derived from today must hold at the end of December, in January (cards and grids that read one year), on the 29th–31st and on Feb 29. A test that moves something to another date must not land on the date it already has.
 
+## Tests must pass on a slow machine
+
+- The CI is slower than any local run: a race passes here and fails there. To reproduce one, slow the page with CDP `Emulation.setCPUThrottlingRate`.
+- A page that scrolls by itself on opening moves the target between aim and click, and the click lands on a neighbour without any error. The Calendário opens only through `openCalendar()` (`e2e/support/calendar.ts`; ESLint refuses the direct `goto`).
+- After an optimistic save (forecast, attendance, bookings) the screen changes before the database: read it with `expect.poll(() => psql(…))`. A plain `expect(psql(…))` only after a message the server's answer brings.
+
 ## RLS performance
 
 - Policies compare `group_id = ANY ((SELECT public.my_group_ids('read_<módulo>'))::uuid[])`, never `can_read_*(group_id)` per row (security definer costs ~25 µs per call; the subselect runs once per query). The same in functions: wrap an expensive constant call in `(select …)`.

@@ -30,7 +30,7 @@ test("o calendário de datas avulsas inclui e exclui um lançamento", async ({ p
   const button = calendar.getByRole("button", { name: /\b10 fev\./ });
   await button.click();
   await expect(button).toHaveAccessibleName(/: 1 lançamento$/);
-  expect(count()).toBe("1");
+  await expect.poll(count).toBe("1");
 
   await button.click();
   await page
