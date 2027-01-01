@@ -1,4 +1,5 @@
 import { devices, expect, test } from "@playwright/test";
+import { openCalendar } from "./support/calendar";
 import { currentYear } from "./support/dates";
 import { literal, psql } from "./support/db";
 import { E2E_GROUP_NAME } from "./support/env";
@@ -64,7 +65,7 @@ test("Calendário: o menu fica acima do véu e a barra de rolagem não deixa fai
        and not exists (select 1 from public.task_plans p where p.group_id = g.id)
     returning id;`);
   try {
-    await page.goto("/acoes/calendario");
+    await openCalendar(page);
     const scroller = page.locator("[data-page-scroller]");
     await expect(scroller).toBeVisible();
     expect(await scroller.evaluate((el) => el.getBoundingClientRect().right === window.innerWidth)).toBe(true);

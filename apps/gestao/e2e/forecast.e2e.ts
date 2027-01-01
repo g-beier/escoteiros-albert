@@ -70,7 +70,8 @@ test("voluntário responde a coluna inteira pelo teclado, sem clicar nem esperar
   await page.keyboard.type("sns");
   await expect(cell(page, "Ana", labels[2])).toHaveAccessibleName(/: Vai participar/);
   await expect(page.getByText("Salvo", { exact: true })).toBeVisible();
-  expect(answers(ana)).toEqual([`${labels[0]}=sim`, `${labels[1]}=nao`, `${labels[2]}=sim`]);
+  // a tela responde antes de gravar: o "Salvo" pode ser o da primeira resposta
+  await expect.poll(() => answers(ana)).toEqual([`${labels[0]}=sim`, `${labels[1]}=nao`, `${labels[2]}=sim`]);
 
   // Delete limpa; a coluna de outra pessoa não aceita resposta
   await page.keyboard.press("Delete");
@@ -99,7 +100,7 @@ test("Enter abre a observação, N escolhe e Ctrl+Enter salva", async ({ browser
   await page.keyboard.press("ControlOrMeta+Enter");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByRole("grid")).toBeFocused();
-  expect(answers(ana).at(-1)).toBe(`${labels[2]}=nao:sem carona`);
+  await expect.poll(() => answers(ana).at(-1)).toBe(`${labels[2]}=nao:sem carona`);
   await page.context().close();
 });
 
@@ -116,7 +117,7 @@ test("administrador busca, desce para a grade e responde várias de uma vez", as
     .getByRole("button", { name: "SIM" })
     .click();
   await expect(page.getByText("Salvo", { exact: true })).toBeVisible();
-  expect(answers(bruno)).toEqual(labels.map((label) => `${label}=sim`));
+  await expect.poll(() => answers(bruno)).toEqual(labels.map((label) => `${label}=sim`));
 });
 
 test("a busca acha o voluntário também pelo apelido", async ({ page }) => {

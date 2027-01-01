@@ -164,7 +164,7 @@ test("editar muda o horário; cancelar libera, e dá para desfazer", async ({ br
   await expect(dialog(page).getByLabel("Fim")).toContainText("18:30");
   await dialog(page).getByRole("button", { name: "Salvar" }).click();
   await expect(slot(page, "Quadra", "14:00")).toBeVisible();
-  expect(booked()).toContain("Quadra 17:00-18:30 confirmado");
+  await expect.poll(booked).toContain("Quadra 17:00-18:30 confirmado");
 
   await page.getByRole("button", { name: new RegExp(`Abrir reserva: ${lobo.section}, Quadra`) }).click();
   await dialog(page).getByRole("button", { name: "Cancelar reserva" }).click();
@@ -172,7 +172,7 @@ test("editar muda o horário; cancelar libera, e dá para desfazer", async ({ br
   await expect(slot(page, "Quadra", "17:00")).toBeVisible();
   await page.getByRole("button", { name: "Desfazer" }).click();
   await expect(slot(page, "Quadra", "17:00")).toHaveCount(0);
-  expect(booked()).toContain("Quadra 17:00-18:30 confirmado");
+  await expect.poll(booked).toContain("Quadra 17:00-18:30 confirmado");
 });
 
 test("os espaços são cadastrados na Administração, só pelo Editor das Ações", async ({ browser, page }) => {

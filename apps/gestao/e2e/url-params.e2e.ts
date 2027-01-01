@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { calendarReady, openCalendar } from "./support/calendar";
 import { literal, psql } from "./support/db";
 import { E2E_ADMIN_EMAIL } from "./support/env";
 import { uniqueName } from "./support/entries";
@@ -91,7 +92,7 @@ test("/acoes/mes repassa o agrupamento por tipo", async ({ page }) => {
 });
 
 test("Calendário: recolher e ocultar a preparação ficam no aparelho, não na URL", async ({ page }) => {
-  await page.goto("/acoes/calendario");
+  await openCalendar(page);
   const url = page.url();
   const all = page.getByRole("button", { name: "Recolher todos os órgãos" });
   await all.click();
@@ -101,6 +102,7 @@ test("Calendário: recolher e ocultar a preparação ficam no aparelho, não na 
   await expect(preparation).toHaveAttribute("aria-pressed", "true");
   expect(page.url()).toBe(url);
   await page.reload();
+  await calendarReady(page);
   await expect(preparation).toHaveAttribute("aria-pressed", "true");
   const region = page.getByRole("region", { name: "Calendário" });
   await expect(region.locator("[data-event-list]")).toHaveCount(0);
