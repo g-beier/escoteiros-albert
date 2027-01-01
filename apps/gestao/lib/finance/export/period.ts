@@ -1,3 +1,5 @@
+import { currentYear } from "@/lib/finance/filters";
+
 /** Período de exportação: limites inclusivos em AAAA-MM-DD, calculados sem fuso horário. */
 export type PeriodPreset =
   | { kind: "mes"; year: number; month: number }
@@ -64,7 +66,7 @@ export const brDate = (iso: string) => iso.split("-").reverse().join("/");
 export const describePeriod = ({ from, to }: Period) => `${brDate(from)} a ${brDate(to)}`;
 
 /** Anos para exportação: do primeiro lançamento até o ano atual (ou o último lançamento, se futuro), mais recentes primeiro. */
-export function exportYears(first?: string | null, last?: string | null, current = new Date().getFullYear()) {
+export function exportYears(first?: string | null, last?: string | null, current = currentYear()) {
   const start = first ? Math.min(Number(first.slice(0, 4)), current) : current;
   const end = Math.max(current, last ? Number(last.slice(0, 4)) : current);
   return Array.from({ length: end - start + 1 }, (_, i) => end - i);

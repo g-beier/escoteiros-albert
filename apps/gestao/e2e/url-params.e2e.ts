@@ -75,10 +75,12 @@ test("Mensalidades: Só com atrasos fica na URL e resiste à troca de ano e à r
   await page.getByRole("option").filter({ hasNotText: "2020" }).first().click();
   await expect(page).toHaveURL(/\/controle\?atrasados=1$/);
   await expect(overdue).toHaveAttribute("aria-pressed", "true");
+  // liga e desliga num ano passado: até março o ano atual não tem atraso e o botão fica desabilitado
+  await page.goto("/financeiro/mensalidades/controle?ano=2020&atrasados=1");
   await overdue.click();
-  await expect(page).toHaveURL(/\/controle$/);
+  await expect(page).toHaveURL(/\/controle\?ano=2020$/);
   await overdue.click();
-  await expect(page).toHaveURL(/atrasados=1$/);
+  await expect(page).toHaveURL(/\/controle\?ano=2020&atrasados=1$/);
   await page.reload();
   await expect(overdue).toHaveAttribute("aria-pressed", "true");
 });

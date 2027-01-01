@@ -822,6 +822,11 @@
     width: 38px;
   }
   .geas-header__bar .geas-header__title {
+    padding-left: 2px;
     font-size: 15px;
+  }
+  /* folga para a barra de rolagem de 15px e para o texto mais largo do Linux */
+  .geas-header__bar .geas-header__end {
+    gap: 0;
   }
 }
