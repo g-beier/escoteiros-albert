@@ -1,4 +1,5 @@
 import { compareSections } from "@/lib/associates/model";
+import { currentYear } from "@/lib/finance/filters";
 import { OFFSITE_LABEL } from "@/lib/tasks/bookings";
 import { stagesText } from "@/lib/tasks/stages";
 import {
@@ -394,7 +395,7 @@ export function attendanceConfigCsv(state: ImportState): string {
     showDate(p.ends),
     index === 0 && highlight !== null ? String(highlight) : "",
   ]);
-  if (!rows.length && highlight !== null) rows.push([String(new Date().getFullYear()), "", "", String(highlight)]);
+  if (!rows.length && highlight !== null) rows.push([String(currentYear()), "", "", String(highlight)]);
   return writeImportCsv(header("frequencia-config"), rows);
 }
 

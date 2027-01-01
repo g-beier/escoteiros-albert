@@ -94,16 +94,17 @@ export function ExportMenu({
   years: number[];
   accounts?: Option[];
 }) {
-  const now = new Date();
-  const currentYear = now.getFullYear();
+  // dia em São Paulo: o servidor roda em UTC e, à noite, já está no dia (e no ano) seguinte
+  const today = todayInSaoPaulo();
+  const currentYear = today.slice(0, 4);
   const yearOptions = years.map((y) => ({ value: String(y), label: String(y) }));
   const [mode, setMode] = useState<Mode>(null);
   const [flowView, setFlowView] = useState<View>(view);
   const [preset, setPreset] = useState<PresetKind>(from || to ? "personalizado" : "mes");
-  const [month, setMonth] = useState(String(now.getMonth() + 1));
-  const [year, setYear] = useState(String(currentYear));
+  const [month, setMonth] = useState(String(Number(today.slice(5, 7))));
+  const [year, setYear] = useState(currentYear);
   const [customFrom, setCustomFrom] = useState(from ?? `${currentYear}-01-01`);
-  const [customTo, setCustomTo] = useState(to ?? todayInSaoPaulo(now));
+  const [customTo, setCustomTo] = useState(to ?? today);
   const [pending, setPending] = useState(false);
   const [format, setFormat] = useState<Format>("xlsx");
   const [encoding, setEncoding] = useState<CsvEncoding>("windows-1252");
